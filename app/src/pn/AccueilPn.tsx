@@ -40,8 +40,8 @@ export function AccueilPn(p: { ctx: Ctx; direct: { etat: EtatDirect; pos: Direct
             </div>
           )}
           <div className="ds-hero-actions">
-            <button className="ds-btn primary" onClick={() => p.ctx.open({ k: 'pn-mission', id: m.id })}>
-              {m.fin ? 'Voir la mission' : 'Continuer la mission'}
+            <button className="ds-btn primary" onClick={() => p.ctx.open({ k: 'pn-mission', id: m.id })} aria-label={m.fin ? 'Voir la mission' : 'Continuer la mission'}>
+              {m.fin ? 'Voir la mission' : 'Continuer'}
             </button>
             {m.pn.ligne && m.pn.pk !== null && (
               <button className="ds-btn" onClick={() => p.ctx.onGoPk(m.pn.ligne!, m.pn.pk!)} aria-label="Voir le PN sur la carte">
@@ -65,7 +65,7 @@ export function AccueilPn(p: { ctx: Ctx; direct: { etat: EtatDirect; pos: Direct
         </section>
       )}
       {m && (
-        <button className="ds-btn dark big wide ds-new" onClick={p.onNew}>
+        <button className="ds-btn wide ds-new" onClick={p.onNew}>
           <Icon name="plus" size={22} />
           Nouvelle mission PN
         </button>

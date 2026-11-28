@@ -40,8 +40,8 @@ export function AccueilLam(p: { ctx: Ctx; direct: { etat: EtatDirect; pos: Direc
             </div>
           )}
           <div className="ds-hero-actions">
-            <button className="ds-btn primary" onClick={() => p.ctx.open({ k: 'lam-mission', id: m.id })}>
-              {m.fin ? 'Voir la mission' : 'Continuer la mission'}
+            <button className="ds-btn primary" onClick={() => p.ctx.open({ k: 'lam-mission', id: m.id })} aria-label={m.fin ? 'Voir la mission' : 'Continuer la mission'}>
+              {m.fin ? 'Voir la mission' : 'Continuer'}
             </button>
             {m.lieu.ligne && m.lieu.pk !== null && (
               <button className="ds-btn" onClick={() => p.ctx.onGoPk(m.lieu.ligne!, m.lieu.pk!)} aria-label="Voir sur la carte">
@@ -65,7 +65,7 @@ export function AccueilLam(p: { ctx: Ctx; direct: { etat: EtatDirect; pos: Direc
         </section>
       )}
       {m && (
-        <button className="ds-btn dark big wide ds-new" onClick={p.onNew}>
+        <button className="ds-btn wide ds-new" onClick={p.onNew}>
           <Icon name="plus" size={22} />
           Nouvelle mission LAM / S9
         </button>

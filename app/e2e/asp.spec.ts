@@ -704,7 +704,7 @@ test('petit écran (320 × 568) : accueil, parcours, fiche et onglets ne débord
   }
 });
 
-test('accueil général : bonjour, mon planning, choix de la mission avec ce qui est en cours, puis retour', async ({ page }) => {
+test('accueil général : bonjour, choix de la mission avec ce qui est en cours, mon planning, puis retour', async ({ page }) => {
   const d = new Date();
   const jour = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const chantier = { id: 'c-jour', created: Date.now(), updated: Date.now(), nom: 'Traverses', date: jour, ligne: '830000', pkDebut: 28.718, pkFin: 28.768 };
@@ -735,6 +735,17 @@ test('accueil général : bonjour, mon planning, choix de la mission avec ce qui
   // L'annonce : le chantier du jour, comme avant.
   await choisirMission(page, 'asp');
   await expect(page.getByRole('region', { name: 'Mon chantier' })).toContainText('Traverses');
+
+  // Les missions passent avant le planning ; toucher la ligne du jour ouvre directement la fiche du chantier.
+  await page.getByRole('button', { name: 'Revenir à l’accueil (changer de mission)' }).click();
+  const ordre = await accueil.evaluate((el) => {
+    const m = el.querySelector('.ac-missions')!;
+    const pl = el.querySelector('[aria-label="Mon planning ETF"]')!;
+    return m.compareDocumentPosition(pl) & Node.DOCUMENT_POSITION_FOLLOWING;
+  });
+  expect(ordre).toBeTruthy();
+  await accueil.getByRole('button', { name: 'Ouvrir : Aujourd’hui · Traverses' }).click();
+  await expect(page.getByRole('dialog', { name: /^Fiche chantier/ })).toBeVisible();
 });
 
 test('accueil en direct : position qui suit l’agent, distance à la vitesse de la ligne, mémo, quiz et question du jour', async ({ page }) => {
@@ -762,7 +773,7 @@ test('accueil en direct : position qui suit l’agent, distance à la vitesse de
   await qdj.locator('.ds-qdj-btn').first().click();
   await expect(qdj.locator('.ds-status')).toHaveText(/Bonne réponse|À revoir/);
   const juste = (await qdj.locator('.ds-status').innerText()) === 'Bonne réponse';
-  await expect(quiz).toContainText(juste ? /1\/\d+ sues/ : '1 erreur à revoir');
+  await expect(quiz).toContainText(juste ? /1\/\d+ réussies/ : '1 erreur à revoir');
   await expect(qdj.locator('.ds-qdj-expl')).toBeVisible();
   await page.reload();
   await choisirMission(page, 'asp');
@@ -772,4 +783,19 @@ test('accueil en direct : position qui suit l’agent, distance à la vitesse de
   await page.getByRole('button', { name: 'Nouveau chantier' }).first().click();
   await page.getByRole('dialog', { name: 'Nouveau chantier' }).getByRole('button', { name: 'Fermer' }).click();
   await expect(page.getByRole('button', { name: /^Où suis-je : ligne 830 000/ })).toBeVisible({ timeout: 15_000 });
+});
+
+test('réglage Taille depuis l’accueil : boutons et texte plus grands, gardé après un rechargement', async ({ page }) => {
+  await openApp(page, { home: true, general: true });
+  const carte = page.getByRole('main', { name: 'Accueil' }).locator('.ac-mission-main').first();
+  const avant = await carte.evaluate((b) => parseFloat(getComputedStyle(b.querySelector('b')!).fontSize));
+  await page.getByRole('button', { name: /^Réglages/ }).click();
+  const menu = page.getByRole('dialog', { name: 'Menu' });
+  await menu.getByRole('radio', { name: 'Grand' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-taille', 'grand');
+  await menu.getByRole('button', { name: 'Fermer' }).click();
+  const apres = await carte.evaluate((b) => parseFloat(getComputedStyle(b.querySelector('b')!).fontSize));
+  expect(apres).toBeGreaterThan(avant);
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-taille', 'grand');
 });

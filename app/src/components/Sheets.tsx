@@ -1,4 +1,5 @@
 import { PREVIEW } from '../lib/env';
+import { appliquerTaille, lireTaille, TAILLES, type Taille } from '../lib/taille';
 import { clearAccess, formatCode, loadAccess } from '../access/gate';
 import { useState } from 'react';
 import type { Point } from 'geojson';
@@ -668,6 +669,7 @@ export function MenuSheet(p: {
   onSignaler: () => void;
   onClose: () => void;
 }) {
+  const [taille, setTaille] = useState<Taille>(lireTaille);
   const mode = useInstallMode();
   const acces = loadAccess();
   return (
@@ -683,6 +685,24 @@ export function MenuSheet(p: {
       <p className="muted small">
         Nuit : appli et carte sombres, pour travailler de nuit sans être ébloui. Auto suit le mode sombre du téléphone.
       </p>
+      <div className="field-label">Taille du texte et des boutons</div>
+      <div className="seg seg-3" role="radiogroup" aria-label="Taille du texte et des boutons">
+        {TAILLES.map(([v, l]) => (
+          <button
+            key={v}
+            role="radio"
+            aria-checked={taille === v}
+            className={`seg-btn ${taille === v ? 'on' : ''}`}
+            onClick={() => {
+              setTaille(v);
+              appliquerTaille(v);
+            }}
+          >
+            {l}
+          </button>
+        ))}
+      </div>
+      <p className="muted small">Compact montre plus de choses à l’écran ; Grand se lit mieux en plein soleil ou avec des gants.</p>
       {p.located && (
         <button className="menu-row" onClick={p.onClear}>
           <Icon name="close" size={22} />

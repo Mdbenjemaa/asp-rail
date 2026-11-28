@@ -171,7 +171,7 @@ export function FeuilleExportPdf(p: {
   };
 
   return (
-    <Modal title="Exporter en PDF" onClose={p.onClose}>
+    <Modal title={p.cloture ? 'Clôturer la mission' : 'Exporter en PDF'} onClose={p.onClose}>
       <p className="ds-hint" style={{ marginTop: 0, marginBottom: 12 }}>
         {p.intro ?? 'Le PDF se crée sur le téléphone, même sans réseau, avec la date et l’heure de création.'}
       </p>

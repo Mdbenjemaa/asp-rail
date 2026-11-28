@@ -104,7 +104,7 @@ export function AccueilChaine(p: { ctx: Ctx; direct: { etat: EtatDirect; pos: Di
         </>
       )}
       {poste && (
-        <button className="ds-btn dark big wide ds-new" onClick={nouveau}>
+        <button className="ds-btn wide ds-new" onClick={nouveau}>
           <Icon name="plus" size={22} />
           Nouveau poste
         </button>

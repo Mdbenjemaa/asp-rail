@@ -195,14 +195,14 @@ export function CaseMemo({ onClick, regles = REGLES, titre = 'Mémo ASP' }: { on
   );
 }
 
-/** Quiz : anneau de progression (questions sues) et erreurs à revoir. */
+/** Quiz : anneau de progression (questions réussies) et erreurs à revoir. */
 export function CaseQuiz({ onClick, banque = 'asp' }: { onClick: () => void; banque?: Banque }) {
   const s = useQuizStats(banque);
   const pct = s.total ? Math.round((s.justes / s.total) * 100) : 0;
   const r = 17;
   const c = 2 * Math.PI * r;
   return (
-    <button className="ds-quick live" onClick={onClick} aria-label={`Quiz : ${pct} % des questions sues, ${s.erreurs} erreurs à revoir`}>
+    <button className="ds-quick live" onClick={onClick} aria-label={`Quiz : ${pct} % des questions réussies, ${s.erreurs} erreurs à revoir`}>
       <span className="ds-quick-top">
         <svg className="ds-ring" viewBox="0 0 42 42" width="42" height="42" aria-hidden="true">
           <circle cx="21" cy="21" r={r} className="ds-ring-bg" />
@@ -215,7 +215,7 @@ export function CaseQuiz({ onClick, banque = 'asp' }: { onClick: () => void; ban
       <span className="ds-quick-val">
         <small>Quiz</small>
         <b>
-          {s.justes}/{s.total} sues
+          {s.justes}/{s.total} réussies
         </b>
         <small>{s.erreurs ? `${s.erreurs} erreur${s.erreurs > 1 ? 's' : ''} à revoir` : s.justes ? 'Aucune erreur à revoir' : '10 questions pour commencer'}</small>
       </span>

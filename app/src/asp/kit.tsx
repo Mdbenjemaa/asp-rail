@@ -2,7 +2,7 @@
  * Briques de la nouvelle interface : écrans plein écran avec barre du haut, tuiles de choix, pastilles,
  * listes de lignes, résultat de l'annonce, alertes. Une seule façon de faire chaque chose, partout.
  */
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Icon, type IconName } from '../components/parts';
 import { fmtPk } from '../lib/format';
 import { useRetour } from '../lib/back';
@@ -155,11 +155,47 @@ export function Section(p: { title?: ReactNode; action?: ReactNode; children: Re
 const NIVEAU_TITRE = { stop: 'À régler', attention: 'À vérifier', info: 'Rappel' } as const;
 const NIVEAU_ICO = { stop: 'alert', attention: 'warn', info: 'info' } as const;
 
-/** Alertes du calcul et du dispositif, les plus graves d'abord. */
-export function AlertesDs({ list, max }: { list: Alerte[]; max?: number }) {
+/** Compte lisible : « 3 points à régler », « 1 point à vérifier ». */
+function compte(n: number, niveau: Alerte['niveau']): string {
+  return `${n} point${n > 1 ? 's' : ''} ${NIVEAU_TITRE[niveau].toLowerCase()}`;
+}
+
+/**
+ * Alertes du calcul et du dispositif, les plus graves d'abord.
+ * `groupe` : à partir de deux alertes, une seule carte (« 3 points à régler ») qui s'ouvre d'un toucher.
+ */
+export function AlertesDs({ list, max, groupe }: { list: Alerte[]; max?: number; groupe?: boolean }) {
+  const [ouvert, setOuvert] = useState(false);
   if (!list.length) return null;
   const ordre = { stop: 0, attention: 1, info: 2 };
   const tri = [...list].sort((a, b) => ordre[a.niveau] - ordre[b.niveau]).slice(0, max ?? list.length);
+  if (groupe && tri.length >= 2) {
+    const pire = tri[0].niveau;
+    const n = (k: Alerte['niveau']) => tri.filter((a) => a.niveau === k).length;
+    const autres = (['attention', 'info'] as const).filter((k) => k !== pire && n(k)).map((k) => compte(n(k), k));
+    return (
+      <section className={`ds-alert-groupe ${pire}`}>
+        <button className="ds-alert-tete" aria-expanded={ouvert} onClick={() => setOuvert(!ouvert)}>
+          <Icon name={NIVEAU_ICO[pire]} size={22} />
+          <span>
+            <b>{compte(n(pire), pire)}</b>
+            <small>{ouvert ? (autres.length ? `Et ${autres.join(', ')}` : 'Toucher pour fermer') : tri[0].texte}</small>
+          </span>
+          <Icon name={ouvert ? 'chevup' : 'down'} size={20} />
+        </button>
+        {ouvert && (
+          <ul className="ds-alert-liste">
+            {tri.map((a, i) => (
+              <li key={i} className={a.niveau}>
+                <Icon name={NIVEAU_ICO[a.niveau]} size={18} />
+                <span>{a.texte}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    );
+  }
   return (
     <ul className="ds-alerts">
       {tri.map((a, i) => (

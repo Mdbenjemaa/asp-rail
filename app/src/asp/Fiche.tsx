@@ -152,7 +152,7 @@ export function Fiche(p: { id: string; hidden?: boolean; ctx: Ctx; ouvrir?: 'com
         </div>
         <Annonce r={r} onGo={c.ligne ? (pk) => p.ctx.onGoPk(c.ligne!, pk) : undefined} manquePk={c.pkDebut === null} />
       </div>
-      <AlertesDs list={importantes} />
+      <AlertesDs list={importantes} groupe />
       <CorrectionDfv c={c} r={r} set={set} />
       {infos.length > 0 && (
         <>

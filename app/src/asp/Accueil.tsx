@@ -1,8 +1,8 @@
 /**
- * Accueil. À chaque ouverture, l'accueil général : bonjour, mon planning ETF, puis le choix de la mission du
- * jour (annonce, agent PN, AP LAM / S9), chacune avec ce qui est en cours. Une fois la mission choisie, son
- * accueil : pour l'annonce, « Mon chantier du jour » (délai, distances, PK d'annonce), un gros bouton pour en
- * créer un, des raccourcis, et les autres chantiers.
+ * Accueil. À chaque ouverture, l'accueil général : bonjour, le choix de la mission du jour (annonce, agent PN,
+ * AP LAM / S9), chacune avec ce qui est en cours (un toucher sur la ligne du jour ouvre directement sa fiche),
+ * puis mon planning ETF. Une fois la mission choisie, son accueil : pour l'annonce, « Mon chantier du jour »
+ * (délai, distances, PK d'annonce) avec une seule action en couleur, des raccourcis, et les autres chantiers.
  */
 import { useMemo, useState } from 'react';
 import { useEntreprise, useLogo, useModules } from '../access/entreprise';
@@ -11,7 +11,7 @@ import { Icon } from '../components/parts';
 import { PREVIEW } from '../lib/env';
 import { fmtLine } from '../lib/format';
 import { calculChantier, titreChantier, zoneTexte } from './chantier';
-import type { Ctx } from './contexte';
+import type { Ctx, Vue } from './contexte';
 import { chantierDuJour, jourTexte, today } from './etat';
 import { ListeChantiers } from './Fiche';
 import { fermerMission, ouvrirMission, useActivite, useMissionOuverte, type Activite } from './activite';
@@ -96,7 +96,7 @@ export function Accueil(p: AccueilProps) {
 }
 
 /** Ce qui est en cours pour chaque mission, en une ligne : le chantier ou la mission du jour et son état. */
-function useEnCours(): Record<Activite, { titre: string; etat: string; niveau: string } | null> {
+function useEnCours(): Record<Activite, { titre: string; etat: string; niveau: string; vue: Vue } | null> {
   const list = useChantiers();
   const actif = useActif();
   const missions = useMissions();
@@ -113,17 +113,17 @@ function useEnCours(): Record<Activite, { titre: string; etat: string; niveau: s
     const dl = l ? donneesLam(l, null) : null;
     return {
       asp: poste
-        ? { titre: `Mon poste · ${titrePoste(poste)}`, etat: etatPoste(poste).texte, niveau: etatPoste(poste).niveau }
+        ? { titre: `Mon poste · ${titrePoste(poste)}`, etat: etatPoste(poste).texte, niveau: etatPoste(poste).niveau, vue: { k: 'poste', id: poste.id } }
         : d && c
-          ? { titre: `${c.date === today() ? 'Aujourd’hui' : jourTexte(c.date)} · ${d.titre}`, etat: d.etat, niveau: d.niveau }
+          ? { titre: `${c.date === today() ? 'Aujourd’hui' : jourTexte(c.date)} · ${d.titre}`, etat: d.etat, niveau: d.niveau, vue: { k: 'fiche', id: c.id } }
           : null,
-      pn: dp ? { titre: dp.titre, etat: dp.etat, niveau: dp.niveau } : null,
-      lam: dl ? { titre: dl.titre, etat: dl.etat, niveau: dl.niveau } : null,
+      pn: dp && m ? { titre: dp.titre, etat: dp.etat, niveau: dp.niveau, vue: { k: 'pn-mission', id: m.id } } : null,
+      lam: dl && l ? { titre: dl.titre, etat: dl.etat, niveau: dl.niveau, vue: { k: 'lam-mission', id: l.id } } : null,
     };
   }, [list, actif, missions, lams, postes, cote]);
 }
 
-/** Accueil général : bonjour, mon planning, et le choix de la mission. */
+/** Accueil général : bonjour, le choix de la mission, puis mon planning. */
 function AccueilGeneral(p: AccueilProps) {
   const derniere = useActivite();
   const enCours = useEnCours();
@@ -140,36 +140,49 @@ function AccueilGeneral(p: AccueilProps) {
       <Bonjour onMenu={p.onMenu} />
       <BandeauEntreprise />
       <RappelCloture ctx={p.ctx} />
-      {modules.planning && <CartePlanning ctx={p.ctx} activite={derniere} onPreparer={preparer} />}
       <h2 className="ds-section-title">Choisis ta mission</h2>
       <div className="ac-missions">
         {MISSIONS.map((m) => {
           const e = enCours[m.a];
           return (
-            <button key={m.a} className={`ac-mission ${m.a} ${e?.niveau ?? ''}`} onClick={() => ouvrirMission(m.a)} aria-label={`${m.titre} : ${m.sous}`}>
-              <span className="ac-ico">
-                <Icon name={m.icon} size={30} />
-              </span>
-              <span className="ac-texte">
-                <b>
-                  {m.titre}
-                  {m.a === derniere && <span className="ac-derniere">Dernière</span>}
-                </b>
-                <small>{m.sous}</small>
-                {e ? (
-                  <span className="ac-encours">
+            <div key={m.a} className={`ac-mission ${m.a} ${e?.niveau ?? ''}`}>
+              <button className="ac-mission-main" onClick={() => ouvrirMission(m.a)} aria-label={`${m.titre} : ${m.sous}`}>
+                <span className="ac-ico">
+                  <Icon name={m.icon} size={28} />
+                </span>
+                <span className="ac-texte">
+                  <b>
+                    {m.titre}
+                    {m.a === derniere && <span className="ac-derniere">Dernière</span>}
+                  </b>
+                  <small>{m.sous}</small>
+                </span>
+                <Icon name="right" size={22} />
+              </button>
+              {e ? (
+                // La ligne du jour ouvre directement sa fiche (chantier, mission ou poste).
+                <button
+                  className="ac-encours"
+                  onClick={() => {
+                    ouvrirMission(m.a);
+                    p.ctx.open(e.vue);
+                  }}
+                  aria-label={`Ouvrir : ${e.titre}`}
+                >
+                  <span>
                     <span>{e.titre}</span>
                     <em>{e.etat}</em>
                   </span>
-                ) : (
-                  <span className="ac-encours vide">Rien de prévu aujourd’hui</span>
-                )}
-              </span>
-              <Icon name="right" size={22} />
-            </button>
+                  <Icon name="right" size={18} />
+                </button>
+              ) : (
+                <span className="ac-encours vide">Rien de prévu aujourd’hui</span>
+              )}
+            </div>
           );
         })}
       </div>
+      {modules.planning && <CartePlanning ctx={p.ctx} activite={derniere} onPreparer={preparer} />}
       <LienArchives ctx={p.ctx} />
       <p className="ds-foot">Aide à la préparation, jamais une référence de sécurité : le carnet CADA, l’AAn, les dépêches et les consignes locales priment.</p>
     </main>
@@ -185,6 +198,8 @@ function AccueilMission(p: AccueilProps) {
   const actif = useActif();
   const c = chantierDuJour(list, actif);
   const r = useMemo(() => (c ? calculChantier(c) : null), [c]);
+  // Le jour du chantier, l'étape du moment (« Je suis arrivé »…) est la seule action en couleur.
+  const surPlace = !!c && (c.date === today() || Object.keys(c.deroule.jalons).length > 0);
   const autres = list.filter((x) => x.id !== c?.id);
   const cote = useCote();
   const chaine = activite === 'asp' && cote === 'chaine';
@@ -233,7 +248,7 @@ function AccueilMission(p: AccueilProps) {
             <h2>{titreChantier(c)}</h2>
             <div className="ds-hero-sub">{c.ligne ? `Ligne ${fmtLine(c.ligne)} · ${zoneTexte(c)}` : zoneTexte(c)}</div>
             <Annonce r={r} onGo={c.ligne ? (pk) => p.ctx.onGoPk(c.ligne!, pk) : undefined} manquePk={c.pkDebut === null} />
-            {(c.date === today() || Object.keys(c.deroule.jalons).length > 0) && (
+            {surPlace && (
               <InterventionRapide
                 c={c}
                 r={r}
@@ -251,7 +266,7 @@ function AccueilMission(p: AccueilProps) {
               </p>
             )}
             <div className="ds-hero-actions">
-              <button className="ds-btn primary" onClick={() => p.ctx.open({ k: 'fiche', id: c.id })}>
+              <button className={`ds-btn ${surPlace ? '' : 'primary'}`} onClick={() => p.ctx.open({ k: 'fiche', id: c.id })}>
                 Ouvrir la fiche
               </button>
               <button className="ds-btn" onClick={() => p.ctx.onShowMap(c)} disabled={!c.ligne || c.pkDebut === null} aria-label="Voir sur la carte">
@@ -274,8 +289,8 @@ function AccueilMission(p: AccueilProps) {
           </section>
         )}
         {c && (
-          <button className="ds-btn dark big wide ds-new" onClick={p.onNew}>
-            <Icon name="plus" size={22} />
+          <button className="ds-btn wide ds-new" onClick={p.onNew}>
+            <Icon name="plus" size={20} />
             Nouveau chantier
           </button>
         )}

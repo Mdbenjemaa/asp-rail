@@ -120,7 +120,7 @@ test('activité PN : bascule sur l’accueil, PN le plus proche en direct, missi
   await expect.poll(() => page.evaluate(() => !(history.state as { aspRetour?: boolean } | null)?.aspRetour)).toBe(true);
   await page.reload();
   // À la réouverture : l'accueil général, la mission PN en cours sur sa carte (la dernière choisie).
-  const carte = page.getByRole('main', { name: 'Accueil' }).getByRole('button', { name: /^Agent PN :/ });
+  const carte = page.getByRole('main', { name: 'Accueil' }).locator('.ac-mission.pn');
   await expect(carte).toContainText('PN 26');
   await expect(carte).toContainText('Dernière');
   await choisirMission(page, 'pn');

@@ -12,7 +12,7 @@ import { MEMO } from './memo';
 import { useQuizStats, type Banque } from './quizStats';
 
 const progression = (s: { erreurs: number; justes: number; total: number }) =>
-  s.erreurs ? `${s.erreurs} erreur${s.erreurs > 1 ? 's' : ''} à revoir · ${s.justes}/${s.total} sues` : `${s.total} questions avec explications`;
+  s.erreurs ? `${s.erreurs} erreur${s.erreurs > 1 ? 's' : ''} à revoir · ${s.justes}/${s.total} réussies` : `${s.total} questions avec explications`;
 
 function Quiz({ ctx, banque, titre }: { ctx: Ctx; banque: Banque; titre: string }) {
   const s = useQuizStats(banque);

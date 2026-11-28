@@ -19,28 +19,28 @@
 
 /* Blocs, champs, choix */
 .asp-bloc { margin: 0 0 12px; padding: 12px 14px 14px; background: var(--bg); border-radius: var(--r-lg); box-shadow: 0 1px 3px rgba(11, 18, 32, 0.08); }
-.asp-bloc-title { margin: 0 0 8px; font-size: 17px; font-weight: 800; }
+.asp-bloc-title { margin: 0 0 8px; font-size: 17px; font-weight: 700; }
 
-.asp-mini-label { margin: 12px 0 6px; font-size: 12.5px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+.asp-mini-label { margin: 12px 0 6px; font-size: 12.5px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); display: flex; align-items: center; gap: 8px; }
 .asp-hint { margin: 8px 0 0; font-size: 13.5px; line-height: 1.45; color: var(--muted); }
 .asp-hint b { color: var(--ink); }
 .asp-field { display: flex; flex-direction: column; gap: 5px; margin: 10px 0 0; min-width: 0; }
-.asp-field label { font-size: 13.5px; font-weight: 700; color: var(--muted); }
+.asp-field label { font-size: 13.5px; font-weight: 600; color: var(--muted); }
 .asp-input {
   width: 100%; min-width: 0; height: 50px; padding: 0 12px; border: 1.5px solid var(--line); border-radius: var(--r-md);
   background: var(--field); color: var(--ink); font: inherit; font-size: 17px; font-weight: 600;
 }
 .asp-input:focus { outline: none; border-color: #fb923c; box-shadow: 0 0 0 3px rgba(251, 146, 60, 0.25); }
 .asp-num-row { display: flex; align-items: center; gap: 8px; }
-.asp-num-row .asp-input { max-width: 140px; font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
-.asp-unit { font-size: 16px; font-weight: 800; color: var(--muted); }
+.asp-num-row .asp-input { max-width: 140px; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.asp-unit { font-size: 16px; font-weight: 700; color: var(--muted); }
 .asp-pk { display: flex; align-items: center; gap: 6px; }
-.asp-pk .asp-input { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.asp-pk .asp-input { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .asp-pk-km { flex: 1.1; text-align: right; }
 .asp-pk-m { flex: 1; max-width: 88px; }
 
 .asp-choix { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: var(--r-lg); background: var(--surface-3); }
-.asp-choix-btn { flex: 1 1 0; min-width: max-content; min-height: 44px; padding: 0 10px; border: 0; border-radius: var(--r-md); background: transparent; color: var(--muted); font-size: 15px; font-weight: 800; }
+.asp-choix-btn { flex: 1 1 0; min-width: max-content; min-height: 44px; padding: 0 10px; border: 0; border-radius: var(--r-md); background: transparent; color: var(--muted); font-size: 15px; font-weight: 700; }
 .asp-choix-btn.on { background: var(--bg); color: var(--ink); box-shadow: 0 1px 3px rgba(11, 18, 32, 0.18); }
 .asp-choix.small .asp-choix-btn { min-height: 40px; font-size: 13.5px; padding: 0 8px; }
 .asp-toggle { gap: 14px; }
@@ -56,8 +56,8 @@
 .asp-voie.interdite { border-color: #dc2626; background: var(--err-bg); }
 .asp-voie.hors { opacity: 0.75; }
 .asp-voie-top { display: flex; align-items: center; gap: 10px; }
-.asp-voie-nom { max-width: 110px; font-size: 20px; font-weight: 900; }
-.asp-voie-etat { flex: 1; font-size: 13px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.asp-voie-nom { max-width: 110px; font-size: 20px; font-weight: 700; }
+.asp-voie-etat { flex: 1; font-size: 13px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
 .asp-voie.interdite .asp-voie-etat { color: var(--danger); }
 .asp-voie-vitesse { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
 .asp-voie-vitesse .asp-field { flex: none; }
@@ -88,13 +88,13 @@
 .asp-agent-top { display: flex; align-items: center; gap: 10px; }
 .asp-agent-top .asp-choix { flex: 1; }
 .asp-agent-role { flex: 1; font-size: 15px; }
-.asp-code { flex: none; min-width: 46px; height: 40px; padding: 0 8px; border-radius: 12px; display: grid; place-items: center; background: #0f766e; color: #fff; font-size: 16px; font-weight: 900; }
+.asp-code { flex: none; min-width: 46px; height: 40px; padding: 0 8px; border-radius: 12px; display: grid; place-items: center; background: #0f766e; color: #fff; font-size: 16px; font-weight: 700; }
 
 .asp-agent-pos { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-.asp-vis { margin: 8px 0 0; padding: 8px 10px; border-radius: 10px; background: var(--surface-2); font-size: 13.5px; font-weight: 700; }
+.asp-vis { margin: 8px 0 0; padding: 8px 10px; border-radius: 10px; background: var(--surface-2); font-size: 13.5px; font-weight: 600; }
 
 /* Check-lists */
-.asp-check-count { padding: 3px 10px; border-radius: 999px; background: var(--surface-3); font-size: 13px; font-weight: 900; }
+.asp-check-count { padding: 3px 10px; border-radius: 999px; background: var(--surface-3); font-size: 13px; font-weight: 700; }
 .asp-check-count.done { background: var(--ok-bg); color: var(--ok-ink); }
 
 /* Accueil ASP */
@@ -107,11 +107,11 @@
 .asp-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 8px -4px 4px; padding: 0 4px; }
 .asp-table { border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; min-width: 100%; }
 .asp-table th, .asp-table td { padding: 7px 8px; border: 1px solid var(--line); text-align: right; white-space: nowrap; }
-.asp-table thead th { background: var(--banner); color: #fff; font-weight: 800; position: sticky; top: 0; }
-.asp-table tbody th { background: var(--surface-2); font-weight: 800; position: sticky; left: 0; }
+.asp-table thead th { background: var(--banner); color: #fff; font-weight: 700; position: sticky; top: 0; }
+.asp-table tbody th { background: var(--surface-2); font-weight: 700; position: sticky; left: 0; }
 .asp-table thead th.on { background: #c2410c; }
 .asp-table tr.on th, .asp-table tr.on td { background: var(--asp-soft); }
-.asp-table td.hit { background: var(--asp) !important; color: var(--asp-ink); font-weight: 900; }
+.asp-table td.hit { background: var(--asp) !important; color: var(--asp-ink); font-weight: 700; }
 .asp-table-text th, .asp-table-text td { text-align: left; white-space: normal; min-width: 70px; line-height: 1.35; }
 .asp-table-text tbody th { position: static; }
 
@@ -134,9 +134,9 @@
 .asp-quiz-start { margin-top: 16px; min-height: 56px; font-size: 17px; }
 .asp-progress { height: 8px; border-radius: 4px; background: var(--surface-3); overflow: hidden; margin-bottom: 14px; }
 .asp-progress > div { height: 100%; background: var(--asp); transition: width 0.3s; }
-.asp-question { margin: 0 0 14px; font-size: 20px; line-height: 1.35; font-weight: 800; }
+.asp-question { margin: 0 0 14px; font-size: 20px; line-height: 1.35; font-weight: 700; }
 .asp-reponses { display: flex; flex-direction: column; gap: 10px; }
-.asp-reponse { min-height: 58px; padding: 12px 14px; border: 2px solid var(--line); border-radius: var(--r-md); background: var(--bg); color: var(--ink); font-size: 16px; font-weight: 700; text-align: left; line-height: 1.35; }
+.asp-reponse { min-height: 58px; padding: 12px 14px; border: 2px solid var(--line); border-radius: var(--r-md); background: var(--bg); color: var(--ink); font-size: 16px; font-weight: 600; text-align: left; line-height: 1.35; }
 .asp-reponse.juste { border-color: #15803d; background: var(--ok-bg); }
 .asp-reponse.faux { border-color: #dc2626; background: var(--err-bg); }
 .asp-reponse.grise { opacity: 0.55; }
@@ -144,10 +144,10 @@
 .asp-explication.juste { background: var(--ok-bg); }
 .asp-explication.faux { background: var(--err-bg); }
 .asp-score { display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 10px 0 18px; }
-.asp-score b { font-size: 56px; font-weight: 900; color: var(--accent-text); }
-.asp-score span { font-size: 18px; font-weight: 800; }
+.asp-score b { font-size: 56px; font-weight: 800; color: var(--accent-text); }
+.asp-score span { font-size: 18px; font-weight: 700; }
 .asp-quiz-rate p { margin: 6px 0 0; }
-.asp-verdict { padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 900; text-transform: none; letter-spacing: 0; }
+.asp-verdict { padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 700; text-transform: none; letter-spacing: 0; }
 .asp-verdict.juste { background: var(--ok-bg); color: var(--ok-ink); }
 .asp-verdict.faux { background: var(--err-bg); color: var(--err-ink); }
 .asp-verdict-row { display: flex; align-items: flex-end; gap: 10px; }
@@ -166,17 +166,17 @@
 .gate-card h1 { margin: 0 0 6px; text-align: center; font-size: 26px; }
 .gate-sub { margin: 0 0 16px; text-align: center; font-size: 16px; line-height: 1.4; }
 .gate-form { display: flex; flex-direction: column; gap: 8px; }
-.gate-label { font-size: 13px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.gate-label { font-size: 13px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
 .gate-input {
   height: 60px; padding: 0 14px; border: 2px solid var(--line); border-radius: var(--r-md); background: var(--field); color: var(--ink);
-  font-size: 28px; font-weight: 900; letter-spacing: 0.12em; text-align: center; font-variant-numeric: tabular-nums;
+  font-size: 28px; font-weight: 800; letter-spacing: 0.12em; text-align: center; font-variant-numeric: tabular-nums;
 }
 .gate-input:focus { outline: none; border-color: var(--asp); }
 .gate-input[aria-invalid='true'] { border-color: #dc2626; }
 .gate-btn { min-height: 56px; font-size: 18px; }
-.gate-error { margin: 8px 0 0; color: var(--danger); font-weight: 700; line-height: 1.4; }
+.gate-error { margin: 8px 0 0; color: var(--danger); font-weight: 600; line-height: 1.4; }
 .gate-help { margin: 14px 0 0; font-size: 13.5px; color: var(--muted); text-align: center; }
-.gate-admin { color: var(--banner-muted); font-size: 14px; font-weight: 700; }
+.gate-admin { color: var(--banner-muted); font-size: 14px; font-weight: 600; }
 .admin .gate-card { max-width: 560px; }
 .admin-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
 .admin-head img { border-radius: 10px; }
@@ -192,12 +192,12 @@
 .admin-codes li { padding: 12px; border: 1.5px solid var(--line); border-radius: var(--r-md); }
 .admin-codes li.coupe { opacity: 0.6; }
 .admin-code-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-.admin-code-top code { font-size: 18px; font-weight: 900; letter-spacing: 0.08em; }
+.admin-code-top code { font-size: 18px; font-weight: 700; letter-spacing: 0.08em; }
 .admin-codes small { color: var(--muted); }
 .admin-code-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .admin-exit { display: block; margin: 18px auto 0; }
 .admin-options { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
-.admin-options label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 700; color: var(--muted); }
+.admin-options label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600; color: var(--muted); }
 .admin-options select { height: 46px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--bg); color: var(--ink); font-size: 16px; font-weight: 600; padding: 0 10px; }
 .admin-creer { width: 100%; margin-top: 10px; }
 .admin-new .admin-input { width: 100%; box-sizing: border-box; }
@@ -208,8 +208,8 @@
 .admin-appareils { list-style: none; margin: 8px 0 0; padding: 8px 10px; border-radius: 10px; background: var(--ok-bg); display: flex; flex-direction: column; gap: 4px; }
 .admin-appareils li { display: flex; justify-content: space-between; gap: 10px; padding: 0; border: 0; font-size: 14px; }
 .admin-appareils small { display: inline; margin: 0; }
-.admin-choix { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; font-size: 13px; font-weight: 800; color: var(--muted); }
-.admin-choix select { flex: 1; min-width: 0; height: 46px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--bg); color: var(--ink); font-size: 16px; font-weight: 700; padding: 0 10px; }
+.admin-choix { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; font-size: 13px; font-weight: 700; color: var(--muted); }
+.admin-choix select { flex: 1; min-width: 0; height: 46px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--bg); color: var(--ink); font-size: 16px; font-weight: 600; padding: 0 10px; }
 .admin-ent section { margin: 0 0 22px; }
 .admin-h2 { margin: 0 0 10px; font-size: 17px; }
 .admin-logo { display: flex; align-items: center; gap: 12px; margin: 0 0 10px; }
@@ -230,7 +230,7 @@
 .admin-suppr-ent { margin-top: 12px; }
 .admin-cherche { width: 100%; box-sizing: border-box; margin: 0 0 10px; height: 46px; font-size: 16px; }
 .admin-mois { margin: 14px 0 8px; font-size: 15px; color: var(--muted); }
-.admin-type { flex: none; padding: 2px 8px; border-radius: 8px; background: var(--warn-bg); font-size: 12px; font-weight: 800; }
+.admin-type { flex: none; padding: 2px 8px; border-radius: 8px; background: var(--warn-bg); font-size: 12px; font-weight: 700; }
 .admin-invit li { flex-direction: column; gap: 2px; }
 .admin-invit li small { white-space: normal; }
 .admin-invite p { margin: 0 0 4px; }

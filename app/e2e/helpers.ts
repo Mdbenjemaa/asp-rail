@@ -238,7 +238,7 @@ export async function exporterPdf(
   page: Page,
   opts: { nom?: string; signer?: boolean; partage?: number; responsable?: string; signerResponsable?: boolean; bouton?: string } = {},
 ) {
-  const feuille = page.getByRole('dialog', { name: 'Exporter en PDF' });
+  const feuille = page.getByRole('dialog', { name: /^(Exporter en PDF|Clôturer la mission)$/ });
   await expect(feuille).toBeVisible();
   if (opts.nom !== undefined) await feuille.getByLabel('Ton nom (agent)').fill(opts.nom);
   if (opts.responsable !== undefined) await feuille.getByLabel('Nom : responsable du chantier').fill(opts.responsable);
