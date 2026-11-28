@@ -2,7 +2,7 @@
 import { useMemo, useState } from 'react';
 import { loadPref } from '../lib/me';
 import { melanger, type Question } from './quiz';
-import { cleErreurs, noterReponse, questionsDe, type Banque } from './quizStats';
+import { cleErreurs, noterReponse, questionsDe, questionsSeance, type Banque } from './quizStats';
 import { ScreenHead } from './ui';
 
 
@@ -12,13 +12,16 @@ interface Tour {
   ordre: number[];
 }
 
-const preparer = (qs: Question[]): Tour[] => melanger(qs).map((q) => ({ q, ordre: melanger(q.choix.map((_, i) => i)) }));
+/** `garderOrdre` : la séance garde son ordre (erreurs d'abord) ; les autres séries sont mélangées. */
+const preparer = (qs: Question[], garderOrdre = false): Tour[] =>
+  (garderOrdre ? qs : melanger(qs)).map((q) => ({ q, ordre: melanger(q.choix.map((_, i) => i)) }));
 
-export function QuizScreen({ onBack, banque = 'asp' }: { onBack: () => void; banque?: Banque }) {
+/** `seance` : « Réviser 5 min », la série démarre tout de suite (mes erreurs, puis des questions nouvelles). */
+export function QuizScreen({ onBack, banque = 'asp', seance = false }: { onBack: () => void; banque?: Banque; seance?: boolean }) {
   const QUESTIONS = questionsDe(banque);
   const THEMES = Array.from(new Set(QUESTIONS.map((q) => q.theme)));
   const [erreurs, setErreurs] = useState<string[]>(() => loadPref<string[]>(cleErreurs(banque), []));
-  const [serie, setSerie] = useState<Tour[] | null>(null);
+  const [serie, setSerie] = useState<Tour[] | null>(() => (seance ? preparer(questionsSeance(banque), true) : null));
   const [i, setI] = useState(0);
   const [choisi, setChoisi] = useState<number | null>(null);
   const [score, setScore] = useState<{ ok: number; rates: Tour[] }>({ ok: 0, rates: [] });

@@ -1,5 +1,7 @@
 /** Mémo de l'ASP : chapitres du support TES M, avec recherche. */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { marquer } from './progres';
+import type { Banque } from './quizStats';
 import { Icon } from '../components/parts';
 import { signalImage, SIGNAL_ICONS } from '../lib/signaux';
 import { MEMO, type MemoBloc, type MemoSection } from './memo';
@@ -177,13 +179,19 @@ export function MemoScreen({
   section,
   sections = MEMO,
   titre = 'Mémo ASP',
+  banque = 'asp',
 }: {
   onBack: () => void;
   section?: string;
   sections?: MemoSection[];
   titre?: string;
+  /** Mission du mémo : pour compter les fiches lues dans Réviser. */
+  banque?: Banque;
 }) {
   const [open, setOpen] = useState<string | null>(section ?? null);
+  useEffect(() => {
+    if (open) marquer('memo', banque, open);
+  }, [open, banque]);
   const [q, setQ] = useState('');
   const index = useMemo(() => sections.map((s) => ({ s, text: norm(`${s.titre} ${s.resume} ${s.blocs.map(texteDe).join(' ')}`) })), [sections]);
   const found = q.trim() ? index.filter((x) => norm(q).split(/\s+/).every((w) => x.text.includes(w))).map((x) => x.s) : sections;

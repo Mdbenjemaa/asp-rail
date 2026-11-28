@@ -87,14 +87,14 @@ export function Couche(p: {
             return <Chantiers key={key} hidden={hidden} ctx={ctx} onNew={p.onNew} />;
           case 'memo':
             return v.banque === 'pn' ? (
-              <MemoScreen key={key} onBack={ctx.back} section={v.section} sections={MEMO_PN} titre="Mémo PN" />
+              <MemoScreen key={key} onBack={ctx.back} section={v.section} sections={MEMO_PN} titre="Mémo PN" banque="pn" />
             ) : v.banque === 'lam' ? (
-              <MemoScreen key={key} onBack={ctx.back} section={v.section} sections={MEMO_LAM} titre="Mémo LAM / S9" />
+              <MemoScreen key={key} onBack={ctx.back} section={v.section} sections={MEMO_LAM} titre="Mémo LAM / S9" banque="lam" />
             ) : (
               <MemoScreen key={key} onBack={ctx.back} section={v.section} />
             );
           case 'quiz':
-            return <QuizScreen key={key} onBack={ctx.back} banque={v.banque ?? 'asp'} />;
+            return <QuizScreen key={key} onBack={ctx.back} banque={v.banque ?? 'asp'} seance={v.seance} />;
           case 'pn-nouvelle':
             return <NouvelleMission key={key} id={v.id} etape={v.etape} seule={v.seule} hidden={hidden} ctx={ctx} />;
           case 'pn-mission':
@@ -116,7 +116,7 @@ export function Couche(p: {
           case 'lam-urgences':
             return <Urgences key={key} ctx={ctx} missionId={v.id} hidden={hidden} />;
           case 'lam-ordre':
-            return <OrdreScreen key={key} ctx={ctx} hidden={hidden} exercices={EXERCICES_LAM} titre="Cas pratiques LAM / S9" source="le livret technique AP-LAM / AP-S9" />;
+            return <OrdreScreen key={key} ctx={ctx} hidden={hidden} exercices={EXERCICES_LAM} titre="Cas pratiques LAM / S9" source="le livret technique AP-LAM / AP-S9" banque="lam" />;
           case 'lam-missions':
             return <MissionsLamScreen key={key} hidden={hidden} ctx={ctx} onNew={p.onNewMissionLam} />;
           case 'lam-dsh':

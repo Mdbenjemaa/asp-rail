@@ -20,7 +20,7 @@ export type Vue =
   | { k: 'checklists'; id: string }
   | { k: 'chantiers' }
   | { k: 'memo'; section?: string; banque?: 'asp' | 'pn' | 'lam' }
-  | { k: 'quiz'; banque?: 'asp' | 'pn' | 'lam' }
+  | { k: 'quiz'; banque?: 'asp' | 'pn' | 'lam'; seance?: boolean }
   | { k: 'cas' }
   | { k: 'pn-nouvelle'; id: string; etape?: EtapePn; seule?: boolean }
   | { k: 'pn-mission'; id: string }

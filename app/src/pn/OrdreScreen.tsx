@@ -5,11 +5,12 @@ import { melanger } from '../asp/quiz';
 import type { Ctx } from '../asp/contexte';
 import { Ecran, Ligne, Section } from '../asp/kit';
 import { EXERCICES_ORDRE, type ExerciceOrdre } from './ordre';
+import { marquer } from '../asp/progres';
 
-export function OrdreScreen(p: { ctx: Ctx; hidden?: boolean; exercices?: ExerciceOrdre[]; titre?: string; source?: string }) {
+export function OrdreScreen(p: { ctx: Ctx; hidden?: boolean; exercices?: ExerciceOrdre[]; titre?: string; source?: string; banque?: 'pn' | 'lam' }) {
   const [ex, setEx] = useState<ExerciceOrdre | null>(null);
   const titre = p.titre ?? 'Cas pratiques PN';
-  if (ex) return <Exercice key={ex.id} ex={ex} hidden={p.hidden} onBack={() => setEx(null)} sous={titre.replace(/^Cas pratiques/, 'Cas pratique')} />;
+  if (ex) return <Exercice key={ex.id} ex={ex} hidden={p.hidden} onBack={() => setEx(null)} sous={titre.replace(/^Cas pratiques/, 'Cas pratique')} banque={p.banque ?? 'pn'} />;
   return (
     <Ecran label={titre} title={titre} onBack={p.ctx.back} hidden={p.hidden}>
       <p className="ds-q-help">Remets les gestes dans le bon ordre, comme sur le terrain. D’après {p.source ?? 'le support TES F'}.</p>
@@ -22,7 +23,7 @@ export function OrdreScreen(p: { ctx: Ctx; hidden?: boolean; exercices?: Exercic
   );
 }
 
-function Exercice({ ex, onBack, hidden, sous }: { ex: ExerciceOrdre; onBack: () => void; hidden?: boolean; sous: string }) {
+function Exercice({ ex, onBack, hidden, sous, banque }: { ex: ExerciceOrdre; onBack: () => void; hidden?: boolean; sous: string; banque: 'pn' | 'lam' }) {
   const [pioche, setPioche] = useState(() => melanger(ex.etapes.map((_, i) => i)));
   const [ordre, setOrdre] = useState<number[]>([]);
   const [verifie, setVerifie] = useState(false);
@@ -53,7 +54,10 @@ function Exercice({ ex, onBack, hidden, sous }: { ex: ExerciceOrdre; onBack: () 
             Recommencer
           </button>
         ) : (
-          <button className="ds-btn primary big" disabled={!complet} onClick={() => setVerifie(true)}>
+          <button className="ds-btn primary big" disabled={!complet} onClick={() => {
+            setVerifie(true);
+            marquer('cas', banque, ex.id);
+          }}>
             {complet ? 'Vérifier mon ordre' : `Encore ${ex.etapes.length - ordre.length} geste(s) à placer`}
           </button>
         )

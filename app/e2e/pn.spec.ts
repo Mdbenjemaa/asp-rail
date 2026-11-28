@@ -138,18 +138,18 @@ test('activité PN : onglets Dérangement et Réviser (mémo PN, quiz PN, cas pr
 
   await nav(page).getByRole('button', { name: 'Réviser' }).click();
   const reviser = page.getByRole('main', { name: 'Réviser' });
-  await expect(reviser.locator('.ds-section-title').first()).toHaveText('Agent PN · TES F');
-  await reviser.getByRole('button', { name: /^Mémo PN/ }).click();
+  await expect(reviser.getByRole('radio', { name: 'Agent PN' })).toHaveAttribute('aria-checked', 'true');
+  await reviser.getByRole('button', { name: /^Mémo :/ }).click();
   const memo = page.getByRole('dialog', { name: 'Mémo PN' });
   await expect(memo.getByText(/Marche-Arrêt/).first()).toBeVisible();
   await memo.getByRole('button', { name: 'Retour' }).click();
 
-  await reviser.getByRole('button', { name: /^Quiz PN/ }).click();
+  await reviser.getByRole('button', { name: /^Quiz :/ }).click();
   const quiz = page.getByRole('dialog', { name: 'Quiz' });
   await expect(quiz).toContainText('agent PN, TES F');
   await quiz.getByRole('button', { name: 'Retour' }).click();
 
-  await reviser.getByRole('button', { name: /^Cas pratiques PN/ }).click();
+  await reviser.getByRole('button', { name: /^Cas pratiques :/ }).click();
   const ex = EXERCICES_ORDRE[0];
   await page.getByRole('dialog', { name: 'Cas pratiques PN' }).getByRole('button', { name: new RegExp(`^${ex.titre}`) }).click();
   const ecran = page.getByRole('dialog', { name: ex.titre });
@@ -174,7 +174,7 @@ test('activité PN sur petit écran (320 × 568) : rien ne déborde', async ({ p
     page.evaluate(() => {
       const scope = document.querySelectorAll<HTMLElement>('.ds-page *, .ds-screen:not([hidden]) *, .ds-nav *');
       const bad = [...scope].filter((e) => {
-        if (e.closest('.ds-chips.scroll, .asp-table-wrap')) return false;
+        if (e.closest('.ds-chips.scroll, .asp-table-wrap, .rv-cartes')) return false;
         const r = e.getBoundingClientRect();
         return r.width > 0 && (r.right > innerWidth + 1 || r.left < -1);
       });

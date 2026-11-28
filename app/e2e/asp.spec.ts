@@ -636,7 +636,17 @@ test('onglets Calcul et Réviser : distance, mémo, quiz et cas pratique', async
 
   await nav.getByRole('button', { name: 'Réviser' }).click();
   const reviser = page.getByRole('main', { name: 'Réviser' });
-  await reviser.getByRole('button', { name: /^Mémo ASP/ }).click();
+  // Une mission à la fois : celle du jour (l'annonce).
+  await expect(reviser.getByRole('radio', { name: 'Annonce' })).toHaveAttribute('aria-checked', 'true');
+  await expect(reviser.getByRole('region', { name: 'Ma séance' })).toContainText('Pas encore commencé');
+  // « À savoir par cœur » : la carte se retourne d'un toucher.
+  const carte = reviser.getByRole('region', { name: 'À savoir par cœur' }).getByRole('button').first();
+  await expect(carte).toContainText('délai d’annonce (DA)');
+  await carte.click();
+  await expect(carte).toHaveAttribute('aria-pressed', 'true');
+  await expect(carte).toContainText('DA = DD + MS');
+  await shot(page, '06b-reviser');
+  await reviser.getByRole('button', { name: /^Mémo : 0\/\d+ fiches lues/ }).click();
   const memo = page.getByRole('dialog', { name: 'Mémo ASP' });
   await memo.getByRole('searchbox', { name: 'Chercher dans le mémo' }).fill('Gérard');
   await memo.locator('.ds-row').first().click();
@@ -644,8 +654,16 @@ test('onglets Calcul et Réviser : distance, mémo, quiz et cas pratique', async
   await page.goBack();
   await expect(page.getByRole('dialog', { name: 'Mémo ASP' })).toBeVisible();
   await page.getByRole('dialog', { name: 'Mémo ASP' }).getByRole('button', { name: 'Retour' }).click();
+  await expect(reviser.getByRole('button', { name: /^Mémo : 1\/\d+ fiches lues/ })).toBeVisible();
 
-  await reviser.getByRole('button', { name: /^Quiz(?! PN| LAM)/ }).click();
+  // « Réviser 5 min » : la série démarre tout de suite ; l'erreur faite revient en premier à la séance suivante.
+  await reviser.getByRole('button', { name: 'Réviser 5 min' }).click();
+  const seance = page.getByRole('dialog', { name: 'Quiz' });
+  await expect(seance.locator('.screen-title b')).toHaveText('Question 1/10');
+  await page.getByRole('button', { name: 'Arrêter la série' }).click();
+  await seance.getByRole('button', { name: 'Retour' }).click();
+
+  await reviser.getByRole('button', { name: /^Quiz :/ }).click();
   await page.getByRole('button', { name: /^Série de 10 questions/ }).click();
   await page.locator('.asp-reponse').first().click();
   await expect(page.locator('.asp-explication')).toContainText(/Bonne réponse|Pas tout à fait/);
@@ -654,7 +672,7 @@ test('onglets Calcul et Réviser : distance, mémo, quiz et cas pratique', async
   await page.getByRole('button', { name: 'Arrêter la série' }).click();
   await page.getByRole('dialog', { name: 'Quiz' }).getByRole('button', { name: 'Retour' }).click();
 
-  await reviser.getByRole('button', { name: /^Cas pratiques(?! PN| LAM)/ }).click();
+  await reviser.getByRole('button', { name: /^Cas pratiques : 0\/7 faits/ }).click();
   await page.getByRole('button', { name: /^Exercice 1/ }).click();
   const cas = page.getByRole('dialog', { name: /^Exercice 1/ });
   await cas.getByRole('radio', { name: 'Oui' }).click();
@@ -676,7 +694,7 @@ test('petit écran (320 × 568) : accueil, parcours, fiche et onglets ne débord
     page.evaluate(() => {
       const scope = document.querySelectorAll<HTMLElement>('.ds-page *, .ds-screen:not([hidden]) *, .ds-nav *');
       const bad = [...scope].filter((e) => {
-        if (e.closest('.ds-chips.scroll, .asp-table-wrap')) return false;
+        if (e.closest('.ds-chips.scroll, .asp-table-wrap, .rv-cartes')) return false;
         const r = e.getBoundingClientRect();
         return r.width > 0 && (r.right > innerWidth + 1 || r.left < -1);
       });

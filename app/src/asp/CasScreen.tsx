@@ -1,5 +1,6 @@
 /** Cas pratiques : les 7 exercices du support, à calculer soi-même, vérifier, puis voir corrigés. */
 import { useMemo, useState } from 'react';
+import { marquer } from './progres';
 import { Icon } from '../components/parts';
 import { fmtPk } from '../lib/format';
 import { CAS, type Cas } from './cas';
@@ -78,7 +79,13 @@ function CasDetail({ cas, onBack, onEssayer }: { cas: Cas; onBack: () => void; o
               </div>
             </div>
           ))}
-          <button className="btn primary wide" onClick={() => setVerifie(true)}>
+          <button
+            className="btn primary wide"
+            onClick={() => {
+              setVerifie(true);
+              marquer('cas', 'asp', cas.id);
+            }}
+          >
             Vérifier mes réponses
           </button>
         </div>

@@ -160,16 +160,16 @@ test('activité LAM / S9 : onglets Urgences et Réviser (mémo, quiz, cas pratiq
 
   await nav(page).getByRole('button', { name: 'Réviser' }).click();
   const reviser = page.getByRole('main', { name: 'Réviser' });
-  await expect(reviser.locator('.ds-section-title').first()).toHaveText('AP LAM · AP S9');
-  await reviser.getByRole('button', { name: /^Mémo LAM \/ S9/ }).click();
+  await expect(reviser.getByRole('radio', { name: 'LAM / S9' })).toHaveAttribute('aria-checked', 'true');
+  await reviser.getByRole('button', { name: /^Mémo :/ }).click();
   const memo = page.getByRole('dialog', { name: 'Mémo LAM / S9' });
   await expect(memo.getByText(/Dispositif de shuntage/).first()).toBeVisible();
   await memo.getByRole('button', { name: 'Retour' }).click();
-  await reviser.getByRole('button', { name: /^Quiz LAM \/ S9/ }).click();
+  await reviser.getByRole('button', { name: /^Quiz :/ }).click();
   await expect(page.getByRole('dialog', { name: 'Quiz' })).toContainText('AP LAM et AP S9');
   await page.getByRole('dialog', { name: 'Quiz' }).getByRole('button', { name: 'Retour' }).click();
 
-  await reviser.getByRole('button', { name: /^Cas pratiques LAM \/ S9/ }).click();
+  await reviser.getByRole('button', { name: /^Cas pratiques :/ }).click();
   const ex = EXERCICES_LAM.find((e) => e.id === 'ttx')!;
   await page.getByRole('dialog', { name: 'Cas pratiques LAM / S9' }).getByRole('button', { name: new RegExp(`^${ex.titre}`) }).click();
   const ecran = page.getByRole('dialog', { name: ex.titre });
@@ -186,7 +186,7 @@ test('activité LAM / S9 sur petit écran (320 × 568) : rien ne déborde', asyn
     page.evaluate(() => {
       const scope = document.querySelectorAll<HTMLElement>('.ds-page *, .ds-screen:not([hidden]) *, .ds-nav *, .modal *');
       const bad = [...scope].filter((e) => {
-        if (e.closest('.ds-chips.scroll, .asp-table-wrap')) return false;
+        if (e.closest('.ds-chips.scroll, .asp-table-wrap, .rv-cartes')) return false;
         const r = e.getBoundingClientRect();
         return r.width > 0 && (r.right > innerWidth + 1 || r.left < -1);
       });

@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react';
 import { loadPref, savePref } from '../lib/me';
 import { QUESTIONS_LAM } from '../lam/quiz';
 import { QUESTIONS_PN } from '../pn/quiz';
-import { QUESTIONS, type Question } from './quiz';
+import { melanger, QUESTIONS, type Question } from './quiz';
 
 /** Banque de questions : annonce (TES M), passage à niveau (TES F) ou AP LAM / AP S9. */
 export type Banque = 'asp' | 'pn' | 'lam';
@@ -91,4 +91,18 @@ export function questionDuJour(b: Banque, jour: string): { q: Question; ordre: n
     [ordre[i], ordre[j]] = [ordre[j], ordre[i]];
   }
   return { q, ordre };
+}
+
+/**
+ * « Réviser 5 min » : 10 questions au plus, mes erreurs d'abord, puis celles jamais vues, puis celles déjà sues.
+ */
+export function questionsSeance(b: Banque, n = 10, hasard: () => number = Math.random): Question[] {
+  const e = new Set(loadPref<string[]>(cleErreurs(b), []));
+  const j = new Set(loadPref<string[]>(cleJustes(b), []));
+  const qs = QS[b];
+  return [
+    ...melanger(qs.filter((q) => e.has(q.id)), hasard),
+    ...melanger(qs.filter((q) => !e.has(q.id) && !j.has(q.id)), hasard),
+    ...melanger(qs.filter((q) => j.has(q.id) && !e.has(q.id)), hasard),
+  ].slice(0, n);
 }
