@@ -158,9 +158,15 @@
 
 /* Code d'accès et espace administrateur */
 .gate {
-  min-height: var(--app-h, 100vh); height: auto; overflow-y: auto; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  /* Hauteur de l'écran, défilement à l'intérieur : la page autour ne défile pas (sinon le bas de l'espace administrateur
+     est hors d'atteinte). Centré par marges automatiques, qui ne coupent pas le haut quand le contenu dépasse. */
+  height: var(--app-h, 100vh); box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
   gap: 16px; padding: calc(var(--top) + 24px) 16px calc(var(--bottom) + 24px); background: var(--banner); color: #fff;
 }
+.gate > :first-child { margin-top: auto; }
+.gate > :last-child { margin-bottom: auto; }
+.gate > * { flex: none; }
 .gate-card { width: 100%; max-width: 420px; padding: 24px 20px; border-radius: var(--r-xl); background: var(--bg); color: var(--ink); box-shadow: var(--shadow-card); }
 .gate-logo { display: block; margin: 0 auto 8px; border-radius: 16px; }
 .gate-card h1 { margin: 0 0 6px; text-align: center; font-size: 26px; }
