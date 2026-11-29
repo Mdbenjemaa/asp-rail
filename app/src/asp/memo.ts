@@ -485,7 +485,6 @@ export const MEMO: MemoSection[] = [
           { ic: 'fin-cat', nom: 'Fin de caténaire', texte: 'Fin de la ligne de contact.' },
         ],
       },
-      { t: 'p', text: 'Dessins : bibliothèque « signalisation-rfn-svg » de Nicolas Wurtz (licence GPL-3.0).' },
     ],
   },
   {

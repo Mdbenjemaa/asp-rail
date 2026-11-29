@@ -284,9 +284,9 @@ porte le préfixe `asp-`, pour ne jamais se mélanger avec PK Rail.
 
 Code sous licence **GPL-3.0** (fichier `LICENSE`).
 
-Les dessins de la signalisation viennent de la bibliothèque
-[signalisation-rfn-svg](https://github.com/nicolaswurtz/signalisation-rfn-svg) de Nicolas Wurtz, sous licence GPL-3.0
-(copie dans `app/public/signaux/LICENSE.txt`).
+Les dessins de la signalisation sont faits pour l'appli d'après la description réglementaire de chaque signal
+(forme, couleurs, feux, inscriptions) : `scripts/dessiner_signaux.py` (le même que PK Rail), rendu avec rsvg-convert
+et la police Roboto.
 
 Données : © SNCF Réseau (open data), © contributeurs OpenStreetMap (ODbL), fond plan OpenFreeMap / OpenMapTiles,
 photo aérienne © IGN. Règles de l'annonce : d'après le support « TES M – compétence ASP » (S2MIH).
