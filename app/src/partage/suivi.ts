@@ -2,16 +2,21 @@
  * Le chantier partagé tourne tout seul tant que l'appli est ouverte : lecture de ce que partagent les autres
  * toutes les 30 secondes (et au retour sur l'appli), et envoi de ce que ce téléphone partage dès qu'il change
  * (au moins toutes les 2 minutes, pour dire « toujours là »). Un lien « #chantier=K7P-3QX » fait rejoindre la session.
+ * La présence de l'agent (sa mission du jour et son état, sans position GPS) part d'office, au même rythme.
  */
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useActivite } from '../asp/activite';
 import { calculChantier } from '../asp/chantier';
-import { useChantiers } from '../asp/store';
-import { useMissionsLam } from '../lam/mission';
+import { chantierDuJour, today } from '../asp/etat';
+import { useActif, useChantiers } from '../asp/store';
+import { missionLamDuJour, useMissionsLam } from '../lam/mission';
 import { loadLine } from '../lib/data';
-import { useMissions } from '../pn/mission';
-import { posteParId, usePostes } from '../chaine/poste';
+import { nomAgent } from '../lib/signature';
+import { missionDuJour, useMissions } from '../pn/mission';
+import { posteDuJour, posteParId, usePostes } from '../chaine/poste';
 import { donneesChantier, donneesLam, donneesPn, donneesPoste, type Donnees } from './donnees';
-import { envoyer, magasin, RAISON_TEXTE, rafraichir, rejoindre, sessionFromHash, useMonPartage, useSession } from './session';
+import { choisirPresence, duJour, type Candidate } from './presence';
+import { envoyer, envoyerPresence, magasin, monIdentite, RAISON_TEXTE, rafraichir, rejoindre, sessionFromHash, useMonPartage, useSession, type Presence } from './session';
 
 const LECTURE_MS = 30_000;
 const RAPPEL_MS = 120_000;
@@ -58,12 +63,55 @@ function construireMes(
   return async () => donneesLam(m, m.lieu.ligne ? await loadLine(m.lieu.ligne).catch(() => null) : null);
 }
 
+/** Présence de ce téléphone : sa mission du jour (ou celle qu'il partage) et son état, sans carte. */
+function useMaPresence(): Presence {
+  const moi = useMonPartage();
+  const chantiers = useChantiers();
+  const actif = useActif();
+  const missions = useMissions();
+  const lams = useMissionsLam();
+  const postes = usePostes();
+  const activite = useActivite();
+  return useMemo(() => {
+    const now = Date.now();
+    const auj = today();
+    const cands: Candidate[] = [];
+    const poste = posteDuJour(postes);
+    if (poste && duJour(poste, auj, now)) cands.push({ activite: 'chaine', d: donneesPoste(poste, null) });
+    const chantier = chantierDuJour(chantiers, actif);
+    if (chantier && duJour(chantier, auj, now)) cands.push({ activite: 'asp', d: donneesChantier(chantier, calculChantier(chantier), null) });
+    const pn = missionDuJour(missions);
+    if (pn && duJour(pn, auj, now)) cands.push({ activite: 'pn', d: donneesPn(pn, null) });
+    const lam = missionLamDuJour(lams);
+    if (lam && duJour(lam, auj, now)) cands.push({ activite: 'lam', d: donneesLam(lam, null) });
+    let partagee: Candidate | null = null;
+    if (moi?.actif) {
+      if (moi.activite === 'chaine') {
+        const x = postes.find((y) => y.id === moi.id);
+        if (x) partagee = { activite: 'chaine', d: donneesPoste(x, null) };
+      } else if (moi.activite === 'asp') {
+        const x = chantiers.find((y) => y.id === moi.id);
+        if (x) partagee = { activite: 'asp', d: donneesChantier(x, calculChantier(x), null) };
+      } else if (moi.activite === 'pn') {
+        const x = missions.find((y) => y.id === moi.id);
+        if (x) partagee = { activite: 'pn', d: donneesPn(x, null) };
+      } else {
+        const x = lams.find((y) => y.id === moi.id);
+        if (x) partagee = { activite: 'lam', d: donneesLam(x, null) };
+      }
+    }
+    return choisirPresence(cands, activite, partagee);
+  }, [moi, chantiers, actif, missions, lams, postes, activite]);
+}
+
 export function useChantierPartage(ouvert: boolean) {
   const session = useSession();
   const moi = useMonPartage();
   const construire = useMesDonnees();
+  const presence = useMaPresence();
   const [rappel, setRappel] = useState(0);
   const dernier = useRef<{ cle: string; t: number } | null>(null);
+  const dernierePresence = useRef<{ cle: string; t: number } | null>(null);
 
   // Lien reçu : « …#chantier=K7P-3QX » → rejoindre, puis l'adresse est nettoyée.
   useEffect(() => {
@@ -98,6 +146,28 @@ export function useChantierPartage(ouvert: boolean) {
       document.removeEventListener('visibilitychange', retour);
     };
   }, [ouvert, session]);
+
+  // Présence : envoyée d'office à qui a rejoint le chantier, quand elle change ou pour dire « toujours là ».
+  useEffect(() => {
+    if (!ouvert || !session) return;
+    let annule = false;
+    const attente = setTimeout(() => {
+      const qui = monIdentite(nomAgent());
+      const cle = JSON.stringify([session.code, presence, qui]);
+      const d = dernierePresence.current;
+      if (d && d.cle === cle && Date.now() - d.t < RAPPEL_MS - 5_000) return;
+      envoyerPresence(presence, qui).then(
+        (raison) => {
+          if (!annule && !raison) dernierePresence.current = { cle, t: Date.now() };
+        },
+        () => undefined, // pas de réseau : nouvel essai au prochain rappel
+      );
+    }, 800);
+    return () => {
+      annule = true;
+      clearTimeout(attente);
+    };
+  }, [ouvert, session, presence, moi, rappel]);
 
   // Envoi de ce que partage ce téléphone, quand ça change ou pour dire « toujours là ».
   useEffect(() => {

@@ -25,6 +25,8 @@ export interface StoredAccess {
   horsLigneH?: number;
   /** Fin du code (ms), ou null s'il est sans limite. */
   fin?: number | null;
+  /** Chef d'équipe (coché par l'administrateur) : voit son équipe sur les chantiers partagés et fait l'appel. */
+  chef?: boolean;
 }
 
 export type Fermeture = 'expire' | 'fin';
@@ -129,6 +131,7 @@ export interface Verification {
   fin?: number | null;
   /** Entreprise du code (nom, contenu, version du logo) ; absente si le serveur ne la donne pas. */
   entreprise?: EntrepriseInfo | null;
+  chef?: boolean;
 }
 
 /** Vérifie un code auprès du serveur. Lève une erreur si le serveur ne répond pas (pas de réseau…). */
@@ -148,7 +151,7 @@ export async function checkCode(code: string, timeoutMs = 10_000): Promise<Verif
     signal: AbortSignal.timeout(timeoutMs),
   });
   if (!res.ok) throw new Error(`Serveur indisponible (${res.status})`);
-  const data = (await res.json()) as { ok?: boolean; nom?: string; raison?: string; hors_ligne_h?: number; expire_le?: string | null; entreprise?: unknown };
+  const data = (await res.json()) as { ok?: boolean; nom?: string; raison?: string; hors_ligne_h?: number; expire_le?: string | null; entreprise?: unknown; chef?: boolean };
   const raison = data.raison === 'coupe' || data.raison === 'fin' ? data.raison : 'inconnu';
   if (data.ok !== true) return { ok: false, raison };
   const fin = data.expire_le ? Date.parse(data.expire_le) : null;
@@ -158,6 +161,7 @@ export async function checkCode(code: string, timeoutMs = 10_000): Promise<Verif
     horsLigneH: typeof data.hors_ligne_h === 'number' ? data.hors_ligne_h : undefined,
     fin: Number.isFinite(fin) ? fin : null,
     entreprise: data.entreprise === undefined ? undefined : lireEntreprise(data.entreprise),
+    chef: typeof data.chef === 'boolean' ? data.chef : undefined,
   };
 }
 

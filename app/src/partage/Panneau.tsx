@@ -16,6 +16,7 @@ import { useHorloge } from '../pn/horloge';
 import { missionDuJour, titreMission, useMissions } from '../pn/mission';
 import { posteDuJour, titrePoste, usePostes } from '../chaine/poste';
 import { ACTIVITE_LABEL, centreDe, depuis } from './donnees';
+import { Equipe } from './Equipe';
 import {
   cleanSession,
   definirMonPartage,
@@ -25,6 +26,7 @@ import {
   quitter,
   RAISON_TEXTE,
   rejoindre,
+  useChef,
   useMonPartage,
   usePartages,
   useSession,
@@ -151,11 +153,15 @@ function Session({ ctx, activite, onVoir }: { ctx: Ctx; activite: Activite; onVo
   const titrePartage = useTitrePartage();
   const autres = partages.filter((x) => x.appareil !== monAppareil());
   const nomDefaut = moi?.nom || nomAgent() || loadAccess()?.nom || '';
+  const chef = useChef();
+  // Nom et téléphone : gardés même sans partage, pour la présence (le chef d'équipe peut appeler).
+  const qui = { nom: moi?.nom ?? nomDefaut, tel: moi?.tel ?? '' };
+  const changerQui = (x: Partial<typeof qui>) => definirMonPartage({ actif: false, activite, id: '', ...moi, ...qui, ...x });
 
   const basculer = (on: boolean) => {
     if (on) {
       if (!aPartager) return;
-      definirMonPartage({ actif: true, activite, id: aPartager.id, nom: moi?.nom || nomDefaut, tel: moi?.tel ?? '' });
+      definirMonPartage({ actif: true, activite, id: aPartager.id, nom: qui.nom, tel: qui.tel });
       ctx.onToast(`Partagé : les intervenants du chantier voient ${CE_QUE[activite].replace(/^m(on|a) /, (x) => (x === 'mon ' ? 'ton ' : 'ta '))} sur leur carte.`);
     } else {
       if (moi) definirMonPartage({ ...moi, actif: false });
@@ -174,34 +180,40 @@ function Session({ ctx, activite, onVoir }: { ctx: Ctx; activite: Activite; onVo
         </small>
       </div>
 
-      {moi?.actif ? (
-        <>
-          <Interrupteur
-            checked
-            onChange={basculer}
-            label={`Je partage ${CE_QUE[moi.activite]}`}
-            hint={`${titrePartage ?? 'Introuvable'} · ${envoi.erreur ?? (envoi.t ? `envoyé ${depuis(envoi.t, now)}` : 'envoi…')}`}
+      <p className="ds-hint pt-presence">
+        Présence : {chef ? 'ton équipe et ton entreprise voient' : 'ton chef d’équipe et ton entreprise voient'} que tu es sur ce chantier, ta mission
+        du jour et son état (ouverte, en poste, finie), avec l’heure et le PK. Pas ta position GPS. Pour arrêter : quitte le chantier partagé.
+      </p>
+
+      {chef && <Equipe ctx={ctx} />}
+
+      <div className="pt-moi">
+        <div className="asp-field">
+          <label htmlFor="pt-nom">Mon nom</label>
+          <input id="pt-nom" className="asp-input" value={qui.nom} placeholder="Prénom NOM" onChange={(e) => changerQui({ nom: e.target.value.slice(0, 60) })} />
+        </div>
+        <div className="asp-field">
+          <label htmlFor="pt-tel">Mon téléphone</label>
+          <input
+            id="pt-tel"
+            className="asp-input"
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel"
+            value={qui.tel}
+            placeholder="06 12 34 56 78"
+            onChange={(e) => changerQui({ tel: e.target.value.replace(/[^0-9+ .]/g, '').slice(0, 20) })}
           />
-          <div className="pt-moi">
-            <div className="asp-field">
-              <label htmlFor="pt-nom">Mon nom</label>
-              <input id="pt-nom" className="asp-input" value={moi.nom} placeholder="Prénom NOM" onChange={(e) => definirMonPartage({ ...moi, nom: e.target.value.slice(0, 60) })} />
-            </div>
-            <div className="asp-field">
-              <label htmlFor="pt-tel">Mon téléphone</label>
-              <input
-                id="pt-tel"
-                className="asp-input"
-                type="tel"
-                inputMode="tel"
-                autoComplete="tel"
-                value={moi.tel}
-                placeholder="06 12 34 56 78"
-                onChange={(e) => definirMonPartage({ ...moi, tel: e.target.value.replace(/[^0-9+ .]/g, '').slice(0, 20) })}
-              />
-            </div>
-          </div>
-        </>
+        </div>
+      </div>
+
+      {moi?.actif ? (
+        <Interrupteur
+          checked
+          onChange={basculer}
+          label={`Je partage ${CE_QUE[moi.activite]}`}
+          hint={`${titrePartage ?? 'Introuvable'} · ${envoi.erreur ?? (envoi.t ? `envoyé ${depuis(envoi.t, now)}` : 'envoi…')}`}
+        />
       ) : aPartager ? (
         <Interrupteur checked={false} onChange={basculer} label={`Partager ${CE_QUE[activite]}`} hint={`${aPartager.titre} : visible par les intervenants de ce chantier`} />
       ) : (

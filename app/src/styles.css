@@ -576,6 +576,55 @@ button:disabled { cursor: default; }
 .pt-avertir { font-size: 12.5px; margin: 0; }
 .pt-appeler { margin-bottom: 10px; text-decoration: none; display: flex; justify-content: center; }
 @media (max-width: 360px) { .pt-moi { grid-template-columns: minmax(0, 1fr); } }
+.pt-presence { margin: 0; font-size: 13.5px; padding: 10px 12px; border-radius: 14px; background: var(--surface-2, rgba(15, 23, 42, 0.04)); }
+
+/* Chef d'équipe : son équipe sur le chantier partagé, l'appel des présents. */
+.eq { display: grid; gap: 10px; padding: 14px; border-radius: 18px; background: var(--bg); box-shadow: inset 0 0 0 1.5px var(--line); }
+.eq-tete { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.eq-tete h3 { margin: 0; font-size: 18px; }
+.eq-tete span { color: var(--muted); font-size: 14px; font-weight: 600; }
+.eq-faire { min-height: 52px; font-size: 17px; gap: 8px; }
+.eq-dernier { margin: 0; }
+.eq-appel { display: grid; gap: 8px; padding: 12px; border-radius: 14px; background: var(--warn-bg); }
+.eq-appel-tete { display: grid; gap: 2px; }
+.eq-appel-tete b { font-size: 16px; }
+.eq-appel-tete small, .eq-presents { color: var(--muted); font-size: 13px; margin: 0; }
+.eq-ok { margin: 0; font-weight: 700; color: #15803d; }
+.eq-manquants { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.eq-manquants li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px 6px 12px; border-radius: 12px; background: var(--bg); }
+.eq-manquants .ds-btn, .eq-appeler { min-height: 44px; width: 44px; padding: 0; flex: none; }
+.eq-liste { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.eq-membre { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: var(--surface-2, rgba(15, 23, 42, 0.04)); }
+.eq-pastille { width: 12px; height: 12px; border-radius: 50%; background: #94a3b8; }
+.eq-membre.attente .eq-pastille { background: #f59e0b; }
+.eq-membre.en-place .eq-pastille { background: #16a34a; box-shadow: 0 0 0 4px rgba(22, 163, 74, 0.18); }
+.eq-membre.fini .eq-pastille { background: #64748b; }
+.eq-membre.muet { opacity: 0.75; }
+.eq-texte { display: grid; gap: 2px; min-width: 0; }
+.eq-texte b { font-size: 15.5px; overflow-wrap: anywhere; }
+.eq-texte small { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.eq-etat { font-size: 14px; font-weight: 700; }
+.eq-membre.en-place .eq-etat { color: #15803d; }
+.eq-membre.attente .eq-etat { color: #b45309; }
+.eq-texte small.eq-muet { color: #b91c1c; font-weight: 600; }
+.eq-journal-btn { justify-self: start; }
+.eq-journal { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13.5px; }
+.eq-journal li { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 8px; }
+.eq-journal time { color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* Appel des présents, côté agent : bandeau au-dessus de tout jusqu'à la réponse. */
+.appel-bandeau {
+  position: fixed; z-index: 60; left: 10px; right: 10px; top: calc(var(--top, 0px) + 10px);
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 12px 12px 16px;
+  border-radius: 18px; background: #0f172a; color: #fff; box-shadow: 0 12px 30px rgba(15, 23, 42, 0.35);
+  animation: appel-arrive 0.25s ease-out;
+}
+.appel-bandeau div { display: grid; gap: 2px; min-width: 0; }
+.appel-bandeau b { font-size: 16.5px; }
+.appel-bandeau span { font-size: 13.5px; opacity: 0.8; overflow-wrap: anywhere; }
+.appel-bandeau .ds-btn { min-height: 52px; padding: 0 20px; font-size: 17px; flex: none; }
+@keyframes appel-arrive { from { transform: translateY(-20px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .appel-bandeau { animation: none; } }
 .admin-lien { display: grid; gap: 8px; margin-top: 14px; }
 .admin-lien p { margin: 0; }
 
