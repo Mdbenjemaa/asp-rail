@@ -125,9 +125,12 @@ test('administrateur d’ASP Rail : contenu d’une entreprise, lien d’invitat
   await page.getByRole('textbox', { name: 'E-mail' }).fill('admin@test.fr');
   await page.getByLabel('Mot de passe', { exact: true }).fill('mon-mot-de-passe');
   await page.getByRole('button', { name: 'Se connecter' }).click();
-  await expect(page.getByText('(administrateur d’ASP Rail)')).toBeVisible();
+  await expect(page.locator('.adm-tete small')).toHaveText('Entreprise test · administrateur d’ASP Rail');
 
+  // Choix de l'entreprise : dans le menu du compte.
+  await page.getByRole('button', { name: 'Compte et entreprise' }).click();
   await page.getByRole('combobox', { name: 'Entreprise' }).selectOption({ label: 'Exemple Rail' });
+  await expect(page.locator('.adm-tete small')).toHaveText('Exemple Rail · administrateur d’ASP Rail');
   await page.getByRole('tab', { name: 'Entreprise' }).click();
   await expect(page.getByRole('textbox', { name: 'Nom de l’entreprise' })).toHaveValue('Exemple Rail');
   await expect(page.getByRole('region', { name: 'Agents actifs' })).toContainText('Équipe nuit');
@@ -154,7 +157,7 @@ test('administrateur d’ASP Rail : contenu d’une entreprise, lien d’invitat
   await page.getByRole('textbox', { name: 'Nom de la nouvelle entreprise' }).fill('Nouvelle Voie');
   await page.getByRole('button', { name: 'Créer', exact: true }).click();
   await expect.poll(() => appels.find((a) => a.f === 'creer')?.args).toEqual({ p_nom: 'Nouvelle Voie' });
-  await expect(page.getByRole('combobox', { name: 'Entreprise' })).toHaveValue('e3');
+  await expect(page.locator('.adm-tete small')).toHaveText('Nouvelle Voie · administrateur d’ASP Rail');
   await expect(page.locator('.admin-msg')).toContainText('sans mémo, quiz ni planning ETF');
 });
 
@@ -166,8 +169,11 @@ test('administrateur d’une entreprise : sa seule entreprise, contenu réglé p
   await page.getByRole('textbox', { name: 'E-mail' }).fill('chef@exemple.fr');
   await page.getByLabel('Mot de passe', { exact: true }).fill('son-mot-de-passe');
   await page.getByRole('button', { name: 'Se connecter' }).click();
-  await expect(page.getByText('ASP Rail · Exemple Rail')).toBeVisible();
+  await expect(page.locator('.adm-tete small')).toHaveText('Exemple Rail');
+  await page.getByRole('button', { name: 'Compte et entreprise' }).click();
+  await expect(page.getByRole('dialog', { name: 'Compte' })).toContainText('Connecté : chef@exemple.fr');
   await expect(page.getByRole('combobox', { name: 'Entreprise' })).toHaveCount(0);
+  await page.getByRole('dialog', { name: 'Compte' }).getByRole('button', { name: 'Fermer' }).click();
   await page.getByRole('tab', { name: 'Entreprise' }).click();
   await expect(page.getByRole('switch', { name: /^Mémos/ })).toBeChecked();
   await expect(page.getByRole('switch', { name: /^Mémos/ })).toBeDisabled();
@@ -177,7 +183,7 @@ test('administrateur d’une entreprise : sa seule entreprise, contenu réglé p
   await page.getByRole('textbox', { name: 'Nom de l’entreprise' }).fill('Exemple Rail Sécurité');
   await page.getByRole('button', { name: 'Enregistrer' }).click();
   await expect.poll(() => appels.find((a) => a.f === 'maj')?.args).toEqual({ p_id: 'e2', p_nom: 'Exemple Rail Sécurité' });
-  await expect(page.getByText('ASP Rail · Exemple Rail Sécurité')).toBeVisible();
+  await expect(page.locator('.adm-tete small')).toHaveText('Exemple Rail Sécurité');
 });
 
 test('lien d’invitation : la personne choisit son mot de passe, puis arrive dans l’espace de son entreprise', async ({ page }) => {
@@ -204,7 +210,7 @@ test('lien d’invitation : la personne choisit son mot de passe, puis arrive da
   await page.getByRole('button', { name: 'Enregistrer mon mot de passe' }).click();
   await expect.poll(() => envoi).toEqual({ jeton: JETON, mot_de_passe: 'mon-mot-de-passe' });
   await expect(page.locator('.admin-msg')).toContainText('tu administres maintenant « Exemple Rail »');
-  await expect(page.getByText('ASP Rail · Exemple Rail')).toBeVisible();
+  await expect(page.locator('.adm-tete small')).toHaveText('Exemple Rail');
   expect(connexions).toHaveLength(1);
   expect(connexions[0]).toMatchObject({ email: 'chef@exemple.fr', password: 'mon-mot-de-passe' });
   expect(new URL(page.url()).hash).toBe('#admin');

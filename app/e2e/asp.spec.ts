@@ -147,7 +147,7 @@ test('espace administrateur : mot de passe oublié, le lien du mail collé sans 
   await expect(page.getByRole('tab', { name: 'Chantiers' })).toBeVisible();
 });
 
-test('espace administrateur : connexion, créer un code, le partager, le couper, le réactiver, le supprimer', async ({ page }) => {
+test('espace administrateur : connexion, créer un agent (chef d’équipe), envoyer son code, le couper, le réactiver, le supprimer', async ({ page }) => {
   page.on('dialog', (d) => void d.accept());
   await fakeShare(page);
   const now = Math.floor(Date.now() / 1000);
@@ -196,52 +196,69 @@ test('espace administrateur : connexion, créer un code, le partager, le couper,
   await expect(page.getByRole('alert')).toContainText('E-mail ou mot de passe incorrect');
   await page.getByLabel('Mot de passe', { exact: true }).fill('bon-mot-de-passe');
   await page.getByRole('button', { name: 'Se connecter' }).click();
-  await expect(page.getByText('Connecté : admin@test.fr')).toBeVisible();
-  await expect(page.getByText('Aucun code ici.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Aujourd’hui' })).toBeVisible();
+  await page.getByRole('button', { name: 'Compte et entreprise' }).click();
+  await expect(page.getByRole('dialog', { name: 'Compte' })).toContainText('Connecté : admin@test.fr');
+  await page.getByRole('dialog', { name: 'Compte' }).getByRole('button', { name: 'Fermer' }).click();
+  const nav = page.getByRole('tablist', { name: 'Administration' });
+  await nav.getByRole('tab', { name: 'Agents' }).click();
+  await expect(page.getByText('Aucun agent pour le moment')).toBeVisible();
 
-  await page.getByRole('textbox', { name: 'Nouveau code pour…' }).fill('Karim B.');
-  await page.getByRole('combobox', { name: 'Durée du code' }).selectOption({ label: '1 jour' });
-  await page.getByRole('combobox', { name: 'Utilisation sans réseau' }).selectOption({ label: 'Réseau obligatoire' });
-  await page.getByRole('button', { name: 'Créer le code' }).click();
+  // Nouvel agent : nom, durée, réseau obligatoire, chef d'équipe ; son code s'affiche, prêt à envoyer.
+  await page.getByRole('button', { name: 'Nouvel agent' }).click();
+  const nouvel = page.getByRole('dialog', { name: 'Nouvel agent' });
+  await nouvel.getByLabel('Nom de la personne ou de l’équipe').fill('Karim B.');
+  await nouvel.getByRole('radio', { name: '1 jour' }).click();
+  await nouvel.getByLabel('Utilisation sans réseau').selectOption({ label: 'Réseau obligatoire' });
+  await nouvel.getByLabel(/^Chef d’équipe/).check();
+  await nouvel.getByRole('button', { name: 'Créer le code' }).click();
   await expect.poll(() => creation).toEqual({ p_nom: 'Karim B.', p_duree_h: 24, p_hors_ligne_h: 0, p_entreprise: 'e1' });
-  const item = page.locator('.admin-codes > li').first();
-  await expect(item).toContainText('Karim B.');
-  await expect(item).toContainText('KM7P-Q2XZ');
-  await expect(item).toContainText(/Jusqu’au .* · réseau obligatoire/);
-  await expect(item).toContainText('pas encore utilisé');
-  await expect(page.locator('.admin-msg')).toContainText('jusqu’au');
-
-  // Quelqu'un l'utilise : en ligne, et son téléphone.
-  codes[0].derniere_utilisation = new Date().toISOString();
-  await page.reload();
-  await expect(page.getByText('Connecté : admin@test.fr')).toBeVisible();
-  await expect(page.locator('.admin-resume')).toContainText('1 en ligne maintenant');
-  await expect(item).toContainText('en ligne maintenant');
-  await item.getByRole('button', { name: '1 téléphone' }).click();
-  await expect(item.getByRole('list', { name: 'Téléphones de Karim B.' })).toContainText('Android · Chrome · appli installée');
-  await shot(page, '02-admin-telephones');
-  await shot(page, '02-admin');
-  await item.getByRole('button', { name: 'Partager' }).click();
+  const cree = page.getByRole('dialog', { name: 'Code créé' });
+  await expect(cree).toContainText('KM7P-Q2XZ');
+  await expect(cree).toContainText('(chef d’équipe)');
+  expect(codes[0].chef).toBe(true);
+  await cree.getByRole('button', { name: 'Envoyer le code' }).click();
   const partage = await page.evaluate(() => (window as unknown as { __partages: ShareData[] }).__partages[0]);
   expect(partage.text).toContain('KM7P-Q2XZ');
   expect(partage.text).toContain('/#code=KM7P-Q2XZ');
+  await cree.getByRole('button', { name: 'Terminé' }).click();
+  const agents = page.getByRole('list', { name: 'Agents' });
+  await expect(agents.getByRole('listitem', { name: 'Karim B. : Pas encore utilisé' })).toContainText('Chef d’équipe');
 
-  await item.getByRole('button', { name: 'Couper' }).click();
+  // Quelqu'un l'utilise : en ligne, et son téléphone (fiche de l'agent).
+  codes[0].derniere_utilisation = new Date().toISOString();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Aujourd’hui' })).toBeVisible();
+  await expect(page.getByRole('listitem').filter({ hasText: 'En ligne' })).toContainText('1');
+  await nav.getByRole('tab', { name: 'Agents' }).click();
+  await agents.getByRole('listitem', { name: 'Karim B. : En ligne' }).click();
+  const fiche = page.getByRole('dialog', { name: 'Karim B.' });
+  await expect(fiche.getByRole('list', { name: 'Téléphones de Karim B.' })).toContainText('Android · Chrome · appli installée');
+  await expect(fiche).toContainText(/Jusqu’au .* · réseau obligatoire/);
+  await expect(fiche.getByLabel(/^Chef d’équipe/)).toBeChecked();
+  await shot(page, '02-admin-telephones');
+  await shot(page, '02-admin');
+
+  await fiche.getByRole('button', { name: 'Couper le code' }).click();
   await expect(page.locator('.admin-msg')).toContainText('Code de Karim B. coupé : l’appli se ferme dans la minute');
   expect(codes[0].coupe_le).toBeTruthy();
-  await expect(page.getByText('Aucun code ici.')).toBeVisible();
-  await page.getByRole('radio', { name: 'Arrêtés' }).click();
-  await page.locator('.admin-codes > li').first().getByRole('button', { name: 'Réactiver' }).click();
+  await expect(fiche).toContainText('Code coupé');
+  await fiche.getByRole('button', { name: 'Réactiver le code' }).click();
   await expect(page.locator('.admin-msg')).toContainText('Code de Karim B. réactivé');
   expect(codes[0].coupe_le).toBeNull();
+  await fiche.getByLabel(/^Chef d’équipe/).uncheck();
+  await expect.poll(() => codes[0].chef).toBe(false);
 
   // La session reste ouverte après un rechargement.
   await page.reload();
-  await expect(page.getByText('Connecté : admin@test.fr')).toBeVisible();
-  await page.locator('.admin-codes > li').first().getByRole('button', { name: 'Supprimer' }).click();
-  await expect(page.getByText('Aucun code ici.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Aujourd’hui' })).toBeVisible();
+  await nav.getByRole('tab', { name: 'Agents' }).click();
+  await agents.getByRole('listitem', { name: /^Karim B\. :/ }).click();
+  await page.getByRole('dialog', { name: 'Karim B.' }).getByRole('button', { name: 'Supprimer' }).click();
+  await expect(page.getByText('Aucun agent pour le moment')).toBeVisible();
   expect(codes).toHaveLength(0);
-  await page.getByRole('button', { name: 'se déconnecter' }).click();
+  await page.getByRole('button', { name: 'Compte et entreprise' }).click();
+  await page.getByRole('dialog', { name: 'Compte' }).getByRole('button', { name: 'Se déconnecter' }).click();
   await expect(page.getByRole('button', { name: 'Se connecter' })).toBeVisible();
   await page.getByRole('button', { name: /Revenir à l’appli/ }).click();
   await expect(page.getByRole('textbox', { name: 'Code d’accès' })).toBeVisible();

@@ -1,0 +1,116 @@
+/* Espace administrateur, une fois connecté : écran plein, onglets en bas, comme l'appli. */
+.adm {
+  position: fixed; inset: 0; height: var(--app-h, 100%); display: flex; flex-direction: column;
+  background: var(--page); color: var(--ink);
+}
+.adm-tete {
+  flex: none; display: flex; align-items: center; gap: 12px;
+  padding: calc(var(--top) + 10px) var(--pad-page) 10px; background: var(--bg); border-bottom: 1px solid var(--line);
+}
+.adm-tete img { border-radius: 10px; flex: none; }
+.adm-tete-txt { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.adm-tete h1 { margin: 0; font-size: 22px; line-height: 1.15; }
+.adm-tete small { color: var(--muted); font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adm-corps {
+  flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  padding: 14px var(--pad-page) calc(var(--nav-h) + var(--bottom) + 28px);
+}
+.adm-page { max-width: 720px; margin: 0 auto; }
+.adm-page > .ds-section-title:first-child { margin-top: 4px; }
+.adm-nav { grid-template-columns: repeat(5, minmax(0, 1fr)); z-index: 15; }
+.adm-nav .ds-nav-btn { font-size: 11.5px; }
+.adm-nav .ds-nav-ico { width: 52px; }
+.adm-msg {
+  position: fixed; left: 12px; right: 12px; bottom: calc(var(--nav-h) + var(--bottom) + 12px); z-index: 16; margin: 0;
+  padding: 12px 16px; border-radius: 16px; background: var(--ink); color: var(--bg); font-size: 15px; line-height: 1.4;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+}
+.adm-vide { color: var(--muted); font-size: 15px; line-height: 1.45; margin: 8px 4px 14px; }
+.adm-ajouter { margin-bottom: 12px; }
+.adm-filtres { display: grid; gap: 10px; margin-bottom: 12px; }
+.adm-cherche { width: 100%; }
+.adm-raccourcis { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 22px; }
+.adm-raccourcis .ds-btn { padding: 0 10px; }
+
+/* Aujourd'hui */
+.adm-chiffres { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.adm-chiffre {
+  display: grid; gap: 2px; justify-items: start; padding: 14px 16px; border: 0; border-radius: 18px; text-align: left;
+  background: var(--bg); color: var(--ink); box-shadow: var(--elev);
+}
+.adm-chiffre b { font-size: 32px; line-height: 1; font-variant-numeric: tabular-nums; }
+.adm-chiffre span { color: var(--muted); font-size: 14px; font-weight: 600; }
+.adm-chiffre.vert b { color: #15803d; }
+.adm-chiffre.bleu b { color: #0369a1; }
+.adm-alertes { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.adm-alertes button {
+  width: 100%; display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: 0; border-radius: 14px; text-align: left;
+  background: var(--warn-bg); color: var(--ink); font-size: 15px; line-height: 1.35;
+}
+.adm-alertes .urgent button { background: var(--err-bg); color: var(--err-ink); font-weight: 600; }
+.adm-alertes .ico { flex: none; }
+
+/* Pastilles d'état et avatars */
+.adm-pastille {
+  display: inline-flex; align-items: center; min-height: 26px; padding: 2px 10px; border-radius: 999px; font-size: 13px; font-weight: 700;
+  background: var(--surface-2); color: var(--ink); white-space: nowrap; justify-self: start;
+}
+.adm-pastille.vert { background: #dcfce7; color: #166534; }
+.adm-pastille.orange { background: #ffedd5; color: #9a3412; }
+.adm-pastille.bleu { background: #e0f2fe; color: #075985; }
+.adm-pastille.rouge { background: var(--err-bg); color: var(--err-ink); }
+.night .adm-pastille.vert { background: #14532d; color: #bbf7d0; }
+.night .adm-pastille.orange { background: #7c2d12; color: #fed7aa; }
+.night .adm-pastille.bleu { background: #0c4a6e; color: #bae6fd; }
+.ds-row .adm-pastille { flex: none; min-width: 92px; justify-content: center; }
+.adm-avatar {
+  width: 42px; height: 42px; flex: none; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 15px;
+  background: var(--surface-2); color: var(--ink); position: relative;
+}
+.adm-avatar.vert { background: #16a34a; color: #fff; }
+.adm-avatar.orange { background: #f59e0b; color: #fff; }
+.adm-avatar.bleu { background: #0284c7; color: #fff; }
+.adm-avatar.rouge { background: var(--err-bg); color: var(--err-ink); }
+.adm-etat { font-weight: 700; }
+.adm-etat.vert { color: #15803d; }
+.adm-etat.orange { color: #b45309; }
+.adm-etat.bleu { color: #0369a1; }
+.adm-etat.rouge { color: var(--err-ink); }
+.adm-badge {
+  display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; vertical-align: 2px;
+  background: var(--brand); color: var(--brand-ink); font-size: 11.5px; font-weight: 800;
+}
+.adm-agents .ds-row-txt b { white-space: normal; }
+
+/* Fiches (agent, chantier) et formulaires */
+.adm-form, .adm-fiche { display: grid; gap: 12px; padding-bottom: 8px; }
+.adm-form p, .adm-fiche p { margin: 0; }
+.adm-label { font-size: 14px; font-weight: 700; color: var(--muted); margin-top: 4px; }
+.adm-statut { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-weight: 600; }
+.adm-bloc { display: grid; gap: 6px; padding: 14px; border-radius: 16px; background: var(--surface-2); }
+.adm-bloc small { color: var(--muted); font-size: 13.5px; line-height: 1.4; }
+.adm-code-ligne { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.adm-gros-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 26px; font-weight: 800; letter-spacing: 0.08em; }
+p.adm-gros-code { text-align: center; padding: 14px; border-radius: 16px; background: var(--surface-2); }
+.adm-sous-titre { margin: 10px 0 0; font-size: 13px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.adm-lignes { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.adm-lignes li { display: flex; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--surface-2); font-size: 14.5px; }
+.adm-lignes small { color: var(--muted); white-space: nowrap; }
+.adm-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.adm-actions .ds-btn { padding: 0 10px; }
+.adm-appel { display: grid; gap: 4px; padding: 12px 14px; border-radius: 14px; background: #dcfce7; color: #14532d; font-size: 14.5px; }
+.adm-appel.urgent { background: var(--err-bg); color: var(--err-ink); }
+.adm-presences { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.adm-presences li { display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: 14px; background: var(--surface-2); }
+.adm-presences li > div { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.adm-presences b { font-size: 15.5px; overflow-wrap: anywhere; }
+.adm-presences small { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.adm-presences small.adm-muet { color: var(--err-ink); font-weight: 700; }
+.adm-appeler { min-height: 46px; width: 46px; padding: 0; flex: none; }
+.adm-journal { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.adm-journal li { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 8px; font-size: 14.5px; line-height: 1.35; }
+.adm-journal time { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 13.5px; padding-top: 1px; }
+.adm-journal small { display: block; color: var(--muted); font-size: 12.5px; }
+
+/* Archives et Entreprise : leurs listes dans une carte blanche. */
+.adm-ancien { background: var(--bg); border-radius: 20px; padding: 16px; box-shadow: var(--elev); }

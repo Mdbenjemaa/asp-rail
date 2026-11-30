@@ -63,8 +63,9 @@ function construireMes(
   return async () => donneesLam(m, m.lieu.ligne ? await loadLine(m.lieu.ligne).catch(() => null) : null);
 }
 
-/** Présence de ce téléphone : sa mission du jour (ou celle qu'il partage) et son état, sans carte. */
-function useMaPresence(): Presence {
+/** Présence de ce téléphone : sa mission du jour (ou celle qu'il partage) et son état, sans carte. Rend une fonction :
+ *  « du jour » dépend de l'heure, lue au moment de l'envoi. */
+function useMaPresence(): () => Presence {
   const moi = useMonPartage();
   const chantiers = useChantiers();
   const actif = useActif();
@@ -72,7 +73,7 @@ function useMaPresence(): Presence {
   const lams = useMissionsLam();
   const postes = usePostes();
   const activite = useActivite();
-  return useMemo(() => {
+  return useMemo(() => () => {
     const now = Date.now();
     const auj = today();
     const cands: Candidate[] = [];
@@ -108,7 +109,7 @@ export function useChantierPartage(ouvert: boolean) {
   const session = useSession();
   const moi = useMonPartage();
   const construire = useMesDonnees();
-  const presence = useMaPresence();
+  const maPresence = useMaPresence();
   const [rappel, setRappel] = useState(0);
   const dernier = useRef<{ cle: string; t: number } | null>(null);
   const dernierePresence = useRef<{ cle: string; t: number } | null>(null);
@@ -153,6 +154,7 @@ export function useChantierPartage(ouvert: boolean) {
     let annule = false;
     const attente = setTimeout(() => {
       const qui = monIdentite(nomAgent());
+      const presence = maPresence();
       const cle = JSON.stringify([session.code, presence, qui]);
       const d = dernierePresence.current;
       if (d && d.cle === cle && Date.now() - d.t < RAPPEL_MS - 5_000) return;
@@ -167,7 +169,7 @@ export function useChantierPartage(ouvert: boolean) {
       annule = true;
       clearTimeout(attente);
     };
-  }, [ouvert, session, presence, moi, rappel]);
+  }, [ouvert, session, maPresence, moi, rappel]);
 
   // Envoi de ce que partage ce téléphone, quand ça change ou pour dire « toujours là ».
   useEffect(() => {

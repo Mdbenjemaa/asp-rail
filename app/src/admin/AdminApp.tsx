@@ -1,0 +1,236 @@
+/**
+ * Espace administrateur, une fois connecté : un écran plein, pensé pour le téléphone, avec cinq onglets en bas :
+ * Aujourd'hui (le tableau du jour), Agents (les codes d'accès), Chantiers (partagés), Archives (dossiers de fin
+ * de mission) et Entreprise (nom, logo, administrateurs). Les données sont relues toutes les 30 secondes.
+ */
+import { useCallback, useEffect, useState } from 'react';
+import { Icon, type IconName } from '../components/parts';
+import { Modal } from '../components/Sheets';
+import { loadPref, savePref } from '../lib/me';
+import { Agents } from './Agents';
+import { Archives } from './Archives';
+import { Chantiers } from './Chantiers';
+import { entrepriseChoisie, type Role } from './client';
+import { chargerDonnees, VIDE, type DonneesAdmin } from './donnees';
+import { EntrepriseOnglet } from './Entreprise';
+import { Tableau, type Aller } from './Tableau';
+import './admin.css';
+
+/** Dernière entreprise choisie dans l'espace administrateur. */
+export const CHOIX = 'asp-admin-entreprise';
+
+type Onglet = 'jour' | 'agents' | 'chantiers' | 'archives' | 'entreprise';
+const ONGLETS: [Onglet, string, IconName, string][] = [
+  ['jour', 'Aujourd’hui', 'home', 'Aujourd’hui'],
+  ['agents', 'Agents', 'people', 'Agents'],
+  ['chantiers', 'Chantiers', 'map', 'Chantiers partagés'],
+  ['archives', 'Archives', 'file', 'Archives'],
+  ['entreprise', 'Entreprise', 'sliders', 'Entreprise'],
+];
+
+export function AdminApp(p: { role: Role; msg: string | null; setMsg: (m: string | null) => void; onLogout: () => void; onRole: (choisir?: string | null) => void; onExit: () => void }) {
+  const [onglet, setOnglet] = useState<Onglet>('jour');
+  const [gardee, setGardee] = useState(() => loadPref<string | null>(CHOIX, null));
+  const id = entrepriseChoisie(p.role, gardee);
+  const ent = p.role.entreprises.find((e) => e.id === id) ?? null;
+  const [d, setD] = useState<DonneesAdmin>(VIDE);
+  const [lu, setLu] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+  const [menu, setMenu] = useState(false);
+  const [agentFiche, setAgentFiche] = useState<string | null>(null);
+  const [agentCreer, setAgentCreer] = useState(false);
+  const [chantierFiche, setChantierFiche] = useState<string | null>(null);
+  const [chantierCreer, setChantierCreer] = useState(false);
+  const { setMsg } = p;
+
+  const charger = useCallback(async () => {
+    if (!id) return;
+    try {
+      const x = await chargerDonnees(id);
+      setD(x);
+      setNow(x.lu);
+      setLu(true);
+    } catch {
+      setMsg('Le serveur ne répond pas. Vérifie le réseau.');
+    }
+  }, [id, setMsg]);
+  // Relu toutes les 30 secondes (qui est en ligne, en poste, appels) ; l'heure avance toutes les 15 secondes.
+  useEffect(() => {
+    void Promise.resolve().then(charger);
+    let tour = 0;
+    const t = setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      tour++;
+      if (tour % 2 === 0) void charger();
+      else setNow(Date.now());
+    }, 15_000);
+    return () => clearInterval(t);
+  }, [charger]);
+
+  // Message en bas de l'écran : disparaît seul.
+  useEffect(() => {
+    if (!p.msg) return;
+    const t = setTimeout(() => setMsg(null), 9_000);
+    return () => clearTimeout(t);
+  }, [p.msg, setMsg]);
+
+  const choisir = (v: string) => {
+    setGardee(v);
+    savePref(CHOIX, v);
+    setD(VIDE);
+    setLu(false);
+  };
+  const aller: Aller = (o) => {
+    setOnglet(o.onglet);
+    if (o.onglet === 'agents') {
+      setAgentFiche(o.id ?? null);
+      setAgentCreer(!!o.creer);
+    } else {
+      setChantierFiche(o.id ?? null);
+      setChantierCreer(!!o.creer);
+    }
+  };
+  const titre = ONGLETS.find((o) => o[0] === onglet)![3];
+
+  return (
+    <div className="adm">
+      <header className="adm-tete">
+        <img src={`${import.meta.env.BASE_URL}icon-192.png`} alt="" width={36} height={36} />
+        <div className="adm-tete-txt">
+          <h1>{titre}</h1>
+          <small>
+            {ent?.nom ?? 'ASP Rail'}
+            {p.role.super ? ' · administrateur d’ASP Rail' : ''}
+          </small>
+        </div>
+        <button className="icon-btn adm-compte" aria-label="Compte et entreprise" onClick={() => setMenu(true)}>
+          <Icon name="dots" size={24} />
+        </button>
+      </header>
+
+      <main className="adm-corps">
+        {!ent ? (
+          <p className="adm-vide">Aucune entreprise pour le moment.</p>
+        ) : !lu && onglet !== 'archives' && onglet !== 'entreprise' ? (
+          <p className="adm-vide">Chargement…</p>
+        ) : onglet === 'jour' ? (
+          <Tableau d={d} now={now} aller={aller} />
+        ) : onglet === 'agents' ? (
+          <Agents
+            key={ent.id}
+            entreprise={ent}
+            d={d}
+            now={now}
+            onMsg={setMsg}
+            majCodes={(f) => setD((x) => ({ ...x, codes: f(x.codes) }))}
+            recharger={() => void charger()}
+            fiche={agentFiche}
+            setFiche={setAgentFiche}
+            creer={agentCreer}
+            setCreer={setAgentCreer}
+          />
+        ) : onglet === 'chantiers' ? (
+          <Chantiers
+            key={ent.id}
+            entreprise={ent}
+            d={d}
+            now={now}
+            onMsg={setMsg}
+            majSessions={(f) => setD((x) => ({ ...x, sessions: f(x.sessions) }))}
+            recharger={() => void charger()}
+            fiche={chantierFiche}
+            setFiche={setChantierFiche}
+            creer={chantierCreer}
+            setCreer={setChantierCreer}
+          />
+        ) : onglet === 'archives' ? (
+          <div className="adm-page adm-ancien">
+            <Archives key={ent.id} entreprise={ent} onMsg={setMsg} />
+          </div>
+        ) : (
+          <div className="adm-page adm-ancien">
+            <EntrepriseOnglet
+              key={ent.id}
+              role={p.role}
+              id={ent.id}
+              onMsg={setMsg}
+              onRole={(c) => {
+                if (c !== undefined && c !== null) choisir(c);
+                p.onRole(c);
+              }}
+            />
+          </div>
+        )}
+      </main>
+
+      {p.msg && (
+        <p className="admin-msg adm-msg" role="status" onClick={() => setMsg(null)}>
+          {p.msg}
+        </p>
+      )}
+
+      <nav className="ds-nav adm-nav" role="tablist" aria-label="Administration">
+        {ONGLETS.map(([v, l, ico]) => (
+          <button
+            key={v}
+            role="tab"
+            aria-selected={onglet === v}
+            aria-current={onglet === v ? 'page' : undefined}
+            className="ds-nav-btn"
+            onClick={() => {
+              setOnglet(v);
+              setAgentFiche(null);
+              setChantierFiche(null);
+              setAgentCreer(false);
+              setChantierCreer(false);
+            }}
+          >
+            <span className="ds-nav-ico">
+              <Icon name={ico} size={22} />
+            </span>
+            {l}
+          </button>
+        ))}
+      </nav>
+
+      {menu && (
+        <Modal title="Compte" onClose={() => setMenu(false)}>
+          <div className="adm-form">
+            <p>
+              Connecté : {p.role.email}
+              {p.role.super ? ' (administrateur d’ASP Rail)' : ''}
+            </p>
+            {(p.role.super || p.role.entreprises.length > 1) && ent && (
+              <>
+                <label className="adm-label" htmlFor="adm-ent">
+                  Entreprise
+                </label>
+                <select
+                  id="adm-ent"
+                  className="asp-input"
+                  value={ent.id}
+                  onChange={(e) => {
+                    choisir(e.target.value);
+                    setMenu(false);
+                  }}
+                >
+                  {p.role.entreprises.map((e) => (
+                    <option key={e.id} value={e.id}>
+                      {e.nom}
+                    </option>
+                  ))}
+                </select>
+              </>
+            )}
+            <button className="ds-btn wide" onClick={p.onExit}>
+              Revenir à l’appli
+            </button>
+            <button className="ds-btn danger-tonal wide" onClick={p.onLogout}>
+              Se déconnecter
+            </button>
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}

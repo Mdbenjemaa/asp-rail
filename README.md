@@ -145,11 +145,21 @@ Chaque code a, au choix de l'administrateur à sa création :
   vérification, puis demande du réseau.
 
 L'administrateur ouvre `https://mdbenjemaa.github.io/asp-rail/#admin` (lien « Espace administrateur » sous l'écran du
-code), se connecte avec son e-mail et son mot de passe, choisit l'entreprise (voir « Espace par entreprise »), puis
-crée un code par personne (ou par session), le partage (le lien remplit le code tout seul), le coupe, le réactive (un code arrivé à sa fin repart sans
-limite) ou le supprime. La liste, mise à jour toutes les 30 secondes, montre qui est **en ligne maintenant**, la
-dernière utilisation, et **les téléphones** de chaque code (« Android · Chrome · appli installée », vu il y a…) : un
-identifiant tiré au hasard sur le téléphone, rien d'autre (au plus 20 téléphones par code).
+code) et se connecte avec son e-mail et son mot de passe. L'espace administrateur est un écran plein, comme l'appli,
+avec cinq onglets en bas (données relues toutes les 30 secondes) :
+
+- **Aujourd'hui** : combien d'agents en poste, sur les chantiers, en ligne, de chantiers ouverts ; **à surveiller**
+  (agent en mission sans nouvelles depuis 10 minutes, appel du chef d'équipe sans réponse, chantier ou code qui
+  arrive à sa fin) ; les chantiers ouverts (qui est sur place, dernier appel) ; qui est sur le terrain ; les arrivées,
+  ouvertures de mission et prises de poste des dernières 24 heures ; « Nouvel agent », « Nouveau chantier ».
+- **Agents** : un code par personne (ou équipe), avec son état (en poste depuis…, mission ouverte, sur le chantier,
+  en ligne, vu il y a…). « Nouvel agent » : nom, durée, temps sans réseau, case **chef d'équipe** ; le code s'affiche,
+  prêt à envoyer (le lien remplit le code tout seul). La fiche d'un agent : son code à envoyer, la case chef d'équipe,
+  **ses téléphones** (« Android · Chrome · appli installée », vu il y a… : un identifiant tiré au hasard sur le
+  téléphone, rien d'autre ; 20 au plus par code), son historique sur 7 jours, et à part « Couper le code »,
+  « Réactiver » (un code arrivé à sa fin repart sans limite) et « Supprimer ».
+- **Chantiers**, **Archives**, **Entreprise** : voir plus bas. Le menu « ⋯ » en haut donne le compte connecté, le
+  choix de l'entreprise, « Revenir à l'appli » et « Se déconnecter ».
 
 Côté serveur (projet Supabase « repere-rail ») : tables `asp_codes` (avec `expire_le`, `hors_ligne_h` et
 `entreprise_id`) et `asp_appareils` (lecture et écriture réservées aux administrateurs de l'entreprise), fonctions
@@ -185,9 +195,9 @@ répété. Les dossiers contiennent des noms et des signatures : l'entreprise d�
 ## Espace par entreprise
 
 Chaque entreprise cliente a son espace : **ses codes d'accès, ses chantiers partagés, ses administrateurs, son nom et
-son logo**. L'espace administrateur a trois onglets pour l'entreprise choisie : Codes, Chantiers, Entreprise.
+son logo**. L'espace administrateur montre l'entreprise choisie (menu « ⋯ » en haut quand il y en a plusieurs).
 
-- **L'administrateur d'ASP Rail** (table `asp_admins`) voit toutes les entreprises (liste en haut de la page). Il crée
+- **L'administrateur d'ASP Rail** (table `asp_admins`) voit toutes les entreprises (menu « ⋯ »). Il crée
   une entreprise, règle **son contenu dans l'appli** (lecture du planning ETF, mémos, quiz et cas pratiques : rien
   n'est activé pour une nouvelle entreprise) et **invite son administrateur** : un lien à envoyer (WhatsApp, SMS,
   mail), valable 7 jours et une seule fois, où la personne choisit elle-même son mot de passe. « Nouveau lien » sert
@@ -228,10 +238,33 @@ intervenants avec « Voir sur la carte » et « Appeler ». L'appli lit le chant
 qu'elle partage dès que ça change (au moins toutes les 2 minutes) ; un partage sans nouvelle depuis 12 heures n'est
 plus montré. Information entre intervenants, à titre indicatif : les dépêches, l'AAn et les annonces font foi.
 
-Côté serveur : tables `asp_sessions` et `asp_partages` (lisibles seulement par les administrateurs de l'entreprise qui a créé le chantier), fonctions
-`asp_creer_session` (administrateur), `asp_rejoindre_session`, `asp_partager` et `asp_voir_session` (chacune vérifie
-le code d'accès et que le chantier partagé est ouvert ; 40 intervenants et 24 ko par partage au plus). Un chantier
-arrêté ou fini disparaît des téléphones ; il est effacé 7 jours après.
+### Présence, chef d'équipe et appel
+
+Dès qu'un agent a rejoint un chantier partagé, sa **présence** part d'office (sans interrupteur) : qu'il est sur le
+chantier, sa mission du jour (ou celle qu'il partage) et son état — ouverte, en poste depuis…, finie —, avec l'heure
+et le PK, son nom et son téléphone. **Pas de position GPS.** L'agent en est prévenu dans le panneau du chantier
+partagé ; pour arrêter, il quitte le chantier. La présence est renvoyée quand elle change, au moins toutes les
+2 minutes (sinon : « pas de nouvelles depuis… »).
+
+Le **chef d'équipe** (case cochée par l'administrateur sur son code d'accès) voit dans ce panneau **Mon équipe** :
+chaque agent du chantier, son état, depuis quand, où, vu il y a…, avec « Appeler », et l'historique du chantier. Il
+**fait l'appel** : chaque agent du chantier voit un bandeau « Appel de … · Présent » sur tous les écrans de l'appli
+(le téléphone vibre si possible ; l'appli doit être ouverte : elle lit le chantier toutes les 30 secondes) et a
+15 minutes pour répondre ; le chef voit qui a répondu et qui manque, avec « Appeler », et peut relancer. Le chef compte
+présent d'office.
+
+Côté administrateur, l'onglet **Chantiers** : créer un chantier (nom, durée ; le code s'affiche, prêt à envoyer), et
+pour chacun, qui est sur place et en poste, le dernier appel (présents, sans réponse), ce que chacun partage sur la
+carte, l'historique, « Arrêter le chantier » et « Supprimer ».
+
+Côté serveur : tables `asp_sessions` et `asp_partages`, `asp_presences` (une ligne par téléphone et chantier),
+`asp_presence_journal` (chaque changement : rejoint, mission ouverte, en poste, finie, quitte), `asp_appels` et
+`asp_appel_reponses`, toutes lisibles seulement par les administrateurs de l'entreprise qui a créé le chantier ;
+colonne `chef` sur `asp_codes`. Fonctions `asp_creer_session` (administrateur), `asp_rejoindre_session`,
+`asp_partager`, `asp_voir_session` (avec l'appel en cours), `asp_presence`, `asp_repondre_appel`, et pour le chef
+d'équipe seulement `asp_equipe` et `asp_lancer_appel` (chacune vérifie le code d'accès et que le chantier partagé est
+ouvert ; 40 partages, 60 présences et 24 ko par partage au plus). Un chantier arrêté ou fini disparaît des téléphones ;
+il est effacé 7 jours après, avec ses présences, son journal et ses appels.
 
 ## Développement
 
