@@ -3,6 +3,7 @@
  * « Présent ? » s'affiche sur tous les écrans de l'appli (le téléphone vibre, si possible) jusqu'à la réponse.
  * L'appli lit le chantier toutes les 30 secondes : l'appel arrive dans la demi-minute si elle est ouverte.
  */
+import { vibrer } from '../lib/vibrer';
 import { useEffect, useRef, useState } from 'react';
 import { nomAgent } from '../lib/signature';
 import { useHorloge } from '../pn/horloge';
@@ -18,11 +19,7 @@ export function AppelBandeau({ onToast }: { onToast: (t: string) => void }) {
   useEffect(() => {
     if (!appel || appel.repondu || vu.current === appel.id) return;
     vu.current = appel.id;
-    try {
-      navigator.vibrate?.([250, 120, 250]);
-    } catch {
-      /* pas de vibreur */
-    }
+    vibrer([250, 120, 250]);
   }, [appel]);
 
   if (!session || !appel || appel.repondu || appel.finLe <= now) return null;
@@ -40,6 +37,7 @@ export function AppelBandeau({ onToast }: { onToast: (t: string) => void }) {
         disabled={busy}
         onClick={async () => {
           setBusy(true);
+          vibrer();
           try {
             const raison = await repondreAppel(monIdentite(nomAgent()));
             onToast(raison ? RAISON_TEXTE[raison] : 'Présence envoyée à ton chef d’équipe.');

@@ -102,7 +102,7 @@ test('AP S9 : contrôle DSh en direct, bouclage par dépêches, passage d’un t
   const urg = page.getByRole('dialog', { name: 'Urgences' });
   await expect(urg.getByRole('button', { name: /Le LAM part en dérive/ })).toHaveCount(0);
   await urg.getByRole('button', { name: /^Aléa ou doute pendant une mission S9/ }).click();
-  await expect(urg.locator('.ds-steps li').first()).toHaveText('Aviser tout de suite le CCh, ou à défaut le RPTx');
+  await expect(urg.locator('.ds-steps li').first()).toHaveText('Aviser le CCh (ou le RPTx)');
   await urg.getByRole('button', { name: 'Noter au journal de la mission' }).click();
   await urg.getByRole('button', { name: 'Retour' }).click();
   await urg.getByRole('button', { name: 'Retour' }).click();
@@ -153,7 +153,11 @@ test('activité LAM / S9 : onglets Urgences et Réviser (mémo, quiz, cas pratiq
   await nav(page).getByRole('button', { name: 'Urgences' }).click();
   const onglet = page.getByRole('main', { name: 'Urgences' });
   await onglet.getByRole('button', { name: /^Le LAM part en dérive/ }).click();
-  await expect(onglet.locator('.ds-steps li').first()).toHaveText('Mesures S2B de protection des obstacles inopinés');
+  // Lecture rapide : les mots-clés ; « Tout lire » montre la phrase du livret (choix gardé).
+  await expect(onglet.locator('.ds-steps li').first()).toHaveText('Protéger : mesures S2B');
+  await onglet.getByRole('button', { name: 'Tout lire : le détail de chaque étape' }).click();
+  await expect(onglet.locator('.ds-steps li').first()).toContainText('Mesures S2B de protection des obstacles inopinés');
+  await onglet.getByRole('button', { name: 'Lecture rapide : les mots-clés seulement' }).click();
   await expect(onglet.getByText('S2B : arrêter les trains')).toBeVisible();
   await expect(onglet.getByRole('button', { name: 'Noter au journal de la mission' })).toHaveCount(0);
   await shot(page, '36-urgences');

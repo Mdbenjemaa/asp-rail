@@ -25,6 +25,7 @@ import { SignalementSheet, SignalementsSheet, SignalerSheet } from './components
 import {
   signalementFeatures,
   type Lieu,
+  type TypeId,
 } from './lib/signalements';
 import { accesFeature, accesFeatures, findAccesAt, type AccesSet } from './lib/acces';
 import { useAcces } from './app/useAcces';
@@ -250,8 +251,8 @@ export default function App() {
     if (toastTimer.current) clearTimeout(toastTimer.current);
     setToast(text);
     setAnnulerToast(() => annuler);
-    // Le temps de lire : 6 s, plus pour les longues explications (jusqu'à 14 s). Un toucher la ferme.
-    toastTimer.current = setTimeout(() => setToast(null), Math.min(14000, Math.max(6000, text.length * 60)));
+    // Le temps de lire : 4 s, plus pour les longues explications (jusqu'à 10 s). Un toucher la ferme. Un seul à la fois.
+    toastTimer.current = setTimeout(() => setToast(null), Math.min(10_000, Math.max(4_000, text.length * 55)));
   };
 
   /** Mes signalements (gardés sur le téléphone) et celui ouvert. */
@@ -493,7 +494,9 @@ export default function App() {
     : null;
   const signalFC = useMemo(() => signalementFeatures(signals), [signals]);
 
-  const openSignaler = () => {
+  const [signalerType, setSignalerType] = useState<TypeId | undefined>();
+  const openSignaler = (type?: TypeId) => {
+    setSignalerType(type);
     setPanel('signaler');
     if (loc.phase === 'idle' || loc.phase === 'error') locate();
   };
@@ -948,6 +951,7 @@ export default function App() {
             if (lastFix.current) analyse(lastFix.current.fix, lastFix.current.mode, code, false).catch((e: Error) => showToast(e.message));
           }}
           onGoPk={(code, text) => void goToPk(code, text)}
+          onSignalerErreur={() => openSignaler('appli')}
           onClose={() => setPanel('none')}
         />
       )}
@@ -1001,12 +1005,18 @@ export default function App() {
             setTab('carte');
             openSignaler();
           }}
+          onSignalerErreur={() => {
+            setTab('carte');
+            openSignaler('appli');
+          }}
           onClose={() => setPanel('none')}
         />
       )}
       {panel === 'signaler' && (
         <SignalerSheet
           lieu={lieu}
+          typeInitial={signalerType}
+          version={`Appli du ${new Date(__BUILD__).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })} · données PK du ${manifest ? new Date(`${manifest.version.slice(0, 10)}T12:00:00`).toLocaleDateString('fr-FR') : 'inconnu'}`}
           locating={loc.phase === 'acquiring'}
           onLocate={locate}
           onSave={newSignal}
@@ -1020,7 +1030,7 @@ export default function App() {
             setPanel('none');
             setOpenSignal(s);
           }}
-          onNew={openSignaler}
+          onNew={() => openSignaler()}
           onClose={() => setPanel('none')}
         />
       )}
@@ -1049,7 +1059,7 @@ export default function App() {
       )}
       {ack && <AppelBandeau onToast={showToast} />}
       {toast && !mapShown && (
-        <div className={`ds-snack ${showNav ? 'above-nav' : ''}`} role="status" onClick={() => setToast(null)}>
+        <div className="ds-snack" role="status" onClick={() => setToast(null)}>
           {toast}
         </div>
       )}

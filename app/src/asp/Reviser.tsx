@@ -19,6 +19,7 @@ import { Bascule } from './kit';
 import { MEMO } from './memo';
 import { useVus } from './progres';
 import { useQuizStats } from './quizStats';
+import { dApres } from '../lib/references';
 
 interface Contenu {
   source: string;
@@ -31,7 +32,7 @@ interface Contenu {
 
 const CONTENU: Record<Activite, Contenu> = {
   asp: {
-    source: 'D’après le support TES M – compétence ASP',
+    source: dApres('asp'),
     memo: { ids: MEMO.map((s) => s.id), vue: { k: 'memo' } },
     quiz: { k: 'quiz', banque: 'asp' },
     cas: { ids: CAS.map((c) => c.id), vue: { k: 'cas' }, icon: 'calc' },
@@ -45,7 +46,7 @@ const CONTENU: Record<Activite, Contenu> = {
     ],
   },
   pn: {
-    source: 'D’après le support TES F – intervenant PN',
+    source: dApres('pn'),
     memo: { ids: MEMO_PN.map((s) => s.id), vue: { k: 'memo', banque: 'pn' } },
     quiz: { k: 'quiz', banque: 'pn' },
     cas: { ids: EXERCICES_ORDRE.map((e) => e.id), vue: { k: 'pn-ordre' }, icon: 'list' },
@@ -56,7 +57,7 @@ const CONTENU: Record<Activite, Contenu> = {
     ],
   },
   lam: {
-    source: 'D’après le livret technique AP-LAM / AP-S9',
+    source: dApres('lam'),
     memo: { ids: MEMO_LAM.map((s) => s.id), vue: { k: 'memo', banque: 'lam' } },
     quiz: { k: 'quiz', banque: 'lam' },
     cas: { ids: EXERCICES_LAM.map((e) => e.id), vue: { k: 'lam-ordre' }, icon: 'list' },

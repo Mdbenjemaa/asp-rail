@@ -2,6 +2,7 @@
  * Écrans de l'agent de la chaîne : son poste (où il est, ce qu'il doit voir, son service), la saisie du poste,
  * et ses gestes et signaux.
  */
+import { vibrer } from '../lib/vibrer';
 import { useState } from 'react';
 import { Icon } from '../components/parts';
 import { fmtLine, fmtPk } from '../lib/format';
@@ -82,7 +83,7 @@ export function ServicePoste({ p, compact, onFin }: { p: Poste; compact?: boolea
   return (
     <div className="cr-actions ch-service">
       {!p.prise && !p.fin && (
-        <button className={`ds-btn primary wide ${compact ? '' : 'big'}`} onClick={() => set({ ...p, prise: Date.now() })}>
+        <button className={`ds-btn primary wide ${compact ? '' : 'big'}`} onClick={() => (vibrer(), set({ ...p, prise: Date.now() }))}>
           <Icon name="check" size={20} />
           Je suis en place
         </button>
@@ -99,7 +100,7 @@ export function ServicePoste({ p, compact, onFin }: { p: Poste; compact?: boolea
               )}
             </span>
             {sens.map((s) => (
-              <button key={s ?? 'train'} className="ds-btn" onClick={() => set(ajouterTrainPoste(p, s))} aria-label={s ? `Train annoncé : ${s}` : 'Train annoncé'}>
+              <button key={s ?? 'train'} className="ds-btn" onClick={() => (vibrer(), set(ajouterTrainPoste(p, s)))} aria-label={s ? `Train annoncé : ${s}` : 'Train annoncé'}>
                 +1 {s ?? 'train annoncé'}
               </button>
             ))}
@@ -398,14 +399,16 @@ export function GestesScreen({ role, hidden, ctx }: { role?: RoleChaine; hidden?
       <div className="ds-row">
         <Pastilles label="Rôle" value={r} options={(Object.keys(ROLE_CHAINE) as RoleChaine[]).map((x) => [x, ROLE_CHAINE[x]])} onChange={setR} />
       </div>
-      {[...GESTES_ROLE[r], ...GESTES_COMMUNS].map((b) => (
-        <Section key={b.titre} title={b.titre}>
+      {/* Lecture rapide : la fiche du rôle et le rappel important ouverts, le reste replié sous son titre. */}
+      {[...GESTES_ROLE[r], ...GESTES_COMMUNS].map((b, i) => (
+        <details key={`${r}-${b.titre}`} className="ds-plie" open={i < GESTES_ROLE[r].length || b.important}>
+          <summary>{b.titre}</summary>
           <ul className={`ch-gestes ${b.important ? 'important' : ''}`}>
             {b.points.map((x) => (
               <li key={x}>{x}</li>
             ))}
           </ul>
-        </Section>
+        </details>
       ))}
       <p className="ds-foot">D’après le mémo de l’appli (annonce, dispositif, bruit, signalisation). Les consignes de ton ASP, la fiche CADA et les consignes locales priment.</p>
     </Ecran>

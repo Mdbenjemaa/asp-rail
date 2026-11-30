@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url';
-import { choisirMission, expect, LIEUSAINT, lineBounds, locate, mapReady, openApp, pkValue, placeAt, pointAtPk, test, toCarte } from './helpers';
+import { choisirMission, expect, LIEUSAINT, lineBounds, locate, mapReady, openApp, pkValue, placeAt, pointAtPk, shot, test, toCarte } from './helpers';
 
 const KML = fileURLToPath(new URL('./fixtures/acces-test.kml', import.meta.url));
 const PHOTO = fileURLToPath(new URL('./fixtures/photo-vegetation.jpg', import.meta.url));
@@ -351,6 +351,21 @@ test('signaler : type, gravité, commentaire, photo, envoi et liste de mes signa
   await expect(view).toBeHidden();
   await page.getByRole('button', { name: /^Menu/ }).first().click();
   await expect(page.getByRole('dialog', { name: 'Menu' }).getByRole('button', { name: 'Mes signalements', exact: true })).toBeVisible();
+});
+
+test('erreur de PK, vitesse ou signal : depuis le détail de la ligne, signalement prérempli pour l’équipe de l’appli', async ({ page }) => {
+  await openApp(page);
+  await locate(page);
+  await page.getByRole('button', { name: /voir les détails de la ligne$/ }).click();
+  await expect(page.getByText(/Données PK de l’appli du \d\d\/\d\d\/\d{4}/)).toBeVisible();
+  await page.getByRole('button', { name: 'PK, vitesse ou signal faux ici ? Signaler l’erreur' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Signaler une erreur de l’appli' });
+  await expect(sheet.locator('.sig-lieu')).toContainText(/Ligne 830 000 · PK 28\+7\d\d/);
+  await expect(sheet.getByRole('radio', { name: 'Erreur de l’appli : PK, vitesse, signal' })).toHaveAttribute('aria-checked', 'true');
+  await expect(sheet).toContainText('contact@pkrail.fr');
+  await expect(sheet.getByRole('button', { name: 'Envoyer à l’équipe de l’appli' })).toBeEnabled();
+  await expect(sheet.getByRole('button', { name: 'Partager autrement' })).toBeEnabled();
+  await shot(page, '05b-signaler-erreur-appli');
 });
 
 test('boussole façon iPhone : autorisation, cap de la boussole, et retour au nord après une rotation', async ({ page }) => {

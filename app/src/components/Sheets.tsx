@@ -16,6 +16,7 @@ import { Icon } from './parts';
 import type { Theme } from './state';
 import { MyMapsLink } from './MyMapsLink';
 import { installMode } from '../lib/install';
+import { REFERENCES } from '../lib/references';
 import type { LonLat } from '../lib/geo';
 import { FILTERS, type FilterKey, type Filters } from '../lib/layers';
 import type { Basemap } from '../map/style';
@@ -313,7 +314,7 @@ export function InfoSheet(p: { manifest: Manifest | null; onClose: () => void })
       <h3>Calcul de l’annonce</h3>
       <p className="small">
         Délai d’annonce = délai de dégagement + marge de sécurité ; distance = vitesse ÷ 3,6 × délai, arrondie à la dizaine de mètres
-        supérieure. Règles reprises du support « TES M – compétence ASP » (version du 30/05/2023). Chantiers, check-lists et résultats
+        supérieure. Règles reprises du {REFERENCES.asp.titre} ({REFERENCES.asp.version}). Chantiers, check-lists et résultats
         du quiz restent sur ce téléphone.
       </p>
       <h3>Installer sur l’écran d’accueil</h3>
@@ -661,6 +662,8 @@ export function MenuSheet(p: {
   onSignalements: () => void;
   /** Nouveau signalement à l'endroit où l'on est. */
   onSignaler: () => void;
+  /** Erreur de l'appli (PK, vitesse, signal) à l'endroit où l'on est. */
+  onSignalerErreur: () => void;
   onClose: () => void;
 }) {
   const [taille, setTaille] = useState<Taille>(lireTaille);
@@ -711,6 +714,11 @@ export function MenuSheet(p: {
       <button className="menu-row" onClick={p.onSignaler}>
         <Icon name="alert" size={20} />
         <span>Signaler une anomalie</span>
+        <Icon name="right" size={18} />
+      </button>
+      <button className="menu-row" onClick={p.onSignalerErreur}>
+        <Icon name="alert" size={20} />
+        <span>Signaler une erreur de PK, vitesse ou signal</span>
         <Icon name="right" size={18} />
       </button>
       <button className="menu-row" onClick={p.onSignalements}>

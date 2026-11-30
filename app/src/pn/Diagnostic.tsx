@@ -8,6 +8,8 @@ import { useModules } from '../access/entreprise';
 import type { Ctx } from '../asp/contexte';
 import { Ecran, Tuiles } from '../asp/kit';
 import { heure, missionParId, enregistrerMission, newId, titreMission } from './mission';
+import { dApres } from '../lib/references';
+import { EtapesReflexe, type Etape } from '../asp/Reflexe';
 
 type Quand = 'hors' | 'approche' | 'bris';
 type Verdict = 'ouverture' | 'fermeture' | 'normal';
@@ -38,6 +40,14 @@ const QUESTIONS: Record<Quand, { titre: string; options: { id: string; title: st
     ],
   },
 };
+
+/** Conduite à tenir en cas de dérangement : le mot-clé d'abord, le détail sur demande. */
+const ETAPES_DERANGEMENT: Etape[] = [
+  { cle: 'Alerter la gare ou le poste (et le CCh)', detail: 'Alerte un agent d’une des gares ou d’un des postes qui encadrent le PN (et le CCh en travaux) : numéro du PN, ligne, ce que tu as vu.' },
+  { cle: 'Gérer le flux : banderoles', detail: 'En attendant l’astreinte SE : gère le flux avec les banderoles selon la situation et, si besoin, un SAM de nuit type R34.' },
+  { cle: 'Dévier les usagers', detail: 'Dévie les usagers (véhicules, cycles, piétons) vers l’itinéraire de détournement ; explique les informations du téléphone du PN ou du QR code.' },
+  { cle: 'Intervenir : 1re page du livret de service', detail: 'S’il faut intervenir et que tu le peux : suis les directives de la 1re page du livret de service du PN.' },
+];
 
 const VERDICT: Record<Verdict, { titre: string; texte: string }> = {
   ouverture: { titre: 'Raté d’ouverture', texte: 'Les signaux routiers sont présentés alors qu’aucun train n’arrive, ou une barrière brisée n’arrête plus les usagers alors que les feux fonctionnent.' },
@@ -95,20 +105,7 @@ export function Diagnostic(p: { ctx: Ctx; missionId?: string; onglet?: boolean; 
           {verdict !== 'normal' && (
             <>
               <h3 className="ds-section-title">Ce que tu fais</h3>
-              <ol className="ds-steps">
-                <li>
-                  <b>Alerte</b> un agent d’une des gares ou d’un des postes qui encadrent le PN (et le CCh en travaux) : numéro du PN, ligne, ce que tu as vu.
-                </li>
-                <li>
-                  <b>En attendant l’astreinte SE</b> : gère le flux avec les banderoles selon la situation et, si besoin, un SAM de nuit type R34.
-                </li>
-                <li>
-                  <b>Dévie les usagers</b> (véhicules, cycles, piétons) vers l’itinéraire de détournement ; explique les informations du téléphone du PN ou du QR code.
-                </li>
-                <li>
-                  <b>S’il faut intervenir</b> et que tu le peux : suis les directives de la 1re page du livret de service du PN.
-                </li>
-              </ol>
+              <EtapesReflexe etapes={ETAPES_DERANGEMENT} />
               <div className="ds-alert stop" style={{ marginTop: 12 }}>
                 <Icon name="alert" size={22} />
                 <span>
@@ -159,7 +156,7 @@ export function Diagnostic(p: { ctx: Ctx; missionId?: string; onglet?: boolean; 
           </div>
         </header>
         {contenu}
-        <p className="ds-foot">D’après le support TES F. Le livret de service du PN et les consignes priment.</p>
+        <p className="ds-foot">{dApres('pn')}. Le livret de service du PN et les consignes priment.</p>
       </main>
     );
   }

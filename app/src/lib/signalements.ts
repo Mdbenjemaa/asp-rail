@@ -6,8 +6,10 @@
 import type { Feature, FeatureCollection } from 'geojson';
 import { fmtLine, fmtPk } from './format';
 import type { LonLat } from './geo';
+import { CONTACT_APPLI } from './references';
 
 export const TYPES = [
+  { id: 'appli', label: 'Erreur de l’appli : PK, vitesse, signal' },
   { id: 'vegetation', label: 'Végétation' },
   { id: 'cloture', label: 'Clôture ou portail' },
   { id: 'signal', label: 'Signalisation' },
@@ -75,6 +77,21 @@ export function signalementText(s: Signalement): string {
   lines.push(`Le ${fmtDate(s.created)}`);
   if (s.comment.trim()) lines.push('', s.comment.trim());
   return lines.join('\n');
+}
+
+/**
+ * Mail prêt à partir vers l'équipe de l'appli, pour une erreur de PK, de vitesse ou de signal : le texte du
+ * signalement, plus la version de l'appli et des données pour retrouver l'erreur.
+ */
+export function mailErreurAppli(s: Pick<Signalement, 'lonlat' | 'accuracy' | 'manuel' | 'code' | 'pk' | 'ligne' | 'voie' | 'type' | 'gravite' | 'comment' | 'created'>, version: string): string {
+  const body = `${signalementText({ ...s, id: '', photos: [] })}\n\n${version}\n(Ajoute la photo à ce mail si tu en as une.)`;
+  const subject = `Erreur dans l’appli${s.code ? ` · ligne ${fmtLine(s.code)}` : ''}${s.pk !== undefined ? ` · PK ${fmtPk(s.pk)}` : ''}`;
+  return `mailto:${CONTACT_APPLI}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
+
+/** Ouvre le mail de l'erreur de l'appli (à appeler pendant le toucher, sinon le téléphone peut le bloquer). */
+export function ouvrirMailErreurAppli(s: Omit<Parameters<typeof mailErreurAppli>[0], 'created'>, version: string) {
+  window.location.href = mailErreurAppli({ ...s, created: Date.now() }, version);
 }
 
 /** Points des signalements, pour la carte (couleur selon la gravité). */

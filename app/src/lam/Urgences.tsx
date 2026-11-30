@@ -5,7 +5,9 @@ import { useModules } from '../access/entreprise';
 import type { Ctx } from '../asp/contexte';
 import { Ecran, Ligne, Section } from '../asp/kit';
 import { ajouterEvenement, enregistrerMissionLam, heure, missionLamParId, titreMissionLam } from './mission';
-import { S2B_MOYENS, URGENCES, type FicheUrgence } from './urgences';
+import { etapesReflexe, S2B_MOYENS, URGENCES, type FicheUrgence } from './urgences';
+import { EtapesReflexe } from '../asp/Reflexe';
+import { dApres } from '../lib/references';
 
 export function Urgences(p: { ctx: Ctx; missionId?: string; onglet?: boolean; hidden?: boolean }) {
   const modules = useModules();
@@ -52,11 +54,7 @@ export function Urgences(p: { ctx: Ctx; missionId?: string; onglet?: boolean; hi
         <h2>{fiche.titre}</h2>
       </section>
       <h3 className="ds-section-title">Ce que tu fais</h3>
-      <ol className="ds-steps">
-        {fiche.etapes.map((e) => (
-          <li key={e}>{e}</li>
-        ))}
-      </ol>
+      <EtapesReflexe etapes={etapesReflexe(fiche)} />
       {fiche.note && <p className="ds-hint">{fiche.note}</p>}
       {fiche.etapes.some((e) => e.includes('S2B')) && (
         <div className="ds-card ds-s2b">
@@ -111,7 +109,7 @@ export function Urgences(p: { ctx: Ctx; missionId?: string; onglet?: boolean; hi
         ) : (
           liste
         )}
-        <p className="ds-foot">D’après le livret technique AP-LAM / AP-S9. La consigne LAM, la fiche de travail et le CCh priment.</p>
+        <p className="ds-foot">{dApres('lam')}. La consigne LAM, la fiche de travail et le CCh priment.</p>
       </main>
     );
   }

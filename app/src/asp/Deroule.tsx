@@ -3,6 +3,7 @@
  * travaux, dispositif levé), les trains annoncés d'un toucher, les incidents et observations. Quand le dispositif
  * est levé, le compte rendu est proposé (PDF ou message).
  */
+import { vibrer } from '../lib/vibrer';
 import { useState } from 'react';
 import { Icon } from '../components/parts';
 import { duree, heureDans } from '../lib/temps';
@@ -49,7 +50,7 @@ function Actions(p: { c: Chantier; r: Resultat; changer: Changer; compact?: bool
       {suivant && (
         <button
           className={`ds-btn primary ${p.compact ? 'wide' : 'big wide'}`}
-          onClick={() => p.changer(noterJalon(d, suivant.id, Date.now()), suivant.id === 'leve')}
+          onClick={() => (vibrer(), p.changer(noterJalon(d, suivant.id, Date.now()), suivant.id === 'leve'))}
         >
           <Icon name={suivant.id === 'leve' ? 'check' : 'clock'} size={20} />
           {suivant.bouton}
@@ -61,7 +62,7 @@ function Actions(p: { c: Chantier; r: Resultat; changer: Changer; compact?: bool
             <b>{d.trains.length}</b> train{d.trains.length > 1 ? 's' : ''} annoncé{d.trains.length > 1 ? 's' : ''}
           </span>
           {sens.map((k) => (
-            <button key={k} className="ds-btn" onClick={() => p.changer(ajouterTrain(d, k, Date.now()))} aria-label={`Train annoncé sur ${nomSens(p.c, k)}`}>
+            <button key={k} className="ds-btn" onClick={() => (vibrer(), p.changer(ajouterTrain(d, k, Date.now())))} aria-label={`Train annoncé sur ${nomSens(p.c, k)}`}>
               +1 {nomSens(p.c, k)}
             </button>
           ))}

@@ -4,6 +4,7 @@ import { loadPref } from '../lib/me';
 import { melanger, type Question } from './quiz';
 import { cleErreurs, noterReponse, questionsDe, questionsSeance, type Banque } from './quizStats';
 import { ScreenHead } from './ui';
+import { dApres } from '../lib/references';
 
 
 interface Tour {
@@ -60,7 +61,7 @@ export function QuizScreen({ onBack, banque = 'asp', seance = false }: { onBack:
           <button className="btn wide" disabled={!erreurs.length} onClick={() => lancer(QUESTIONS.filter((q) => erreurs.includes(q.id)))}>
             Revoir mes erreurs ({erreurs.length})
           </button>
-          <p className="muted small">Une question bien répondue sort de « mes erreurs ». D’après {banque === 'pn' ? 'le support « Formation TES F – intervenant PN »' : banque === 'lam' ? 'le livret technique AP-LAM / AP-S9' : 'le support « TES M – compétence ASP »'}.</p>
+          <p className="muted small">Une question bien répondue sort de « mes erreurs ». {dApres(banque === 'pn' ? 'pn' : banque === 'lam' ? 'lam' : 'asp')}.</p>
         </div>
       </div>
     );

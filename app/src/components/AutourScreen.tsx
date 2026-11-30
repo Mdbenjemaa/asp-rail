@@ -23,6 +23,8 @@ interface Props {
   onFocus: (at: [number, number]) => void;
   onChoose: (code: string) => void;
   onGoPk: (code: string, text: string) => void;
+  /** PK, vitesse ou signal faux ici : signalement prérempli pour l'équipe de l'appli. */
+  onSignalerErreur: () => void;
   onClose: () => void;
 }
 
@@ -187,7 +189,11 @@ export function AutourScreen(p: Props) {
           <PkForm onGo={(text) => p.onGoPk(code, text)} />
           <p className="disclaimer">
             Caractéristiques issues des données ouvertes SNCF Réseau (2020-2022) : elles peuvent avoir changé depuis.
+            {p.manifest && <> Données PK de l’appli du {new Date(`${p.manifest.version.slice(0, 10)}T12:00:00`).toLocaleDateString('fr-FR')}.</>}
           </p>
+          <button className="btn wide" onClick={p.onSignalerErreur}>
+            PK, vitesse ou signal faux ici ? Signaler l’erreur
+          </button>
         </div>
       )}
     </div>

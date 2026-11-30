@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { signalementFeatures, signalementText, type Signalement } from './signalements';
+import { mailErreurAppli, signalementFeatures, signalementText, type Signalement } from './signalements';
 
 const s: Signalement = {
   id: 'a1',
@@ -37,5 +37,15 @@ describe('signalements', () => {
   it('donne un point coloré selon la gravité pour la carte', () => {
     const fc = signalementFeatures([s]);
     expect(fc.features[0].properties).toMatchObject({ id: 'a1', n: 'Végétation', g: 'urgente', c: '#dc2626' });
+  });
+
+  it('erreur de l’appli : mail prêt vers l’équipe, avec ligne, PK, commentaire et version des données', () => {
+    const url = mailErreurAppli({ ...s, type: 'appli', gravite: 'moyenne', comment: 'La borne dit 28+700' }, 'Appli du 30/11/2026 · données PK du 28/11/2026');
+    expect(url.startsWith('mailto:contact@pkrail.fr?subject=')).toBe(true);
+    const q = new URLSearchParams(url.split('?')[1]);
+    expect(q.get('subject')).toBe('Erreur dans l’appli · ligne 830 000 · PK 28+718');
+    expect(q.get('body')).toContain('Erreur de l’appli : PK, vitesse, signal');
+    expect(q.get('body')).toContain('La borne dit 28+700');
+    expect(q.get('body')).toContain('données PK du 28/11/2026');
   });
 });

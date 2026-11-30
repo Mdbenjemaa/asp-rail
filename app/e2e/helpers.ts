@@ -126,10 +126,22 @@ export interface AppOptions {
 type Mission = 'asp' | 'pn' | 'lam';
 const CARTE_MISSION: Record<Mission, RegExp> = { asp: /^Annonce :/, pn: /^Agent PN :/, lam: /^AP LAM \/ S9 :/ };
 
-/** Sur l'accueil général, touche la carte d'une mission. */
+const NOM_MISSION: Record<Mission, string> = { asp: 'Annonce', pn: 'Agent PN', lam: 'AP LAM / S9' };
+
+/**
+ * Sur l'accueil général, touche la carte d'une mission. Si l'appli a déjà ouvert d'elle-même la mission du jour,
+ * on la garde quand c'est la bonne, sinon on revient d'abord à l'accueil général.
+ */
 export async function choisirMission(page: Page, m: Mission) {
-  await page.getByRole('main', { name: 'Accueil' }).getByRole('button', { name: CARTE_MISSION[m] }).click();
-  await expect(page.getByRole('main', { name: /^Accueil : / })).toBeVisible();
+  const general = page.getByRole('main', { name: 'Accueil', exact: true });
+  const ouverte = page.getByRole('main', { name: /^Accueil : / });
+  await expect(general.or(ouverte)).toBeVisible();
+  if (await ouverte.isVisible()) {
+    if ((await ouverte.getAttribute('aria-label')) === `Accueil : ${NOM_MISSION[m]}`) return;
+    await page.getByRole('button', { name: 'Revenir à l’accueil (changer de mission)' }).click();
+  }
+  await general.getByRole('button', { name: CARTE_MISSION[m] }).click();
+  await expect(page.getByRole('main', { name: `Accueil : ${NOM_MISSION[m]}` })).toBeVisible();
 }
 
 /** Depuis l'accueil d'une mission, revient à l'accueil général et en choisit une autre. */

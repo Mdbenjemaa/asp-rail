@@ -14,7 +14,7 @@
   --page: #f3f4f6;
   --bg: #ffffff;
   --ink: #10131a;
-  --muted: #5d6676;
+  --muted: #4b5563;
   --line: #e3e6eb;
   --surface-2: #f1f3f5;
   --surface-3: #e4e7eb;
@@ -294,17 +294,16 @@ button, a, label { touch-action: manipulation; }
 .ds-new { margin-top: 12px; background: transparent; box-shadow: inset 0 0 0 1.5px var(--line); }
 .ds-foot { margin: 22px 6px 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
 
-/* ---------- Message en bas (snackbar) ---------- */
+/* ---------- Message (snackbar) : en haut, pour ne jamais couvrir l'action du bas, sous le pouce ---------- */
 .ds-snack {
-  position: fixed; left: 12px; right: 12px; bottom: calc(var(--bottom) + 96px); z-index: 30; max-width: 560px; margin: 0 auto;
+  position: fixed; left: 12px; right: 12px; top: calc(var(--top, env(safe-area-inset-top, 0px)) + 10px); z-index: 30; max-width: 560px; margin: 0 auto;
   padding: 14px 16px; border-radius: 16px; background: #1f232a; color: #fff; font-size: 15px; line-height: 1.4; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.3);
-  animation: ds-up 0.2s ease-out;
+  animation: ds-down 0.2s ease-out;
 }
-.ds-snack.above-nav { bottom: calc(var(--nav-h) + var(--bottom) + 12px); }
 .night .ds-snack { background: #eceef2; color: #10131a; }
-/* Une feuille est ouverte (signature, dépêche…) : le message passe en haut et laisse passer les touchers. */
-body:has(.modal-back) .ds-snack { top: calc(env(safe-area-inset-top, 0px) + 12px); bottom: auto; pointer-events: none; }
-@keyframes ds-up { from { transform: translateY(12px); opacity: 0; } }
+/* Une feuille est ouverte (signature, dépêche…) : le message laisse passer les touchers. */
+body:has(.modal-back) .ds-snack { pointer-events: none; }
+@keyframes ds-down { from { transform: translateY(-12px); opacity: 0; } }
 
 /* ---------- Feuilles (bas d'écran) ---------- */
 .ds-sheet-body { display: flex; flex-direction: column; gap: 4px; }
@@ -450,9 +449,11 @@ body:has(.modal-back) .ds-snack { top: calc(env(safe-area-inset-top, 0px) + 12px
 /* ---------- Activité AP LAM / AP S9 ---------- */
 .ds-situations { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .ds-situation {
-  display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 10px 12px; border: 0; border-radius: 16px; background: var(--navy); color: #fff;
-  font-size: 14.5px; font-weight: 700; line-height: 1.25; text-align: left;
+  /* Comme les boutons secondaires de l'appli (fond gris clair, texte foncé), sur deux colonnes. */
+  min-height: var(--btn-h-2); padding: 10px 12px; border: 0; border-radius: 16px; display: flex; align-items: center; gap: 10px;
+  background: var(--surface-3); color: var(--ink); font-size: 15px; font-weight: 700; line-height: 1.25; text-align: left;
 }
+.ds-situation:active { transform: scale(0.985); }
 .ds-situation svg { flex: none; }
 .ds-depeche { align-items: center; }
 .ds-nums { display: flex; gap: 6px; flex: none; }
@@ -560,3 +561,16 @@ body:has(.modal-back) .ds-snack { top: calc(env(safe-area-inset-top, 0px) + 12px
 @media (prefers-reduced-motion: reduce) {
   .rv-barre i, .rv-carte { transition: none; }
 }
+
+/* Fiches réflexes en lecture rapide : le mot-clé en gros, le détail en dessous quand on le demande. */
+.ds-reflexe li { min-height: 54px; display: flex; flex-direction: column; justify-content: center; gap: 4px; }
+.ds-reflexe .ds-cle { font-size: 18px; line-height: 1.25; }
+.ds-reflexe .ds-detail { font-size: 15px; color: var(--muted); }
+.ds-plie { margin: 0 0 10px; }
+.ds-plie > summary {
+  list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  min-height: var(--btn-h-2, 48px); padding: 10px 4px; font-size: 16px; font-weight: 700; color: var(--ink);
+}
+.ds-plie > summary::-webkit-details-marker { display: none; }
+.ds-plie > summary::after { content: '+'; font-size: 22px; font-weight: 400; color: var(--muted); }
+.ds-plie[open] > summary::after { content: '–'; }

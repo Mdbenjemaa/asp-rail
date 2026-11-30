@@ -744,7 +744,11 @@ test('accueil général : bonjour, choix de la mission avec ce qui est en cours,
   const jour = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const chantier = { id: 'c-jour', created: Date.now(), updated: Date.now(), nom: 'Traverses', date: jour, ligne: '830000', pkDebut: 28.718, pkFin: 28.768 };
   await openApp(page, { home: true, general: true, storage: { 'asp-chantiers-v1': [chantier] } });
-  const accueil = page.getByRole('main', { name: 'Accueil' });
+  // Une seule mission en cours aujourd'hui : l'appli l'ouvre directement, sans passer par le choix.
+  await expect(page.getByRole('main', { name: 'Accueil : Annonce' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Mon chantier' })).toContainText('Traverses');
+  await page.getByRole('button', { name: 'Revenir à l’accueil (changer de mission)' }).click();
+  const accueil = page.getByRole('main', { name: 'Accueil', exact: true });
   await expect(accueil.getByRole('heading', { level: 1 })).toHaveText(/^Bon(jour|soir) Tests$/);
   await expect(accueil.getByRole('region', { name: 'Mon planning ETF' })).toBeVisible();
   await expect(accueil.getByRole('heading', { name: 'Choisis ta mission' })).toBeVisible();

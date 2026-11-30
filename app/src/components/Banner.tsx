@@ -1,3 +1,4 @@
+import { AttenteGps } from './AttenteGps';
 import type { CSSProperties } from 'react';
 import type { Manifest } from '../lib/data';
 import { fmtDist, fmtLine, fmtPk } from '../lib/format';
@@ -152,7 +153,7 @@ function LiveBanner({
       ) : live && !chosen ? (
         <div className="banner-wait">{awayText(live.away, live.radius, lines).big}</div>
       ) : (
-        <div className="banner-wait">{issue ? 'PK indisponible ici' : 'Recherche du GPS…'}</div>
+        <div className="banner-wait">{issue ? 'PK indisponible ici' : <AttenteGps />}</div>
       )}
       {issue ? (
         <div className="banner-warn">{issue} Le PK n’avance plus.</div>

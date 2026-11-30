@@ -2,6 +2,7 @@
  * Mission PN en cours : l'étape suivante en grand avec un bouton « Fait » (l'heure est notée), les passages de
  * mobiles travaux et de LAM pendant les travaux, toutes les étapes par phase, et le journal à partager.
  */
+import { vibrer } from '../lib/vibrer';
 import { useState } from 'react';
 import { Icon } from '../components/parts';
 import { useHorloge } from './horloge';
@@ -156,7 +157,7 @@ export function MissionScreen(p: { id: string; hidden?: boolean; ctx: Ctx }) {
                 </div>
               </div>
             )}
-            <button className={`ds-btn ${av.pendant ? 'dark' : 'primary'} big wide`} style={{ marginTop: 14 }} onClick={() => faire(prochaine)}>
+            <button className={`ds-btn ${av.pendant ? 'dark' : 'primary'} big wide`} style={{ marginTop: 14 }} onClick={() => (vibrer(), faire(prochaine))}>
               <Icon name="check" size={22} />
               Fait à {heure(now)}
             </button>

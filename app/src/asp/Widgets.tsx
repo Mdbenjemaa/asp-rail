@@ -3,6 +3,7 @@
  * une règle qui défile, la progression au quiz, et la question du jour.
  */
 import { useEffect, useState } from 'react';
+import { AttenteGps } from '../components/AttenteGps';
 import { Icon } from '../components/parts';
 import { fmtLine, fmtPk } from '../lib/format';
 import { loadPref, savePref } from '../lib/me';
@@ -57,13 +58,13 @@ export function CaseOu({ etat, pos, onClick }: { etat: EtatDirect; pos: Direct |
         <span>
           <b>Où suis-je ?</b>
           <small>
-            {etat === 'recherche'
-              ? 'Recherche du GPS…'
-              : etat === 'loin'
+            {etat === 'recherche' ? (
+              <AttenteGps />
+            ) : etat === 'loin'
                 ? 'Aucune ligne à moins de 300 m'
-                : etat === 'erreur'
-                  ? 'GPS indisponible : touche pour réessayer'
-                  : 'Touche pour avoir ligne et PK au mètre'}
+              : etat === 'erreur'
+                ? 'GPS indisponible : touche pour réessayer'
+                : 'Touche pour avoir ligne et PK au mètre'}
           </small>
         </span>
       )}
@@ -99,7 +100,7 @@ export function CasePn({ etat, pos, onClick }: { etat: EtatDirect; pos: Direct |
       ) : (
         <span>
           <b>PN le plus proche</b>
-          <small>{etat === 'recherche' ? 'Recherche du GPS…' : etat === 'ok' ? 'Aucun PN connu sur cette ligne' : 'Avec ta position GPS'}</small>
+          <small>{etat === 'recherche' ? <AttenteGps court /> : etat === 'ok' ? 'Aucun PN connu sur cette ligne' : 'Avec ta position GPS'}</small>
         </span>
       )}
     </button>
@@ -110,7 +111,7 @@ export function CasePn({ etat, pos, onClick }: { etat: EtatDirect; pos: Direct |
 export function CaseDsh({ etat, pos, onClick }: { etat: EtatDirect; pos: Direct | null; onClick: () => void }) {
   const c = etat === 'ok' && pos ? controleDsh({ lgv: pos.lgv, signal: pos.signal, pn: pos.pn }) : null;
   const titre = c ? (c.niveau === 'interdit' ? 'Interdit ici' : c.niveau === 'verifier' ? 'À vérifier' : 'Rien de proche') : 'Pose d’un DSh';
-  const detail = c ? (c.points[0]?.titre ?? 'Ni signal à 30 m, ni PN à 3 km') : etat === 'recherche' ? 'Recherche du GPS…' : 'Avec ta position GPS';
+  const detail = c ? (c.points[0]?.titre ?? 'Ni signal à 30 m, ni PN à 3 km') : etat === 'recherche' ? <AttenteGps court /> : 'Avec ta position GPS';
   return (
     <button className={`ds-quick live ${c ? `on dsh-${c.niveau}` : ''}`} onClick={onClick} aria-label={`Contrôle pose DSh : ${titre}${c?.points[0] ? `, ${c.points[0].titre}` : ''}`}>
       <span className="ds-quick-top">

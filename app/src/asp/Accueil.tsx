@@ -4,7 +4,7 @@
  * puis mon planning ETF. Une fois la mission choisie, son accueil : pour l'annonce, « Mon chantier du jour »
  * (délai, distances, PK d'annonce) avec une seule action en couleur, des raccourcis, et les autres chantiers.
  */
-import { useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useState } from 'react';
 import { useEntreprise, useLogo, useModules } from '../access/entreprise';
 import { loadAccess } from '../access/gate';
 import { Icon } from '../components/parts';
@@ -14,7 +14,7 @@ import { calculChantier, titreChantier, zoneTexte } from './chantier';
 import type { Ctx, Vue } from './contexte';
 import { chantierDuJour, jourTexte, today } from './etat';
 import { ListeChantiers } from './Fiche';
-import { fermerMission, ouvrirMission, useActivite, useMissionOuverte, type Activite } from './activite';
+import { fermerMission, missionAOuvrir, ouvrirMission, useActivite, useMissionOuverte, type Activite } from './activite';
 import { missionLamDuJour, useMissionsLam } from '../lam/mission';
 import { missionDuJour, useMissions } from '../pn/mission';
 import { donneesChantier, donneesLam, donneesPn } from '../partage/donnees';
@@ -95,8 +95,13 @@ export function Accueil(p: AccueilProps) {
   return useMissionOuverte() ? <AccueilMission {...p} /> : <AccueilGeneral {...p} />;
 }
 
+/** À l'ouverture de l'appli, une seule fois : la mission à ouvrir d'office, ou null (accueil général). */
+let ouvertureDecidee = false;
+
+type EnCours = { titre: string; etat: string; niveau: string; vue: Vue; date: string; maj: number };
+
 /** Ce qui est en cours pour chaque mission, en une ligne : le chantier ou la mission du jour et son état. */
-function useEnCours(): Record<Activite, { titre: string; etat: string; niveau: string; vue: Vue } | null> {
+function useEnCours(): Record<Activite, EnCours | null> {
   const list = useChantiers();
   const actif = useActif();
   const missions = useMissions();
@@ -113,12 +118,12 @@ function useEnCours(): Record<Activite, { titre: string; etat: string; niveau: s
     const dl = l ? donneesLam(l, null) : null;
     return {
       asp: poste
-        ? { titre: `Mon poste · ${titrePoste(poste)}`, etat: etatPoste(poste).texte, niveau: etatPoste(poste).niveau, vue: { k: 'poste', id: poste.id } }
+        ? { titre: `Mon poste · ${titrePoste(poste)}`, etat: etatPoste(poste).texte, niveau: etatPoste(poste).niveau, vue: { k: 'poste', id: poste.id }, date: poste.date, maj: poste.updated }
         : d && c
-          ? { titre: `${c.date === today() ? 'Aujourd’hui' : jourTexte(c.date)} · ${d.titre}`, etat: d.etat, niveau: d.niveau, vue: { k: 'fiche', id: c.id } }
+          ? { titre: `${c.date === today() ? 'Aujourd’hui' : jourTexte(c.date)} · ${d.titre}`, etat: d.etat, niveau: d.niveau, vue: { k: 'fiche', id: c.id }, date: c.date, maj: c.updated }
           : null,
-      pn: dp && m ? { titre: dp.titre, etat: dp.etat, niveau: dp.niveau, vue: { k: 'pn-mission', id: m.id } } : null,
-      lam: dl && l ? { titre: dl.titre, etat: dl.etat, niveau: dl.niveau, vue: { k: 'lam-mission', id: l.id } } : null,
+      pn: dp && m ? { titre: dp.titre, etat: dp.etat, niveau: dp.niveau, vue: { k: 'pn-mission', id: m.id }, date: m.date, maj: m.updated } : null,
+      lam: dl && l ? { titre: dl.titre, etat: dl.etat, niveau: dl.niveau, vue: { k: 'lam-mission', id: l.id }, date: l.date, maj: l.updated } : null,
     };
   }, [list, actif, missions, lams, postes, cote]);
 }
@@ -128,6 +133,13 @@ function AccueilGeneral(p: AccueilProps) {
   const derniere = useActivite();
   const enCours = useEnCours();
   const modules = useModules();
+  // Avant le premier affichage : une seule mission en cours aujourd'hui, on y va directement.
+  useLayoutEffect(() => {
+    if (ouvertureDecidee) return;
+    ouvertureDecidee = true;
+    const a = missionAOuvrir(enCours, today(), Date.now());
+    if (a) ouvrirMission(a);
+  }, [enCours]);
   // « Préparer » depuis le planning : la bonne mission, puis la création préremplie.
   const preparer = (a: ActivitePlanning) => {
     ouvrirMission(a);

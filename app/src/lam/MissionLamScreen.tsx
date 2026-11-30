@@ -2,6 +2,7 @@
  * Mission AP LAM ou AP S9 en cours : l'étape à faire en grand (« Fait à 14:32 », ou la dépêche à noter avec ses
  * numéros), pendant le travail les situations du LAM ou le passage d'un train travaux, le carnet de dépêches et le journal.
  */
+import { vibrer } from '../lib/vibrer';
 import { useState } from 'react';
 import { Icon } from '../components/parts';
 import { fmtLine, fmtPk } from '../lib/format';
@@ -210,7 +211,7 @@ export function MissionLamScreen(p: { id: string; hidden?: boolean; ctx: Ctx }) 
                 Contrôler avec le GPS
               </button>
             )}
-            <button className={`ds-btn ${av.pendant ? 'dark' : 'primary'} big wide`} style={{ marginTop: 14 }} onClick={() => faire(prochaine)}>
+            <button className={`ds-btn ${av.pendant ? 'dark' : 'primary'} big wide`} style={{ marginTop: 14 }} onClick={() => (vibrer(), faire(prochaine))}>
               <Icon name={prochaine.depeche ? 'message' : 'check'} size={22} />
               {prochaine.depeche ? 'Noter la dépêche' : `Fait à ${heure(now)}`}
             </button>

@@ -7,6 +7,7 @@ import { signalImage, SIGNAL_ICONS } from '../lib/signaux';
 import { MEMO, type MemoBloc, type MemoSection } from './memo';
 import { useRetour } from '../lib/back';
 import { ScreenHead } from './ui';
+import { dApres } from '../lib/references';
 
 const norm = (s: string) =>
   s
@@ -160,7 +161,7 @@ function Bloc({ b }: { b: MemoBloc }) {
   }
 }
 
-function Section({ s, onBack, memo }: { s: MemoSection; onBack: () => void; memo: string }) {
+function Section({ s, onBack, memo, banque }: { s: MemoSection; onBack: () => void; memo: string; banque: Banque }) {
   return (
     <div className="screen asp-screen" role="dialog" aria-label={s.titre}>
       <ScreenHead title={s.titre} sub={memo} onBack={onBack} backLabel="Retour au mémo" />
@@ -168,7 +169,7 @@ function Section({ s, onBack, memo }: { s: MemoSection; onBack: () => void; memo
         {s.blocs.map((b, i) => (
           <Bloc key={i} b={b} />
         ))}
-        <p className="muted small">D’après le support « TES M – compétence ASP ». Les textes SNCF Réseau et les consignes locales priment.</p>
+        <p className="muted small">{dApres(banque)}. Les textes SNCF Réseau et les consignes locales priment.</p>
       </div>
     </div>
   );
@@ -197,7 +198,7 @@ export function MemoScreen({
   const found = q.trim() ? index.filter((x) => norm(q).split(/\s+/).every((w) => x.text.includes(w))).map((x) => x.s) : sections;
   const cur = sections.find((s) => s.id === open);
   useRetour(!cur, onBack);
-  if (cur) return <Section s={cur} memo={titre} onBack={() => setOpen(null)} />;
+  if (cur) return <Section s={cur} memo={titre} banque={banque} onBack={() => setOpen(null)} />;
   return (
     <div className="screen asp-screen" role="dialog" aria-label={titre}>
       <header className="ds-topbar">
@@ -229,8 +230,8 @@ export function MemoScreen({
         </div>
         {!found.length && <p className="muted">Rien trouvé pour « {q} ».</p>}
         <p className="muted small">
-          Reformulé d’après le support de formation « TES M – compétence ASP » (version du 30/05/2023). Les textes SNCF Réseau en vigueur et les
-          consignes locales priment toujours.
+          Reformulé {dApres(banque).replace('D’après', 'd’après')}. Les textes SNCF Réseau en vigueur et les consignes locales priment
+          toujours.
         </p>
       </div>
     </div>

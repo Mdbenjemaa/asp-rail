@@ -68,3 +68,15 @@ export function useMissionOuverte(): boolean {
     () => ouverte,
   );
 }
+
+/**
+ * Mission du jour en un toucher : si une seule mission est en cours aujourd'hui (ouverte ou en poste, touchée depuis
+ * moins de 18 heures pour les nuits), l'appli s'ouvre directement sur elle ; la flèche en haut ramène au choix.
+ */
+export function missionAOuvrir(enCours: Record<Activite, { niveau: string; date: string; maj: number } | null>, aujourdhui: string, now: number): Activite | null {
+  const actives = (Object.keys(enCours) as Activite[]).filter((a) => {
+    const e = enCours[a];
+    return !!e && (e.niveau === 'attente' || e.niveau === 'en-place') && (e.date === aujourdhui || now - e.maj < 18 * 3600_000);
+  });
+  return actives.length === 1 ? actives[0] : null;
+}

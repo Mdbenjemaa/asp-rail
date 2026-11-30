@@ -3,6 +3,7 @@ import { fmtLine, fmtPk } from '../lib/format';
 import {
   compressPhoto,
   GRAVITES,
+  ouvrirMailErreurAppli,
   graviteColor,
   graviteLabel,
   TYPES,
@@ -13,6 +14,7 @@ import {
   type TypeId,
 } from '../lib/signalements';
 import { Modal } from './Sheets';
+import { CONTACT_APPLI } from '../lib/references';
 
 const MAX_PHOTOS = 4;
 
@@ -64,12 +66,16 @@ function LieuLine({ lieu }: { lieu: Lieu }) {
 /** Nouveau signalement : type, gravité, commentaire, photos ; la ligne et le PK sont remplis tout seuls. */
 export function SignalerSheet(p: {
   lieu: Lieu | null;
+  /** Type déjà choisi (par exemple « Erreur de l’appli » depuis le détail de la ligne). */
+  typeInitial?: TypeId;
+  /** Version de l'appli et des données, jointe au mail d'une erreur de l'appli. */
+  version: string;
   locating: boolean;
   onLocate: () => void;
   onSave: (s: Omit<Signalement, 'id' | 'created'>, send: boolean) => Promise<void>;
   onClose: () => void;
 }) {
-  const [type, setType] = useState<TypeId | null>(null);
+  const [type, setType] = useState<TypeId | null>(p.typeInitial ?? null);
   const [gravite, setGravite] = useState<Gravite>('moyenne');
   const [comment, setComment] = useState('');
   const [photos, setPhotos] = useState<Blob[]>([]);
@@ -86,6 +92,13 @@ export function SignalerSheet(p: {
     setBusy(false);
   };
 
+  // Erreur de l'appli : le mail part vers l'équipe de l'appli (ouvert pendant le toucher), le signalement reste ici.
+  const envoyerAppli = () => {
+    if (!p.lieu || type !== 'appli') return;
+    ouvrirMailErreurAppli({ ...p.lieu, type, gravite, comment }, p.version);
+    void save(false);
+  };
+
   const save = async (send: boolean) => {
     if (!p.lieu || !type) return;
     setBusy(true);
@@ -99,7 +112,7 @@ export function SignalerSheet(p: {
   };
 
   return (
-    <Modal title="Signaler" onClose={p.onClose}>
+    <Modal title={p.typeInitial === 'appli' ? 'Signaler une erreur de l’appli' : 'Signaler'} onClose={p.onClose}>
       <div className="field-label">Où</div>
       {p.lieu ? (
         <LieuLine lieu={p.lieu} />
@@ -144,7 +157,7 @@ export function SignalerSheet(p: {
         className="sig-comment"
         rows={3}
         maxLength={1000}
-        placeholder="Ce que tu as vu, où exactement… (le micro du clavier permet de dicter)"
+        placeholder={type === 'appli' ? 'Exemple : la borne dit PK 28+700, l’appli dit 28+640 (le micro du clavier permet de dicter)' : 'Ce que tu as vu, où exactement… (le micro du clavier permet de dicter)'}
         value={comment}
         onChange={(e) => setComment(e.target.value)}
         aria-label="Commentaire"
@@ -161,9 +174,20 @@ export function SignalerSheet(p: {
 
       {error && <p className="error">{error}</p>}
       {!type && p.lieu && <p className="muted small">Choisis le type d’anomalie pour pouvoir envoyer.</p>}
+      {type === 'appli' && (
+        <p className="muted small">
+          Dis ce qui est faux et ce que tu vois sur le terrain (PK de la borne, vitesse du tableau, signal). L’erreur part à
+          l’équipe de l’appli ({CONTACT_APPLI}) pour être corrigée.
+        </p>
+      )}
       <div className="sig-actions">
-        <button className="btn primary wide" disabled={!p.lieu || !type || busy} onClick={() => void save(true)}>
-          Envoyer
+        {type === 'appli' && (
+          <button className="btn primary wide" disabled={!p.lieu || busy} onClick={envoyerAppli}>
+            Envoyer à l’équipe de l’appli
+          </button>
+        )}
+        <button className={`btn wide ${type === 'appli' ? '' : 'primary'}`} disabled={!p.lieu || !type || busy} onClick={() => void save(true)}>
+          {type === 'appli' ? 'Partager autrement' : 'Envoyer'}
         </button>
         <button className="btn wide" disabled={!p.lieu || !type || busy} onClick={() => void save(false)}>
           Enregistrer sans envoyer
