@@ -306,13 +306,15 @@ export function FilterSheet(p: {
 /** Menu : où en est la sauvegarde des missions en cours. */
 function LigneSauvegarde() {
   const e = useEtatSauvegarde();
+  // Rien tant qu'une sauvegarde n'a pas réussi (ou si le serveur ne l'offre pas) : on n'annonce pas ce qui n'est pas fait.
+  if (e.indisponible || (!e.derniere && !e.nb && !e.erreur)) return null;
   return (
     <p className="muted small">
       {e.erreur
         ? e.erreur
         : e.nb
           ? `${e.nb} mission${e.nb > 1 ? 's' : ''} en cours sauvegardée${e.nb > 1 ? 's' : ''} pour ton code${e.derniere ? `, à ${new Date(e.derniere).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` : ''} : rien n’est perdu si le téléphone casse. Retirées à la clôture.`
-          : 'Missions en cours sauvegardées pour ton code jusqu’à leur clôture : rien n’est perdu si le téléphone casse.'}
+          : 'Aucune mission en cours : rien à sauvegarder pour l’instant.'}
     </p>
   );
 }

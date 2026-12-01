@@ -50,6 +50,8 @@ export interface EtatSauvegarde {
   nb: number;
   derniere: number | null;
   erreur: string | null;
+  /** Le serveur n'offre pas la sauvegarde : rien à afficher. */
+  indisponible?: boolean;
 }
 const etat = magasin<EtatSauvegarde>(() => {
   const e = loadPref<Record<string, number>>(ENVOYE, {});
@@ -64,6 +66,8 @@ async function rpc<T>(nom: string, corps: Record<string, unknown>): Promise<T> {
     body: JSON.stringify(corps),
     signal: AbortSignal.timeout(20_000),
   });
+  // 404 : la fonction n'existe pas (encore) sur le serveur ; la sauvegarde est alors indisponible, sans alarmer l'agent.
+  if (res.status === 404) throw new Error('indisponible');
   if (!res.ok) throw new Error(`Serveur indisponible (${res.status})`);
   return (await res.json()) as T;
 }
@@ -79,6 +83,7 @@ async function synchroniser(listes: Record<TypeSauvegarde, Element[]>) {
   const envoye = { ...loadPref<Record<string, number>>(ENVOYE, {}) };
   const { envoyer, retirer } = aSauvegarder(listes, envoye);
   let erreur: string | null = null;
+  let indisponible = false;
   try {
     for (const k of retirer) {
       const [type, ...ref] = k.split(':');
@@ -98,12 +103,14 @@ async function synchroniser(listes: Record<TypeSauvegarde, Element[]>) {
       else if (r.raison === 'plein') erreur = 'Trop de missions en cours : clôture celles qui sont finies pour qu’elles soient toutes sauvegardées.';
       else if (r.raison !== 'demo') erreur = 'Une mission n’a pas pu être sauvegardée.';
     }
-  } catch {
-    erreur = 'Sauvegarde en attente du réseau.';
+  } catch (e) {
+    if (e instanceof Error && e.message === 'indisponible') indisponible = true;
+    else erreur = 'Sauvegarde en attente du réseau.';
   } finally {
     enVol = false;
   }
   savePref(ENVOYE, envoye);
+  if (indisponible) return etat.set({ ...etat.get(), erreur: null, indisponible: true });
   etat.set({ nb: Object.keys(envoye).length, derniere: erreur ? etat.get().derniere : Date.now(), erreur });
 }
 
