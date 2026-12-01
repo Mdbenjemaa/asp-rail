@@ -75,6 +75,7 @@ import { entreprise, reviserVisible, useModules } from './access/entreprise';
 import { useEnvoiDossiers } from './archive/envoi';
 import { useActivite, ouvrirMission } from './asp/activite';
 import { useRetour } from './lib/back';
+import { useSauvegarde } from './sauvegarde/sauvegarde';
 
 type Panel = 'none' | 'filters' | 'info' | 'menu' | 'search' | 'autour' | 'acces' | 'signaler' | 'signalements' | 'partage';
 
@@ -522,6 +523,8 @@ export default function App() {
   const postes = usePostes();
   const posteCarte = activiteCarte === 'asp' && coteAnnonce === 'chaine' ? posteDuJour(postes) : null;
   useSuiviPoste(showToast);
+  // Missions en cours copiées sur le serveur jusqu'à leur clôture (téléphone perdu ou cassé).
+  useSauvegarde();
   useEffect(() => {
     if (!posteCarte) return;
     let cancel = false;

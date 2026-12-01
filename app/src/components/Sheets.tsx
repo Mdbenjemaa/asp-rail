@@ -18,6 +18,7 @@ import { MyMapsLink } from './MyMapsLink';
 import { installMode } from '../lib/install';
 import { REFERENCES } from '../lib/references';
 import { quitterDemo } from '../demo/demo';
+import { useEtatSauvegarde } from '../sauvegarde/sauvegarde';
 import type { LonLat } from '../lib/geo';
 import { FILTERS, type FilterKey, type Filters } from '../lib/layers';
 import type { Basemap } from '../map/style';
@@ -298,6 +299,20 @@ export function FilterSheet(p: {
         </button>
       )}
     </Modal>
+  );
+}
+
+/** Menu : où en est la sauvegarde des missions en cours. */
+function LigneSauvegarde() {
+  const e = useEtatSauvegarde();
+  return (
+    <p className="muted small">
+      {e.erreur
+        ? e.erreur
+        : e.nb
+          ? `${e.nb} mission${e.nb > 1 ? 's' : ''} en cours sauvegardée${e.nb > 1 ? 's' : ''} pour ton code${e.derniere ? `, à ${new Date(e.derniere).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` : ''} : rien n’est perdu si le téléphone casse. Retirées à la clôture.`
+          : 'Missions en cours sauvegardées pour ton code jusqu’à leur clôture : rien n’est perdu si le téléphone casse.'}
+    </p>
   );
 }
 
@@ -745,6 +760,7 @@ export function MenuSheet(p: {
             <b>{formatCode(acces.code)}</b>
             {acces.nom ? ` · ${acces.nom}` : ''} · vérifié le {new Date(acces.verifie).toLocaleDateString('fr-FR')}
           </p>
+          {!acces.demo && <LigneSauvegarde />}
           <button
             className="link-btn"
             onClick={() => {

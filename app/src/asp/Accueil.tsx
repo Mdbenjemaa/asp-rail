@@ -35,6 +35,7 @@ import { useSession } from '../partage/session';
 import { LienArchives, RappelCloture } from '../archive/Cloture';
 import { estDemo } from '../access/gate';
 import { BandeauDemo } from '../demo/Bandeau';
+import { RecupererMissions } from '../sauvegarde/Recuperer';
 
 interface AccueilProps {
   ctx: Ctx;
@@ -152,7 +153,7 @@ function AccueilGeneral(p: AccueilProps) {
   return (
     <main className="ds-page" aria-label="Accueil">
       <Bonjour onMenu={p.onMenu} />
-      {estDemo() && <BandeauDemo />}
+      {estDemo() ? <BandeauDemo /> : <RecupererMissions onToast={p.ctx.onToast} />}
       <BandeauEntreprise />
       <RappelCloture ctx={p.ctx} />
       <h2 className="ds-section-title">Choisis ta mission</h2>
