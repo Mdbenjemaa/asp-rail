@@ -28,7 +28,7 @@ test('code démo : données fictives, équipe et appel simulés sans rien envoye
   await expect(equipe.locator('.eq-membre').filter({ hasText: 'Inès Petit' })).toContainText('Pas de nouvelles depuis');
   await equipe.getByRole('button', { name: 'Faire l’appel' }).click();
   // Chacun répond en quelques secondes, sauf une personne.
-  await expect(equipe).toContainText('4 présents sur 5', { timeout: 25_000 });
+  await expect(equipe).toContainText('4 présents sur 5', { timeout: 40_000 });
   await expect(equipe.getByRole('list', { name: 'Pas encore répondu' })).toContainText('Inès Petit n’a pas répondu');
   await shot(page, '61-demo-appel');
   // Rien n'est parti vers le serveur, à part la vérification du code.

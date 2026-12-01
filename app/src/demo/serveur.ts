@@ -37,7 +37,7 @@ export const EQUIPE_DEMO: MembreDemo[] = [
     details: ['ASP · ligne 830 000', 'PK 28+718 à 28+768'],
     enPoste: 75,
     vu: 1,
-    repond: 4,
+    repond: 2,
   },
   {
     appareil: 'demo-a1',
@@ -49,7 +49,7 @@ export const EQUIPE_DEMO: MembreDemo[] = [
     details: ['Voie 1, vers les PK croissants', 'PK 28+268'],
     enPoste: 68,
     vu: 2,
-    repond: 7,
+    repond: 3.5,
   },
   {
     appareil: 'demo-a2',
@@ -61,7 +61,7 @@ export const EQUIPE_DEMO: MembreDemo[] = [
     details: ['Voie 2, vers les PK décroissants', 'PK 29+218'],
     enPoste: 66,
     vu: 1,
-    repond: 10,
+    repond: 5,
   },
   {
     appareil: 'demo-pn',
@@ -73,7 +73,7 @@ export const EQUIPE_DEMO: MembreDemo[] = [
     details: ['Ligne 830 000', 'PN 12, SAL 2'],
     enPoste: null,
     vu: 4,
-    repond: 13,
+    repond: 6.5,
   },
   {
     appareil: 'demo-lam',
