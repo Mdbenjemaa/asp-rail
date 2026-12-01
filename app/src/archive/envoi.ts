@@ -3,7 +3,7 @@
  * Sans réseau, le dossier attend : l'appli réessaie à l'ouverture, au retour du réseau et toutes les 5 minutes.
  */
 import { useEffect } from 'react';
-import { loadAccess } from '../access/gate';
+import { estDemo, loadAccess } from '../access/gate';
 import { PREVIEW } from '../lib/env';
 import { SB_KEY, SB_URL } from '../lib/server';
 import { fichierDossier, majDossier, tousLesDossiers, type Dossier } from './dossiers';
@@ -13,6 +13,7 @@ export const RAISON_ENVOI: Record<string, string> = {
   trop: 'Trop de dossiers envoyés aujourd’hui avec ce code : nouvel essai plus tard.',
   taille: 'Dossier trop lourd pour l’envoi (10 Mo au plus).',
   donnees: 'Dossier refusé par le serveur.',
+  demo: 'Mode démo : le dossier reste sur ce téléphone, rien n’est envoyé à l’entreprise.',
 };
 
 async function base64(f: File): Promise<string> {
@@ -38,6 +39,10 @@ async function envoyer(d: Dossier): Promise<Dossier['envoi']> {
   // Déjà reçu entre-temps (liste lue avant un autre envoi) : rien à refaire.
   const actuel = (await tousLesDossiers()).find((x) => x.id === d.id);
   if (actuel?.envoi === 'envoye') return 'envoye';
+  if (estDemo()) {
+    await majDossier(d.id, { envoi: 'refuse', erreur: RAISON_ENVOI.demo });
+    return 'refuse';
+  }
   const acces = loadAccess();
   const f = await fichierDossier(d.id);
   if (!acces || !f) return d.envoi;

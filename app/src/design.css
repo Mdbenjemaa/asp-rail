@@ -574,3 +574,6 @@ body:has(.modal-back) .ds-snack { pointer-events: none; }
 .ds-plie > summary::-webkit-details-marker { display: none; }
 .ds-plie > summary::after { content: '+'; font-size: 22px; font-weight: 400; color: var(--muted); }
 .ds-plie[open] > summary::after { content: '–'; }
+.demo-bandeau { align-items: center; margin-bottom: 12px; }
+.demo-bandeau > span { flex: 1; }
+.demo-bandeau .ds-btn { flex: none; min-height: 44px; }

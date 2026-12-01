@@ -17,6 +17,7 @@ import type { Theme } from './state';
 import { MyMapsLink } from './MyMapsLink';
 import { installMode } from '../lib/install';
 import { REFERENCES } from '../lib/references';
+import { quitterDemo } from '../demo/demo';
 import type { LonLat } from '../lib/geo';
 import { FILTERS, type FilterKey, type Filters } from '../lib/layers';
 import type { Basemap } from '../map/style';
@@ -747,12 +748,16 @@ export function MenuSheet(p: {
           <button
             className="link-btn"
             onClick={() => {
+              if (acces.demo) {
+                if (window.confirm('Quitter la démo ? Les données fictives sont retirées de ce téléphone.')) void quitterDemo();
+                return;
+              }
               if (!window.confirm('Retirer le code de ce téléphone ? Il faudra le saisir à nouveau pour ouvrir l’appli.')) return;
               clearAccess();
               location.reload();
             }}
           >
-            Retirer le code de ce téléphone
+            {acces.demo ? 'Quitter la démo' : 'Retirer le code de ce téléphone'}
           </button>
         </>
       )}

@@ -95,6 +95,7 @@ export function Agents(p: Props) {
                   <b>
                     {c.nom}
                     {c.chef && <span className="adm-badge">Chef d’équipe</span>}
+                    {c.demo && <span className="adm-badge">Démo</span>}
                   </b>
                   <small>
                     <span className={`adm-etat ${TEINTE[s.k]}`}>{s.texte}</span>
@@ -140,11 +141,14 @@ export function Agents(p: Props) {
   );
 }
 
+const HINT_DEMO = 'Pour montrer l’appli : elle s’ouvre avec un chantier, des missions et une équipe fictifs, et n’envoie rien (ni présence, ni dossier).';
+
 function NouvelAgent(p: { entreprise: { id: string }; onClose: () => void; onMsg: (m: string) => void; onCree: (c: Code) => void }) {
   const [nom, setNom] = useState('');
   const [duree, setDuree] = useState<number | null>(null);
   const [horsLigne, setHorsLigne] = useState(720);
   const [chef, setChef] = useState(false);
+  const [demo, setDemo] = useState(false);
   const [busy, setBusy] = useState(false);
   const [cree, setCree] = useState<Code | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -158,9 +162,10 @@ function NouvelAgent(p: { entreprise: { id: string }; onClose: () => void; onMsg
       return setErr(error.message || 'Création impossible.');
     }
     let c = data as Code;
-    if (chef) {
-      const r = await sb().from('asp_codes').update({ chef: true }).eq('id', c.id);
-      if (!r.error) c = { ...c, chef: true };
+    if (chef || demo) {
+      const patch = { ...(chef ? { chef: true } : {}), ...(demo ? { demo: true } : {}) };
+      const r = await sb().from('asp_codes').update(patch).eq('id', c.id);
+      if (!r.error) c = { ...c, ...patch };
     }
     setBusy(false);
     setCree(c);
@@ -173,7 +178,8 @@ function NouvelAgent(p: { entreprise: { id: string }; onClose: () => void; onMsg
         <div className="adm-form">
           <p>
             Code de <b>{cree.nom}</b>
-            {cree.chef ? ' (chef d’équipe)' : ''} :
+            {cree.chef ? ' (chef d’équipe)' : ''}
+            {cree.demo ? ' (démo)' : ''} :
           </p>
           <p className="adm-gros-code">{formatCode(cree.code)}</p>
           <p className="ds-hint">{cree.expire_le ? `Valable jusqu’au ${quand(cree.expire_le)}.` : 'Sans limite de durée.'} Envoie-le : le lien remplit le code tout seul.</p>
@@ -215,6 +221,7 @@ function NouvelAgent(p: { entreprise: { id: string }; onClose: () => void; onMsg
             ))}
           </select>
           <Interrupteur checked={chef} onChange={setChef} label="Chef d’équipe" hint="Voit son équipe sur les chantiers partagés (qui est en poste) et fait l’appel." />
+          <Interrupteur checked={demo} onChange={setDemo} label="Code démo" hint={HINT_DEMO} />
           {err && (
             <p className="ds-hint error" role="alert">
               {err}
@@ -296,6 +303,12 @@ function FicheAgent(p: { c: Code; d: DonneesAdmin; now: number; onClose: () => v
           onChange={(v) => void changer({ chef: v }, v ? `${c.nom} est chef d’équipe : il voit son équipe et fait l’appel sur les chantiers partagés.` : `${c.nom} n’est plus chef d’équipe.`)}
           label="Chef d’équipe"
           hint="Voit son équipe sur les chantiers partagés (qui est en poste, depuis quand) et fait l’appel."
+        />
+        <Interrupteur
+          checked={!!c.demo}
+          onChange={(v) => void changer({ demo: v }, v ? `Le code de ${c.nom} ouvre maintenant la démo (à la prochaine saisie du code).` : `Le code de ${c.nom} n’ouvre plus la démo.`)}
+          label="Code démo"
+          hint={HINT_DEMO}
         />
 
         <h3 className="adm-sous-titre">Téléphones ({tel.length})</h3>

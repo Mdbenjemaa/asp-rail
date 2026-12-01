@@ -5,6 +5,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import App from '../App';
 import { PREVIEW } from '../lib/env';
 import { definirChef } from '../partage/session';
+import { installerDemo } from '../demo/demo';
 import { oublierEntreprise, retenirEntreprise } from './entreprise';
 import { checkCode, clearAccess, cleanCode, codeFromHash, decide, dureeTexte, formatCode, isAdminRoute, loadAccess, saveAccess, type StoredAccess, type Verification } from './gate';
 
@@ -24,6 +25,7 @@ const apresVerif = (stored: StoredAccess, r: Verification): StoredAccess => ({
   horsLigneH: r.horsLigneH ?? stored.horsLigneH,
   fin: r.fin === undefined ? (stored.fin ?? null) : r.fin,
   chef: r.chef ?? stored.chef,
+  demo: r.demo ?? stored.demo,
 });
 
 export function Root() {
@@ -67,7 +69,7 @@ export function Root() {
             if (r.ok) {
               saveAccess(apresVerif(stored, r));
               retenirEntreprise(stored.code, r.entreprise);
-              if (typeof r.chef === 'boolean') definirChef(r.chef);
+              if (typeof r.chef === 'boolean' || r.demo) definirChef(!!(r.chef || r.demo));
             }
             else fermer(r.raison === 'fin' ? 'fin' : 'coupe');
           },
@@ -113,6 +115,11 @@ export function Root() {
       onOk={(code, r) => {
         saveAccess(apresVerif({ code, nom: '', verifie: Date.now() }, r));
         retenirEntreprise(code, r.entreprise);
+        // Code démo : chantier, missions et équipe fictifs, déjà sur un chantier partagé (faux serveur).
+        if (r.demo) {
+          definirChef(true);
+          void installerDemo();
+        }
         if (linkCode) history.replaceState(null, '', location.pathname);
         setLinkCode(null);
         setOpen(true);

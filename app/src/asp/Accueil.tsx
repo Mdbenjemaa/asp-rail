@@ -33,6 +33,8 @@ import { useMaillonsLies } from '../chaine/lien';
 import { etatPoste, posteDuJour, titrePoste, usePostes } from '../chaine/poste';
 import { useSession } from '../partage/session';
 import { LienArchives, RappelCloture } from '../archive/Cloture';
+import { estDemo } from '../access/gate';
+import { BandeauDemo } from '../demo/Bandeau';
 
 interface AccueilProps {
   ctx: Ctx;
@@ -150,6 +152,7 @@ function AccueilGeneral(p: AccueilProps) {
   return (
     <main className="ds-page" aria-label="Accueil">
       <Bonjour onMenu={p.onMenu} />
+      {estDemo() && <BandeauDemo />}
       <BandeauEntreprise />
       <RappelCloture ctx={p.ctx} />
       <h2 className="ds-section-title">Choisis ta mission</h2>

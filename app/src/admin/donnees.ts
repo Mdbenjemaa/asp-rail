@@ -19,6 +19,8 @@ export interface Code {
   hors_ligne_h?: number;
   /** Chef d'équipe : voit son équipe sur les chantiers partagés et fait l'appel. */
   chef?: boolean;
+  /** Code démo : l'appli s'ouvre avec des données fictives, rien n'est envoyé. */
+  demo?: boolean;
 }
 export interface Appareil {
   id: string;

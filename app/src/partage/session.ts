@@ -5,7 +5,8 @@
  * serveur qui vérifient le code d'accès : rien n'est lisible sans lui.
  */
 import { useSyncExternalStore } from 'react';
-import { appareilId, loadAccess } from '../access/gate';
+import { appareilId, estDemo, loadAccess } from '../access/gate';
+import { demoRpc } from '../demo/serveur';
 import { loadPref, savePref } from '../lib/me';
 import { magasin } from '../lib/magasin';
 import { SB_KEY, SB_URL } from '../lib/server';
@@ -96,7 +97,7 @@ export interface AppelEnCours {
 const etatStore = magasin<Etat>(() => ({ partages: [], lu: null, erreur: null, appel: null }));
 
 /** Ce code d'accès est celui d'un chef d'équipe (coché par l'administrateur). */
-const chefStore = magasin<boolean>(() => !!loadAccess()?.chef);
+const chefStore = magasin<boolean>(() => !!(loadAccess()?.chef || loadAccess()?.demo));
 export const useChef = () => useSyncExternalStore(chefStore.abonner, chefStore.get);
 export const definirChef = (v: boolean) => {
   if (chefStore.get() !== v) chefStore.set(v);
@@ -114,6 +115,8 @@ export function definirMonPartage(p: MonPartage | null) {
 /* ---------- Serveur ---------- */
 
 async function rpc<T>(nom: string, corps: Record<string, unknown>): Promise<T> {
+  // Code démo : un faux serveur sur le téléphone répond à la place du vrai (équipe fictive, rien n'est envoyé).
+  if (estDemo()) return (await demoRpc(nom, corps)) as T;
   const res = await fetch(`${SB_URL}/rest/v1/rpc/${nom}`, {
     method: 'POST',
     headers: { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, 'Content-Type': 'application/json' },

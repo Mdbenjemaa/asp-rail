@@ -1,0 +1,194 @@
+/**
+ * Mode démo : un faux serveur, sur le téléphone, qui répond comme le vrai aux fonctions du chantier partagé
+ * (rejoindre, voir, partager, présence, équipe, appel). L'équipe est fictive ; à l'appel, chacun répond
+ * « Présent » en quelques secondes, sauf une personne, pour montrer « qui manque ». Rien ne part sur le réseau.
+ */
+
+/** Chantier partagé de la démo. */
+export const SESSION_DEMO = { code: 'DEMO42', nom: 'Démo · Lieusaint', duree: 24 * 3600_000 };
+
+/** Numéros réservés par l'ARCEP pour la fiction (06 39 98 xx xx) : ils n'appellent personne. */
+const tel = (n: number) => `06 39 98 00 ${String(n).padStart(2, '0')}`;
+
+interface MembreDemo {
+  appareil: string;
+  nom: string;
+  activite: 'asp' | 'pn' | 'lam' | 'chaine';
+  titre: string;
+  etat: (h: (minutes: number) => string) => string;
+  niveau: 'aucune' | 'attente' | 'en-place' | 'fini';
+  details: string[];
+  /** En poste depuis (minutes avant maintenant), ou null. */
+  enPoste: number | null;
+  /** Dernières nouvelles (minutes avant maintenant). */
+  vu: number;
+  /** Répond à l'appel après ce nombre de secondes ; null : ne répond pas. */
+  repond: number | null;
+}
+
+export const EQUIPE_DEMO: MembreDemo[] = [
+  {
+    appareil: 'demo-asp',
+    nom: 'Alex Martin',
+    activite: 'asp',
+    titre: 'Remplacement de traverses',
+    etat: (h) => `Chaîne d’annonce en place depuis ${h(70)}`,
+    niveau: 'en-place',
+    details: ['ASP · ligne 830 000', 'PK 28+718 à 28+768'],
+    enPoste: 75,
+    vu: 1,
+    repond: 4,
+  },
+  {
+    appareil: 'demo-a1',
+    nom: 'Sam Diallo',
+    activite: 'chaine',
+    titre: 'Annonceur A1',
+    etat: (h) => `En place depuis ${h(68)}`,
+    niveau: 'en-place',
+    details: ['Voie 1, vers les PK croissants', 'PK 28+268'],
+    enPoste: 68,
+    vu: 2,
+    repond: 7,
+  },
+  {
+    appareil: 'demo-a2',
+    nom: 'Léa Bernard',
+    activite: 'chaine',
+    titre: 'Annonceuse A2',
+    etat: (h) => `En place depuis ${h(66)}`,
+    niveau: 'en-place',
+    details: ['Voie 2, vers les PK décroissants', 'PK 29+218'],
+    enPoste: 66,
+    vu: 1,
+    repond: 10,
+  },
+  {
+    appareil: 'demo-pn',
+    nom: 'Yanis Robert',
+    activite: 'pn',
+    titre: 'PN 12 · Agent PN en travaux',
+    etat: () => 'Mission ouverte, PN pas encore gardé',
+    niveau: 'attente',
+    details: ['Ligne 830 000', 'PN 12, SAL 2'],
+    enPoste: null,
+    vu: 4,
+    repond: 13,
+  },
+  {
+    appareil: 'demo-lam',
+    nom: 'Inès Petit',
+    activite: 'lam',
+    titre: 'AP LAM · mise en voie au PK 28+500',
+    etat: () => 'A rejoint le chantier, sans mission ouverte',
+    niveau: 'aucune',
+    details: ['Ligne 830 000'],
+    enPoste: null,
+    vu: 42,
+    repond: null,
+  },
+];
+
+interface Appel {
+  id: string;
+  par: string;
+  lanceLe: number;
+  finLe: number;
+}
+
+let appel: Appel | null = null;
+let appels = 0;
+let presenceMoi: unknown = null;
+
+const iso = (t: number) => new Date(t).toISOString();
+const heure = (t: number) => new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+
+function membres(now: number) {
+  const ilYa = (min: number) => now - min * 60_000;
+  return EQUIPE_DEMO.map((m) => ({
+    appareil: m.appareil,
+    nom: m.nom,
+    tel: tel(EQUIPE_DEMO.indexOf(m) + 1),
+    entreprise: 'Entreprise démo',
+    activite: m.activite,
+    titre: m.titre,
+    etat: m.etat((min) => heure(ilYa(min))),
+    niveau: m.niveau,
+    details: m.details,
+    rejoint_le: iso(ilYa(90)),
+    en_poste_depuis: m.enPoste === null ? null : iso(ilYa(m.enPoste)),
+    maj: iso(ilYa(m.vu)),
+  }));
+}
+
+function reponses(now: number) {
+  if (!appel) return [];
+  const a = appel;
+  const r: { appareil: string; nom: string; repondu_le: string }[] = [];
+  for (const m of EQUIPE_DEMO) {
+    if (m.repond === null) continue;
+    const t = a.lanceLe + m.repond * 1000;
+    if (t <= now) r.push({ appareil: m.appareil, nom: m.nom, repondu_le: iso(t) });
+  }
+  return r;
+}
+
+/** Répond comme la fonction du serveur du même nom. */
+export async function demoRpc(nom: string, corps: Record<string, unknown>, now = Date.now()): Promise<unknown> {
+  const moi = { appareil: String(corps.p_appareil ?? ''), nom: String(corps.p_nom ?? 'Moi') };
+  if (appel && now > appel.finLe) appel = null;
+  switch (nom) {
+    case 'asp_rejoindre_session':
+      return { ok: true, code: SESSION_DEMO.code, nom: SESSION_DEMO.nom, expire_le: iso(now + SESSION_DEMO.duree) };
+    case 'asp_voir_session': {
+      const partages = membres(now).map((m) => ({
+        appareil: m.appareil,
+        activite: m.activite,
+        nom: m.nom,
+        tel: m.tel,
+        entreprise: m.entreprise,
+        maj: m.maj,
+        donnees: { v: 1, titre: m.titre, etat: m.etat, niveau: m.niveau === 'aucune' ? 'attente' : m.niveau, ligne: '830000', details: m.details, geo: [] },
+      }));
+      return {
+        ok: true,
+        nom: SESSION_DEMO.nom,
+        expire_le: iso(now + SESSION_DEMO.duree),
+        partages,
+        appel: appel ? { id: appel.id, par: appel.par, lance_le: iso(appel.lanceLe), fin_le: iso(appel.finLe), repondu: true } : null,
+      };
+    }
+    case 'asp_partager':
+      return { ok: true };
+    case 'asp_presence':
+      presenceMoi = corps.p_presence ?? null;
+      return { ok: true, chef: true };
+    case 'asp_repondre_appel':
+      return { ok: true };
+    case 'asp_lancer_appel':
+      if (appel && now - appel.lanceLe < 30_000) return { ok: false, raison: 'trop_tot' };
+      appels += 1;
+      appel = { id: `demo-appel-${appels}`, par: moi.nom || 'Chef d’équipe', lanceLe: now, finLe: now + 15 * 60_000 };
+      return { ok: true };
+    case 'asp_equipe': {
+      const r = reponses(now);
+      const journal = EQUIPE_DEMO.filter((m) => m.enPoste !== null).map((m) => ({ nom: m.nom, niveau: 'en-place', etat: 'En poste', t: iso(now - m.enPoste! * 60_000) }));
+      return {
+        ok: true,
+        presences: membres(now),
+        appel: appel ? { id: appel.id, par: appel.par, lance_le: iso(appel.lanceLe), fin_le: iso(appel.finLe), reponses: r } : null,
+        journal,
+      };
+    }
+    default:
+      return { ok: false, raison: 'donnees' };
+  }
+}
+
+/** Pour les tests : l'état du faux serveur revient à zéro. */
+export function remettreDemo() {
+  appel = null;
+  appels = 0;
+  presenceMoi = null;
+}
+export const presenceDemo = () => presenceMoi;
