@@ -18,6 +18,7 @@ import { MyMapsLink } from './MyMapsLink';
 import { installMode } from '../lib/install';
 import { REFERENCES } from '../lib/references';
 import { quitterDemo } from '../demo/demo';
+import { Confidentialite } from '../legal/Confidentialite';
 import { useEtatSauvegarde } from '../sauvegarde/sauvegarde';
 import type { LonLat } from '../lib/geo';
 import { FILTERS, type FilterKey, type Filters } from '../lib/layers';
@@ -683,6 +684,7 @@ export function MenuSheet(p: {
   onClose: () => void;
 }) {
   const [taille, setTaille] = useState<Taille>(lireTaille);
+  const [confidentialite, setConfidentialite] = useState(false);
   const mode = useInstallMode();
   const acces = loadAccess();
   return (
@@ -747,6 +749,12 @@ export function MenuSheet(p: {
         <span>À propos, sources et version</span>
         <Icon name="right" size={20} />
       </button>
+      <button className="menu-row" onClick={() => setConfidentialite(true)}>
+        <Icon name="info" size={22} />
+        <span>Confidentialité et données</span>
+        <Icon name="right" size={20} />
+      </button>
+      {confidentialite && <Confidentialite onClose={() => setConfidentialite(false)} />}
       {mode !== 'installed' && (
         <>
           <div className="field-label">Installer sur l’écran d’accueil</div>

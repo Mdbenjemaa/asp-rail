@@ -6,6 +6,7 @@ import App from '../App';
 import { PREVIEW } from '../lib/env';
 import { definirChef } from '../partage/session';
 import { installerDemo } from '../demo/demo';
+import { Confidentialite } from '../legal/Confidentialite';
 import { oublierEntreprise, retenirEntreprise } from './entreprise';
 import { checkCode, clearAccess, cleanCode, codeFromHash, decide, dureeTexte, formatCode, isAdminRoute, loadAccess, saveAccess, type StoredAccess, type Verification } from './gate';
 
@@ -142,6 +143,7 @@ function CodeScreen(p: { raison: Raison; initialCode: string; autoSubmit: boolea
   const [value, setValue] = useState(formatCode(p.initialCode));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confidentialite, setConfidentialite] = useState(false);
   const tried = useRef(false);
 
   const submit = async (raw: string) => {
@@ -223,9 +225,15 @@ function CodeScreen(p: { raison: Raison; initialCode: string; autoSubmit: boolea
         )}
         <p className="gate-help">Pas de code ? Demande-le à la personne qui t’a parlé de l’appli.</p>
       </div>
-      <a className="gate-admin" href="#admin">
-        Espace administrateur
-      </a>
+      <div className="gate-liens">
+        <button type="button" className="gate-admin link-btn" onClick={() => setConfidentialite(true)}>
+          Confidentialité
+        </button>
+        <a className="gate-admin" href="#admin">
+          Espace administrateur
+        </a>
+      </div>
+      {confidentialite && <Confidentialite onClose={() => setConfidentialite(false)} />}
     </main>
   );
 }
