@@ -38,6 +38,9 @@ test('agent : son matériel dans la mission, la réception signée, le rappel d�
   await expect(section).toContainText('Voiture de service');
   await expect(section).not.toContainText('Trompe');
   const petards = section.getByRole('button', { name: /^Pétards \(boîte de 10\) LOT-4471 : À confirmer/ });
+  // Le rappel amène bien jusqu'à la liste.
+  await expect(section.getByRole('heading').first()).toBeInViewport();
+  await page.waitForTimeout(400);
   await shot(page, '72-mon-materiel');
   await petards.click();
 
@@ -140,7 +143,7 @@ test('administrateur : alerte d’échéance, attribuer une voiture, enregistrer
   await signer(page, att.getByLabel('Cadre de signature'));
   await shot(page, '70-admin-attribuer');
   await att.getByRole('button', { name: 'Attribuer' }).click();
-  await expect(page.locator('.adm-msg')).toContainText('Voiture de service attribué à Karim B.');
+  await expect(page.locator('.adm-msg')).toContainText('Voiture de service : remise à Karim B. enregistrée');
   const post = envois.find((e) => e.methode === 'POST')!.corps;
   expect(post).toMatchObject({ code_id: 'c0', genre: 'vehicule', numero: 'FX-217-KL', modele: 'Renault Kangoo', km_remise: 48210, echeance_quoi: 'Contrôle technique', metier: 'tous' });
   expect(String(post.remise_sign_admin)).toMatch(/^data:image\/png;base64,/);

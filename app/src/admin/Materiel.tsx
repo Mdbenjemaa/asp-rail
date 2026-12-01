@@ -226,7 +226,7 @@ function Attribuer(p: {
     setBusy(false);
     if (error || !data) return setErr(erreur(error));
     p.onCree(data as unknown as MaterielAdmin);
-    p.onMsg(`${ligne.nom} attribué à ${p.codes.find((c) => c.id === agent)?.nom ?? 'l’agent'} : il le verra dans son appli et confirmera en signant.`);
+    p.onMsg(`${ligne.nom} : remise à ${p.codes.find((c) => c.id === agent)?.nom ?? 'l’agent'} enregistrée. Il la verra dans son appli et confirmera en signant.`);
     p.onClose();
   };
 
