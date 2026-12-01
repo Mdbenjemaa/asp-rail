@@ -3,7 +3,7 @@
  * interrupteur (avec son nom et son téléphone), voir qui partage quoi, l'appeler, le retrouver sur la carte.
  */
 import { useState } from 'react';
-import { loadAccess } from '../access/gate';
+import { estDemo, loadAccess } from '../access/gate';
 import { chantierDuJour } from '../asp/etat';
 import { titreChantier } from '../asp/chantier';
 import type { Ctx } from '../asp/contexte';
@@ -180,10 +180,14 @@ function Session({ ctx, activite, onVoir }: { ctx: Ctx; activite: Activite; onVo
         </small>
       </div>
 
-      <p className="ds-hint pt-presence">
-        Présence : {chef ? 'ton équipe et ton entreprise voient' : 'ton chef d’équipe et ton entreprise voient'} que tu es sur ce chantier, ta mission
-        du jour et son état (ouverte, en poste, finie), avec l’heure et le PK. Pas ta position GPS. Pour arrêter : quitte le chantier partagé.
-      </p>
+      {estDemo() ? (
+        <p className="ds-hint pt-presence">Chantier partagé de démo : l’équipe est fictive et rien ne part sur le réseau. Fais l’appel pour voir qui répond.</p>
+      ) : (
+        <p className="ds-hint pt-presence">
+          Présence : {chef ? 'ton équipe et ton entreprise voient' : 'ton chef d’équipe et ton entreprise voient'} que tu es sur ce chantier, ta mission
+          du jour et son état (ouverte, en poste, finie), avec l’heure et le PK. Pas ta position GPS. Pour arrêter : quitte le chantier partagé.
+        </p>
+      )}
 
       {chef && <Equipe ctx={ctx} />}
 

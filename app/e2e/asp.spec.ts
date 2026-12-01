@@ -835,6 +835,7 @@ test('réglage Taille depuis l’accueil : boutons et texte plus grands, gardé 
   await menu.getByRole('button', { name: 'Fermer' }).click();
   const apres = await carte.evaluate((b) => parseFloat(getComputedStyle(b.querySelector('b')!).fontSize));
   expect(apres).toBeGreaterThan(avant);
-  await page.reload();
+  // Au premier lancement, le service worker prend la main et peut interrompre un rechargement : on le refait.
+  await page.reload().catch(() => page.reload());
   await expect(page.locator('html')).toHaveAttribute('data-taille', 'grand');
 });
