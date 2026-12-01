@@ -13,6 +13,7 @@ import { envoyerChantier, heure, jourHeure, quand, TEINTE_NIVEAU, telLien } from
 import { Pastille } from './Pastille';
 import { bilan, depuis, ouverte, presencesActuelles, SILENCE_MS, type DonneesAdmin, type SessionAdmin } from './donnees';
 import { sb } from './client';
+import { ExportChantier } from './Export';
 
 const DUREES: [number, string][] = [
   [12, '12 heures'],
@@ -324,6 +325,7 @@ function FicheChantier(p: {
 
         <h3 className="adm-sous-titre">Gérer le chantier</h3>
         <div className="adm-actions">
+          <ExportChantier s={s} codes={d.codes} onMsg={p.onMsg} />
           {ok && (
             <button className="ds-btn" onClick={() => void arreter()}>
               Arrêter le chantier

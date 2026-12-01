@@ -1,4 +1,6 @@
+import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
+import { strFromU8, unzipSync } from 'fflate';
 import { expect, openApp, shot, test } from './helpers';
 
 const iso = (minAgo: number) => new Date(Date.now() - minAgo * 60_000).toISOString();
@@ -84,6 +86,19 @@ test('administrateur : tableau du jour (en poste, à surveiller), agents, chanti
   await expect(agents.getByRole('listitem', { name: 'Sofiane M. : Mission ouverte' })).toBeVisible();
   await shot(page, '61-admin-agents');
 
+  // Heures du mois pour la paie.
+  await page.getByRole('button', { name: 'Heures du mois (Excel)' }).click();
+  const heures = page.getByRole('dialog', { name: 'Heures du mois' });
+  await expect(heures.getByRole('radio').first()).toHaveAttribute('aria-checked', 'true');
+  await shot(page, '61b-admin-heures');
+  const dlh = page.waitForEvent('download');
+  await heures.getByRole('button', { name: 'Télécharger le fichier Excel' }).click();
+  const fh = await dlh;
+  expect(fh.suggestedFilename()).toMatch(/^heures-exemple-rail-\d{4}-\d{2}\.xlsx$/);
+  const zh = unzipSync(new Uint8Array(readFileSync(await fh.path())));
+  expect(strFromU8(zh['xl/worksheets/sheet1.xml'])).toContain('Karim B.');
+  await expect(heures).toBeHidden();
+
   // Une alerte mène au chantier : présences, appel, appeler un agent.
   await page.getByRole('tab', { name: 'Aujourd’hui' }).click();
   await page.locator('.adm-alertes').getByRole('button', { name: /Appel en cours/ }).click();
@@ -96,6 +111,18 @@ test('administrateur : tableau du jour (en poste, à surveiller), agents, chanti
   await expect(liste).toContainText('Pas de nouvelles depuis 14 min');
   await expect(liste.getByRole('link', { name: 'Appeler Sofiane M.' })).toHaveAttribute('href', 'tel:0622334455');
   await shot(page, '62-admin-chantier');
+
+  // Présences du chantier pour le client : un vrai fichier Excel.
+  const dl = page.waitForEvent('download');
+  await fiche.getByRole('button', { name: 'Présences (Excel)' }).click();
+  const fichier = await dl;
+  expect(fichier.suggestedFilename()).toBe('presences-traverses-nuit-du-29.xlsx');
+  const z = unzipSync(new Uint8Array(readFileSync(await fichier.path())));
+  const presences = strFromU8(z['xl/worksheets/sheet1.xml']);
+  expect(presences).toContain('Karim B.');
+  expect(presences).toContain('Annonceur A1 · En poste au PK 28+300');
+  expect(presences).toContain('A rejoint le chantier, sans prendre de poste');
+  expect(strFromU8(z['xl/workbook.xml'])).toContain('name="Appels"');
 
   await fiche.getByRole('button', { name: 'Arrêter le chantier' }).click();
   await expect(page.locator('.admin-msg')).toContainText('Chantier « Traverses nuit du 29 » arrêté');

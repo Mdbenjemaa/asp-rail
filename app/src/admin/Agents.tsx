@@ -12,6 +12,7 @@ import { initiales, jourHeure, partagerCode, quand, type Teinte } from './commun
 import { Pastille } from './Pastille';
 import { codeActif, depuis, enLigne, statutAgent, termine, type Code, type DonneesAdmin, type Statut } from './donnees';
 import { sb } from './client';
+import { ExportHeures } from './Export';
 
 const DUREES: [number | null, string][] = [
   [1, '1 heure'],
@@ -62,6 +63,7 @@ export function Agents(p: Props) {
       <button className="ds-btn primary wide adm-ajouter" onClick={() => setCreer(true)}>
         <Icon name="plus" size={20} /> Nouvel agent
       </button>
+      <ExportHeures entreprise={p.entreprise} codes={codes} now={p.now} onMsg={p.onMsg} />
       <div className="adm-filtres">
         <div className="ds-chips" role="radiogroup" aria-label="Agents affichés">
           {(
