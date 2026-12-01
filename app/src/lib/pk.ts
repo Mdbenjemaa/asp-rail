@@ -1,5 +1,6 @@
 import type { LineDoc } from './data';
 import { closestOnSegment, distance, localProjector, type LonLat } from './geo';
+import { versAppli, versTerrain } from './recalage';
 
 /**
  * Lit un PK saisi à la main. Accepte « 45+200 », « 45,2 », « 45.2 », « PK 45 », « 45 200 »,
@@ -58,7 +59,9 @@ export interface PkPosition {
  * Position(s) d'un PK sur une ligne. Une ligne peut passer deux fois par le même PK
  * (tronçons distincts, raccordements) : toutes les positions distantes de plus de 50 m sont rendues.
  */
-export function positionsAtPk(doc: LineDoc, pk: number): PkPosition[] {
+export function positionsAtPk(doc: LineDoc, pkTerrain: number): PkPosition[] {
+  // PK du panneau → PK de la géométrie (corrigé par les recalages faits sur ce téléphone).
+  const pk = versAppli(doc.code, pkTerrain);
   const found: PkPosition[] = [];
   const add = (lonlat: LonLat, statut: string) => {
     if (!found.some((f) => distance(f.lonlat, lonlat) < 50)) found.push({ lonlat, statut });
@@ -117,8 +120,10 @@ export function navLinks(at: LonLat): { label: string; href: string }[] {
 
 /** Tracé de la ligne entre deux PK (un morceau par tronçon concerné), pour dessiner une zone. */
 export function lineBetween(doc: LineDoc, pkA: number, pkB: number): [number, number][][] {
-  const lo = Math.min(pkA, pkB);
-  const hi = Math.max(pkA, pkB);
+  const a = versAppli(doc.code, pkA);
+  const b = versAppli(doc.code, pkB);
+  const lo = Math.min(a, b);
+  const hi = Math.max(a, b);
   const parts: [number, number][][] = [];
   for (const t of doc.troncons) {
     if (!t.g) continue;
@@ -166,5 +171,5 @@ export function pkPres(doc: LineDoc, p: LonLat): { pk: number; point: LonLat; di
       best = { pk: v[i][2] + (v[i + 1][2] - v[i][2]) * hit.t, point: proj.toLonLat(hit.x, hit.y), dist: hit.dist };
     }
   }
-  return best;
+  return best && { ...best, pk: versTerrain(doc.code, best.pk) };
 }

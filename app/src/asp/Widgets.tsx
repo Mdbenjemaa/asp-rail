@@ -51,7 +51,7 @@ export function CaseOu({ etat, pos, onClick }: { etat: EtatDirect; pos: Direct |
           <small>Ligne {fmtLine(pos.code)}</small>
           <b className="ds-quick-big">PK {fmtPk(pos.pk)}</b>
           <small>
-            ± {Math.max(1, Math.round(pos.precision))} m{pos.ecart > 30 ? ` · à ${Math.round(pos.ecart)} m des voies` : ''}
+            {pos.recale ? 'Recalé · ' : ''}GPS ± {Math.max(1, Math.round(pos.precision))} m{pos.ecart > 30 ? ` · à ${Math.round(pos.ecart)} m des voies` : ''}
           </small>
         </span>
       ) : (

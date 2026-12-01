@@ -20,7 +20,7 @@ import { angleDiff, setMapBearing, subscribeHeading } from '../lib/heading';
 import { PREVIEW } from '../lib/env';
 import type { LonLat } from '../lib/geo';
 import { FILTERS, type Filters } from '../lib/layers';
-import { buildStyle, glyphProtocol, INTERACTIVE_LAYERS, type Basemap, type Overlays } from './style';
+import { buildStyle, glyphProtocol, INTERACTIVE_LAYERS, masquePk, PK_LAYERS, type Basemap, type Overlays, type RecalPk } from './style';
 
 setWorkerUrl(workerUrl);
 
@@ -49,6 +49,19 @@ function setSource(m: MapLibreMap | null, id: string, data: FeatureCollection | 
   else m.once('styledata', apply);
 }
 
+/** PK recalés : repères corrigés dessinés, ceux de la carte cachés dans les zones recalées. */
+function applyRecal(m: MapLibreMap | null, recal: RecalPk | null | undefined) {
+  if (!m) return;
+  setSource(m, 'recal', recal?.fc ?? null);
+  const apply = () => {
+    const masque = masquePk(recal);
+    for (const id of PK_LAYERS) if (m.getLayer(id)) m.setFilter(id, masque);
+  };
+  // Les couches existent dès que le style est posé (même si des tuiles chargent encore) ; sinon, à sa pose.
+  if (m.getLayer(PK_LAYERS[0])) apply();
+  else m.once('styledata', apply);
+}
+
 export interface FocusRequest {
   center: LonLat;
   zoom?: number;
@@ -71,6 +84,8 @@ interface Props {
   asp?: FeatureCollection | null;
   /** Chantier partagé : ce que partagent les autres intervenants. */
   partage?: FeatureCollection | null;
+  /** PK recalés sur les panneaux PK relevés sur ce téléphone. */
+  recal?: RecalPk | null;
   focus: FocusRequest | null;
   /** Suivi : position à garder visible (la carte ne bouge que si le point va sortir de l'écran). */
   keepInView?: LonLat | null;
@@ -151,13 +166,13 @@ function goTo(m: MapLibreMap, f: FocusRequest, animate: boolean) {
 }
 
 export function MapView({
-  basemap, night, filters, me, target, acces, signal = null, asp = null, partage = null, focus, keepInView, onUserMove, onFeature, onLongPress, onMapTap, onAgentDrag, placerAgent = null,
+  basemap, night, filters, me, target, acces, signal = null, asp = null, partage = null, recal = null, focus, keepInView, onUserMove, onFeature, onLongPress, onMapTap, onAgentDrag, placerAgent = null,
   orient = false, northSeq = 0, onUserRotate,
 }: Props) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<MapLibreMap | null>(null);
-  const latest = useRef({ night, filters, me, target, acces, signal, asp, partage, focus, onFeature, onLongPress, onMapTap, onUserMove, orient, onUserRotate, onAgentDrag, placerAgent });
-  latest.current = { night, filters, me, target, acces, signal, asp, partage, focus, onFeature, onLongPress, onMapTap, onUserMove, orient, onUserRotate, onAgentDrag, placerAgent };
+  const latest = useRef({ night, filters, me, target, acces, signal, asp, partage, recal, focus, onFeature, onLongPress, onMapTap, onUserMove, orient, onUserRotate, onAgentDrag, placerAgent });
+  latest.current = { night, filters, me, target, acces, signal, asp, partage, recal, focus, onFeature, onLongPress, onMapTap, onUserMove, orient, onUserRotate, onAgentDrag, placerAgent };
   const heading = useRef<number | null>(null);
   const waitingMove = useRef(false);
   /** Mode « direction » quitté par une rotation à deux doigts : la carte reste comme l'agent l'a mise. */
@@ -194,6 +209,7 @@ export function MapView({
     signal: latest.current.signal,
     asp: latest.current.asp,
     partage: latest.current.partage,
+    recal: latest.current.recal,
   });
   const syncOverlays = (m: MapLibreMap) => {
     const o = overlays();
@@ -203,6 +219,7 @@ export function MapView({
     setSource(m, 'signal', o.signal);
     setSource(m, 'asp', o.asp);
     setSource(m, 'partage', o.partage ?? null);
+    applyRecal(m, o.recal);
     applyHeading(m);
   };
 
@@ -534,6 +551,7 @@ export function MapView({
   useEffect(() => setSource(map.current, 'signal', signal), [signal]);
   useEffect(() => setSource(map.current, 'asp', asp), [asp]);
   useEffect(() => setSource(map.current, 'partage', partage), [partage]);
+  useEffect(() => applyRecal(map.current, recal), [recal]);
 
   // Recentrage demandé (si la carte n'est pas encore prête, il se fera à son chargement).
   useEffect(() => {

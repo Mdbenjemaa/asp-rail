@@ -25,6 +25,8 @@ interface Props {
   onGoPk: (code: string, text: string) => void;
   /** PK, vitesse ou signal faux ici : signalement prérempli pour l'équipe de l'appli. */
   onSignalerErreur: () => void;
+  /** Recaler le PK sur un panneau PK du terrain. */
+  onRecaler: () => void;
   onClose: () => void;
 }
 
@@ -60,6 +62,14 @@ export function AutourScreen(p: Props) {
           </small>
         </div>
       </header>
+      <button className="recal-btn" onClick={p.onRecaler}>
+        <Icon name="flag" size={22} />
+        <span>
+          <b>{chosen.recale ? 'PK recalé sur un panneau' : 'Le PK ne correspond pas au panneau ?'}</b>
+          <small>{chosen.recale ? 'Voir, refaire ou supprimer le recalage' : 'Recale-le sur un panneau PK du terrain'}</small>
+        </span>
+        <Icon name="right" size={20} />
+      </button>
       <div className="seg" role="tablist" aria-label="Vue">
         <button role="tab" aria-selected={p.tab === 'autour'} className={`seg-btn ${p.tab === 'autour' ? 'on' : ''}`} onClick={() => p.onTab('autour')}>
           Autour

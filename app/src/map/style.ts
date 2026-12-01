@@ -79,7 +79,23 @@ function emptyFC(): FeatureCollection {
 /** Signaux de nuit : mêmes teintes, plus claires pour rester lisibles sur fond sombre. */
 const NIGHT_SIG: Record<string, string> = { '#dc2626': '#f87171', '#eab308': '#fde047', '#ffffff': '#f3f4f6', '#2563eb': '#93c5fd', '#9ca3af': '#d1d5db' };
 
-function railLayers(basemap: Basemap, filters: Filters, night = false): LayerSpecification[] {
+/** Couches des PK de la carte, masquées là où un recalage sur panneau les corrige (remplacées par la source « recal »). */
+export const PK_LAYERS = ['r-pk-km', 'r-pk-km-label', 'r-pk-hm', 'r-pk-hm-label'];
+
+/** PK recalés sur les panneaux : repères corrigés à dessiner, et zones où cacher ceux de la carte. */
+export interface RecalPk {
+  fc: FeatureCollection;
+  zones: { code: string; poly: [number, number][] }[];
+}
+
+/** Filtre des couches PK de la carte : pas dans une zone recalée de leur ligne. */
+export function masquePk(recal: RecalPk | null | undefined): FilterSpecification | null {
+  if (!recal?.zones.length) return null;
+  const dans = recal.zones.map((z): ExpressionSpecification => ['all', ['==', ['get', 'c'], z.code], ['within', { type: 'Polygon', coordinates: [z.poly] }]]);
+  return ['!', ['any', ...dans]];
+}
+
+function railLayers(basemap: Basemap, filters: Filters, night = false, masque: FilterSpecification | null = null): LayerSpecification[] {
   const photo = basemap === 'photo';
   /** Couleur selon le fond : plan de jour, plan de nuit, photo aérienne. */
   const pick = (day: string, nuit: string, ph: string) => (photo ? ph : night ? nuit : day);
@@ -155,10 +171,14 @@ function railLayers(basemap: Basemap, filters: Filters, night = false): LayerSpe
     { id: 'r-tunnels-label', type: 'symbol', source: 'rail', 'source-layer': 'tunnels', minzoom: 13, layout: { visibility: vis('tunnels'), 'symbol-placement': 'line', 'text-field': ['get', 'n'], ...text(12), 'text-offset': [0, 1] }, paint: paintText },
     { id: 'r-voies-label', type: 'symbol', source: 'rail', 'source-layer': 'voies', minzoom: 15, layout: { visibility: vis('voies'), 'symbol-placement': 'line', 'symbol-spacing': 250, 'text-field': ['get', 'n'], ...text(12, true) }, paint: { ...paintText, 'text-color': pick('#334155', '#cbd5e1', '#fef08a') } },
     { id: 'r-quais-label', type: 'symbol', source: 'rail', 'source-layer': 'quais', minzoom: 15, layout: { visibility: vis('quais'), 'symbol-placement': 'line', 'text-field': ['get', 'n'], ...text(12) }, paint: paintText },
-    { id: 'r-pk-km', type: 'circle', source: 'rail', 'source-layer': 'pk_km', minzoom: 10, layout: { visibility: vis('pk') }, paint: { 'circle-radius': 3, 'circle-color': '#facc15', 'circle-stroke-color': '#111827', 'circle-stroke-width': 1 } },
-    { id: 'r-pk-km-label', type: 'symbol', source: 'rail', 'source-layer': 'pk_km', minzoom: 11, layout: { visibility: vis('pk'), 'text-field': ['concat', 'PK ', ['get', 'p']], ...text(12, true), 'text-offset': [0, -1.1], 'text-anchor': 'bottom', 'text-optional': true }, paint: { 'text-color': '#111827', 'text-halo-color': '#facc15', 'text-halo-width': 2 } },
-    { id: 'r-pk-hm', type: 'circle', source: 'rail', 'source-layer': 'pk_hm', minzoom: 14.5, layout: { visibility: vis('pk') }, paint: { 'circle-radius': 2, 'circle-color': '#fde68a', 'circle-stroke-color': '#111827', 'circle-stroke-width': 0.8 } },
-    { id: 'r-pk-hm-label', type: 'symbol', source: 'rail', 'source-layer': 'pk_hm', minzoom: 15.5, layout: { visibility: vis('pk'), 'text-field': ['get', 'p'], ...text(11), 'text-offset': [0, -0.9], 'text-anchor': 'bottom', 'text-optional': true }, paint: paintText },
+    { id: 'r-pk-km', ...(masque ? { filter: masque } : {}), type: 'circle', source: 'rail', 'source-layer': 'pk_km', minzoom: 10, layout: { visibility: vis('pk') }, paint: { 'circle-radius': 3, 'circle-color': '#facc15', 'circle-stroke-color': '#111827', 'circle-stroke-width': 1 } },
+    { id: 'r-pk-km-label', ...(masque ? { filter: masque } : {}), type: 'symbol', source: 'rail', 'source-layer': 'pk_km', minzoom: 11, layout: { visibility: vis('pk'), 'text-field': ['concat', 'PK ', ['get', 'p']], ...text(12, true), 'text-offset': [0, -1.1], 'text-anchor': 'bottom', 'text-optional': true }, paint: { 'text-color': '#111827', 'text-halo-color': '#facc15', 'text-halo-width': 2 } },
+    { id: 'r-pk-hm', ...(masque ? { filter: masque } : {}), type: 'circle', source: 'rail', 'source-layer': 'pk_hm', minzoom: 14.5, layout: { visibility: vis('pk') }, paint: { 'circle-radius': 2, 'circle-color': '#fde68a', 'circle-stroke-color': '#111827', 'circle-stroke-width': 0.8 } },
+    { id: 'r-pk-hm-label', ...(masque ? { filter: masque } : {}), type: 'symbol', source: 'rail', 'source-layer': 'pk_hm', minzoom: 15.5, layout: { visibility: vis('pk'), 'text-field': ['get', 'p'], ...text(11), 'text-offset': [0, -0.9], 'text-anchor': 'bottom', 'text-optional': true }, paint: paintText },
+    { id: 'u-recal-km', type: 'circle', source: 'recal', filter: ['==', ['get', 'km'], true], minzoom: 10, layout: { visibility: vis('pk') }, paint: { 'circle-radius': 3, 'circle-color': '#facc15', 'circle-stroke-color': '#111827', 'circle-stroke-width': 1 } },
+    { id: 'u-recal-km-label', type: 'symbol', source: 'recal', filter: ['==', ['get', 'km'], true], minzoom: 11, layout: { visibility: vis('pk'), 'text-field': ['concat', 'PK ', ['get', 'p']], ...text(12, true), 'text-offset': [0, -1.1], 'text-anchor': 'bottom', 'text-optional': true }, paint: { 'text-color': '#111827', 'text-halo-color': '#facc15', 'text-halo-width': 2 } },
+    { id: 'u-recal-hm', type: 'circle', source: 'recal', filter: ['==', ['get', 'km'], false], minzoom: 14.5, layout: { visibility: vis('pk') }, paint: { 'circle-radius': 2, 'circle-color': '#fde68a', 'circle-stroke-color': '#111827', 'circle-stroke-width': 0.8 } },
+    { id: 'u-recal-hm-label', type: 'symbol', source: 'recal', filter: ['==', ['get', 'km'], false], minzoom: 15.5, layout: { visibility: vis('pk'), 'text-field': ['get', 'p'], ...text(11), 'text-offset': [0, -0.9], 'text-anchor': 'bottom', 'text-optional': true }, paint: paintText },
     { id: 'r-ouvrages', type: 'circle', source: 'rail', 'source-layer': 'ouvrages', minzoom: 12, layout: { visibility: vis('ouvrages') }, paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 12, 2.5, 16, 5], 'circle-color': '#a8a29e', 'circle-stroke-color': '#44403c', 'circle-stroke-width': 1 } },
     { id: 'r-ouvrages-label', type: 'symbol', source: 'rail', 'source-layer': 'ouvrages', minzoom: 15, layout: { visibility: vis('ouvrages'), 'text-field': ['get', 'n'], ...text(11), 'text-offset': [0, 1], 'text-anchor': 'top', 'text-optional': true }, paint: paintText },
     { id: 'r-pn', type: 'circle', source: 'rail', 'source-layer': 'pn', minzoom: 11, layout: { visibility: vis('pn') }, paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 3, 16, 7], 'circle-color': '#f59e0b', 'circle-stroke-color': '#78350f', 'circle-stroke-width': 1.5 } },
@@ -194,6 +214,8 @@ export interface Overlays {
   asp: FeatureCollection | null;
   /** Chantier partagé : ce que partagent les autres intervenants (ASP, agent PN, AP LAM / S9). */
   partage?: FeatureCollection | null;
+  /** PK recalés sur les panneaux relevés sur ce téléphone. */
+  recal?: RecalPk | null;
 }
 
 function overlayLayers(filters: Filters, photo: boolean, night: boolean): LayerSpecification[] {
@@ -337,6 +359,7 @@ export async function buildStyle(basemap: Basemap, filters: Filters, o: Overlays
     signal: { type: 'geojson', data: o.signal ?? emptyFC() },
     asp: { type: 'geojson', data: o.asp ?? emptyFC() },
     partage: { type: 'geojson', data: o.partage ?? emptyFC() },
+    recal: { type: 'geojson', data: o.recal?.fc ?? emptyFC() },
   };
   let baseLayers: LayerSpecification[] = [{ id: 'fond', type: 'background', paint: { 'background-color': basemap === 'photo' ? '#1f2937' : '#eef0ec' } }];
   let sprite: StyleSpecification['sprite'];
@@ -369,7 +392,7 @@ export async function buildStyle(basemap: Basemap, filters: Filters, o: Overlays
     sources,
     layers: [
     ...baseLayers,
-    ...railLayers(basemap, filters, night),
+    ...railLayers(basemap, filters, night, masquePk(o.recal)),
     ...overlayLayers(filters, basemap === 'photo', night),
     ...meLayers(),
   ],

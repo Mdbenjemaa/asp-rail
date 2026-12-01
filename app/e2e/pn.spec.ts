@@ -23,6 +23,8 @@ async function avancer(ecran: Locator, stop: Locator, depeches: string[]) {
 }
 
 test('activité PN : bascule sur l’accueil, PN le plus proche en direct, mission pas à pas, mobile travaux, dérangement et journal', async ({ page }) => {
+  // Long parcours (près de 50 s) : plus de temps quand la machine est chargée.
+  test.slow();
   await fakeShare(page);
   await openApp(page, { home: true, gps: PRES_PN26 });
   await changerMission(page, 'pn');

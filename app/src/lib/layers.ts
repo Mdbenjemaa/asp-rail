@@ -43,7 +43,7 @@ export const FILTERS: FilterDef[] = [
   },
   { key: 'signalements', label: 'Mes signalements', hint: 'Anomalies signalées depuis ce téléphone', group: 'Mes données', on: true, layers: ['u-signal', 'u-signal-label'], kinds: [] },
   { key: 'acces', label: 'Mes accès (importés)', hint: 'Carte d’accès importée sur ce téléphone', group: 'Mes données', on: true, layers: ['u-acces', 'u-acces-label'], kinds: ['acces'] },
-  { key: 'pk', label: 'PK calculés', hint: 'Tous les 100 m, recalés sur les repères SNCF et les bornes relevées', group: 'Repères', on: true, layers: ['r-pk-km', 'r-pk-km-label', 'r-pk-hm', 'r-pk-hm-label'], kinds: [] },
+  { key: 'pk', label: 'PK calculés', hint: 'Tous les 100 m, recalés sur les repères SNCF et les bornes relevées', group: 'Repères', on: true, layers: ['r-pk-km', 'r-pk-km-label', 'r-pk-hm', 'r-pk-hm-label', 'u-recal-km', 'u-recal-km-label', 'u-recal-hm', 'u-recal-hm-label'], kinds: [] },
   { key: 'gares', label: 'Gares', group: 'Infrastructure', on: true, layers: ['r-gares', 'r-gares-label'], kinds: ['gare'] },
   { key: 'quais', label: 'Quais', group: 'Infrastructure', on: true, layers: ['r-quais', 'r-quais-label'], kinds: ['quai'] },
   { key: 'voies', label: 'Voies et numéros de voie', group: 'Infrastructure', on: true, layers: ['r-voies', 'r-voies-label'], kinds: [] },

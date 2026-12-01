@@ -76,8 +76,10 @@ import { useEnvoiDossiers } from './archive/envoi';
 import { useActivite, ouvrirMission } from './asp/activite';
 import { useRetour } from './lib/back';
 import { useSauvegarde } from './sauvegarde/sauvegarde';
+import { RecalageSheet } from './components/RecalageSheet';
+import { useRecalPk } from './components/recalCarte';
 
-type Panel = 'none' | 'filters' | 'info' | 'menu' | 'search' | 'autour' | 'acces' | 'signaler' | 'signalements' | 'partage';
+type Panel = 'none' | 'filters' | 'info' | 'menu' | 'search' | 'autour' | 'acces' | 'signaler' | 'signalements' | 'partage' | 'recalage';
 
 /** Dernière recherche de la voie la plus proche (pendant le suivi, refaite tous les 300 m). */
 let awayCache: { at: LonLat; away: Away | null } | null = null;
@@ -466,6 +468,13 @@ export default function App() {
     }
   };
 
+  const recalPk = useRecalPk();
+  /** Après un recalage ajouté ou supprimé : le PK de la dernière position est recalculé. */
+  const recalculerPk = (code: string) => {
+    pkFilter.current.reset();
+    const l = lastFix.current;
+    if (l) analyse(l.fix, l.mode, l.forced ?? code, false, code).catch((e: Error) => showToast(e.message));
+  };
   const res = loc.phase === 'result' ? loc : null;
   const chosen = res?.chosen ?? null;
   const chosenCode = chosen?.code ?? null;
@@ -811,6 +820,7 @@ export default function App() {
         signal={signalFC}
         asp={aspFC}
         partage={partageFC}
+        recal={recalPk}
         onUserMove={() => {
           if (stopFollow.current) setMapFree(true);
         }}
@@ -955,7 +965,26 @@ export default function App() {
           }}
           onGoPk={(code, text) => void goToPk(code, text)}
           onSignalerErreur={() => openSignaler('appli')}
+          onRecaler={() => setPanel('recalage')}
           onClose={() => setPanel('none')}
+        />
+      )}
+      {panel === 'recalage' && res && chosen && herePk !== null && (
+        <RecalageSheet
+          code={chosen.code}
+          pkAppli={chosen.pkAppli ?? chosen.pk}
+          pkAffiche={herePk}
+          precision={res.fix.accuracy}
+          lonlat={res.fix.lonlat}
+          points={res.doc?.points ?? null}
+          manuel={res.mode === 'manuel'}
+          onFait={(texte) => {
+            setPanel('none');
+            showToast(texte);
+            recalculerPk(chosen.code);
+          }}
+          onSupprime={() => recalculerPk(chosen.code)}
+          onClose={() => setPanel('autour')}
         />
       )}
       {panel === 'filters' && (

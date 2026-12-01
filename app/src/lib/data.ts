@@ -1,5 +1,6 @@
 import { FetchSource, type RangeResponse, type Source } from 'pmtiles';
 import { PREVIEW } from './env';
+import { ligneRecalee, revisionRecalages, versTerrain } from './recalage';
 
 /** Dossier des données, relatif à l'adresse de l'appli (marche aussi dans un sous-dossier). */
 export const DATA_URL = new URL(`${import.meta.env.BASE_URL}data/`, location.href).href;
@@ -219,8 +220,36 @@ export function loadCell(key: string, known: Set<string>): Promise<Cell | null> 
   return p;
 }
 
+/** Points dont le PK a été estimé par l'appli (signaux, tunnels, sous-stations d'OpenStreetMap) : recalés comme le reste. */
+const pkEstime = (type: string) => type.startsWith('sig_') || type === 'tunnel' || type === 'sst';
+const recalees = new WeakMap<LineDoc, { rev: number; doc: LineDoc }>();
+
+/** Fiche de ligne avec les PK estimés corrigés par les recalages sur panneau faits sur ce téléphone. */
+function avecRecalages(doc: LineDoc): LineDoc {
+  const rev = revisionRecalages();
+  const hit = recalees.get(doc);
+  if (hit && hit.rev === rev) return hit.doc;
+  let out = doc;
+  if (ligneRecalee(doc.code)) {
+    const points = doc.points.map((p): LinePoint => {
+      if (!pkEstime(p[1])) return p;
+      const q = [...p] as LinePoint;
+      q[0] = versTerrain(doc.code, p[0]);
+      if (typeof p[6] === 'number') q[6] = versTerrain(doc.code, p[6]);
+      return q;
+    });
+    out = { ...doc, points };
+  }
+  recalees.set(doc, { rev, doc: out });
+  return out;
+}
+
 const lineCache = new Map<string, Promise<LineDoc>>();
 export function loadLine(code: string): Promise<LineDoc> {
+  return loadLineBrute(code).then(avecRecalages);
+}
+
+function loadLineBrute(code: string): Promise<LineDoc> {
   let p = lineCache.get(code);
   if (!p) {
     p = (PREVIEW ? fromPack<LineDoc>('l', code) : loadManifest().then((m) => cachedJson<LineDoc>(lineUrl(code, m), 'cache'))).catch((e) => {
