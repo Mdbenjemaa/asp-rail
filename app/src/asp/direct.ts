@@ -21,6 +21,8 @@ export interface Direct {
   ecart: number;
   /** Précision annoncée par le GPS (m). */
   precision: number;
+  /** PK corrigé par un recalage sur un panneau PK fait sur ce téléphone. */
+  recale: boolean;
   /** Vitesse de la ligne à cet endroit, d'après les données ouvertes (km/h). */
   vmax: number | null;
   /** PN de la ligne le plus proche. */
@@ -53,6 +55,7 @@ async function rattacher(fix: Fix, m: Manifest, prefer: string | null): Promise<
     pk: best.pk,
     ecart: best.dist,
     precision: fix.accuracy,
+    recale: !!best.recale,
     vmax,
     pn: doc ? (pnsProches(doc.points, best.pk, 1)[0] ?? null) : null,
     signal: doc ? signalProche(doc.points, best.pk) : null,

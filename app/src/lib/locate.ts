@@ -1,5 +1,6 @@
 import { bboxAround, closestOnSegment, localProjector, type LonLat } from './geo';
 import type { Cell } from './data';
+import { estRecale, versTerrain } from './recalage';
 
 export interface LineCandidate {
   code: string;
@@ -7,8 +8,12 @@ export interface LineCandidate {
   statut: string;
   /** Distance (m) entre la position et l'axe de la ligne. */
   dist: number;
-  /** PK au droit de la position (km). */
+  /** PK au droit de la position (km), recalé sur les panneaux PK relevés sur ce téléphone. */
   pk: number;
+  /** PK estimé par l'appli avant recalage (km). */
+  pkAppli?: number;
+  /** Le PK est corrigé par un recalage sur un panneau. */
+  recale?: boolean;
   /** Point de la ligne au droit de la position. */
   point: LonLat;
   /** Sens des PK croissants à cet endroit (degrés, 0 = nord). */
@@ -108,6 +113,11 @@ export function matchInCells(cells: Cell[], p: LonLat, radius: number): Match {
         }
       }
     }
+  }
+  for (const l of lines.values()) {
+    l.pkAppli = l.pk;
+    l.recale = estRecale(l.code, l.pk);
+    if (l.recale) l.pk = versTerrain(l.code, l.pk);
   }
   return {
     lines: [...lines.values()].sort((a, b) => a.dist - b.dist),

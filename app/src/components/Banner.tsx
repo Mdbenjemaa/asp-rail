@@ -148,6 +148,7 @@ function LiveBanner({
           <div className="banner-sub">
             Ligne {fmtLine(chosen.code)}
             {track ? ` · voie ${track.name} à ${Math.round(track.dist)} m` : ''}
+            {chosen.recale ? ' · PK recalé sur panneau' : ''}
           </div>
         </>
       ) : live && !chosen ? (
@@ -236,8 +237,9 @@ export function Banner(p: Props) {
           <span className="banner-sub">
             {shortLineName(name)} · {track ? `voie ${track.name} à ${Math.round(track.dist)} m` : `à ${Math.round(chosen.dist)} m de l’axe`}
           </span>
-          {chips.length > 0 && (
+          {(chips.length > 0 || chosen.recale) && (
             <span className="banner-chips">
+              {chosen.recale && <span className="bchip recal">PK recalé sur panneau</span>}
               {chips.map((c) => (
                 <span key={c.text} className={`bchip ${c.warn ? 'warn' : ''}`}>
                   {c.text}
