@@ -159,7 +159,8 @@ test('administrateur : alerte d’échéance, attribuer une voiture, enregistrer
   await rt.getByLabel('Kilomètres au retour').fill('49 980');
   await rt.getByRole('radiogroup', { name: 'État au retour' }).getByRole('radio', { name: 'Abîmé' }).click();
   await rt.getByRole('button', { name: 'Enregistrer le retour' }).click();
-  expect(envois.find((e) => e.methode === 'PATCH')!.corps).toMatchObject({ etat_retour: 'abime', km_retour: 49980, retour_par: 'Responsable d’agence' });
+  // La demande part juste après le toucher : on l'attend.
+  await expect.poll(() => envois.find((e) => e.methode === 'PATCH')?.corps).toMatchObject({ etat_retour: 'abime', km_retour: 49980, retour_par: 'Responsable d’agence' });
   await expect(fv).toContainText('Pas encore confirmé par l’agent');
   await expect(fv.getByRole('button', { name: 'Fiche de retour (PDF)' })).toBeVisible();
   await fv.getByRole('button', { name: 'Fermer' }).first().click();
