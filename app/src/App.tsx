@@ -1008,7 +1008,8 @@ export default function App() {
             setTab('carte');
             openSignaler();
           }}
-          onSignalerErreur={() => {
+onToast={showToast}
+                    onSignalerErreur={() => {
             setTab('carte');
             openSignaler('appli');
           }}

@@ -258,6 +258,7 @@ export function MissionScreen(p: { id: string; hidden?: boolean; ctx: Ctx }) {
 
       {feuille === 'pdf' && (
         <FeuilleExportPdf
+          metier="pn"
           titre={`Journal · ${titreMission(m)}`}
           docId={m.id}
           preparer={async () => {

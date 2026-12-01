@@ -13,6 +13,7 @@ import { loadPref, savePref } from '../lib/me';
 import { enregistrerMission, nouvelleMission, supprimerMission } from '../pn/mission';
 import { quitter, rejoindre } from '../partage/session';
 import { SESSION_DEMO } from './serveur';
+import { oublierMateriel } from '../materiel/materiel';
 
 const INSTALLEE = 'asp-demo-installee';
 export const ID_DEMO = { chantier: 'demo-chantier', pn: 'demo-pn', lam: 'demo-lam' } as const;
@@ -83,6 +84,7 @@ export async function quitterDemo(): Promise<void> {
   supprimerMission(ID_DEMO.pn);
   supprimerMissionLam(ID_DEMO.lam);
   await quitter().catch(() => undefined);
+  oublierMateriel();
   try {
     localStorage.removeItem(INSTALLEE);
   } catch {

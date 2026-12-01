@@ -371,6 +371,7 @@ export function MissionLamScreen(p: { id: string; hidden?: boolean; ctx: Ctx }) 
       )}
       {feuille === 'pdf' && (
         <FeuilleExportPdf
+          metier="lam"
           titre={`Journal · ${titreMissionLam(m)}`}
           docId={m.id}
           preparer={async () => {

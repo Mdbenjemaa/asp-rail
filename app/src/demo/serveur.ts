@@ -89,6 +89,28 @@ export const EQUIPE_DEMO: MembreDemo[] = [
   },
 ];
 
+/** Matériel fictif de la démo : une voiture, une radio, une trompe, des banderoles, et des pétards à confirmer. */
+function materielDemo(now: number) {
+  const j = (k: number) => {
+    const d = new Date(now + k * 86_400_000);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+  const base = {
+    modele: '', km_remise: null, carte_carburant: '', etat_remise: 'bon', retour_prevu: null, echeance: null, echeance_quoi: '', note: '',
+    remise_par: 'Responsable d’agence (démo)', remise_sign_admin: null, recu_le: new Date(now - 20 * 86_400_000).toISOString(), remise_sign_agent: null,
+    rendu_le: null, etat_retour: null, km_retour: null, retour_par: '', retour_sign_admin: null, retour_confirme_le: null, retour_sign_agent: null,
+    cree_le: new Date(now - 20 * 86_400_000).toISOString(), maj: new Date(now).toISOString(),
+  };
+  return [
+    { ...base, id: 'demo-m1', genre: 'vehicule', nom: 'Voiture de service', numero: 'FX-217-KL', metier: 'tous', modele: 'Renault Kangoo', km_remise: 48210, carte_carburant: 'Carte n° 7789', remis_le: j(-20) },
+    { ...base, id: 'demo-m2', genre: 'equipement', nom: 'Radio portative', numero: 'RP-0482', metier: 'tous', remis_le: j(-20), echeance: j(20), echeance_quoi: 'Contrôle' },
+    { ...base, id: 'demo-m3', genre: 'equipement', nom: 'Trompe', numero: 'TR-117', metier: 'asp', remis_le: j(-20) },
+    { ...base, id: 'demo-m4', genre: 'equipement', nom: 'Banderoles PN', numero: 'BAN-08', metier: 'pn', remis_le: j(-20) },
+    { ...base, id: 'demo-m5', genre: 'equipement', nom: 'Pétards (boîte de 10)', numero: 'LOT-4471', metier: 'lam', remis_le: j(0), echeance: j(12), echeance_quoi: 'Péremption', recu_le: null, etat_remise: 'neuf' },
+  ];
+}
+const confirmesDemo = new Map<string, { recu_le?: string; remise_sign_agent?: string; retour_confirme_le?: string; retour_sign_agent?: string }>();
+
 interface Appel {
   id: string;
   par: string;
@@ -180,6 +202,18 @@ export async function demoRpc(nom: string, corps: Record<string, unknown>, now =
         journal,
       };
     }
+    case 'asp_mon_materiel':
+      return { ok: true, materiel: materielDemo(now).map((m) => ({ ...m, ...confirmesDemo.get(m.id) })) };
+    case 'asp_confirmer_materiel': {
+      const id = String(corps.p_id);
+      const m = materielDemo(now).find((x) => x.id === id);
+      if (!m) return { ok: false, raison: 'deja' };
+      const c = { ...confirmesDemo.get(id) };
+      if (corps.p_etape === 'remise') Object.assign(c, { recu_le: new Date(now).toISOString(), remise_sign_agent: String(corps.p_signature ?? '') });
+      else Object.assign(c, { retour_confirme_le: new Date(now).toISOString(), retour_sign_agent: String(corps.p_signature ?? '') });
+      confirmesDemo.set(id, c);
+      return { ok: true, materiel: { ...m, ...c } };
+    }
     default:
       return { ok: false, raison: 'donnees' };
   }
@@ -187,6 +221,7 @@ export async function demoRpc(nom: string, corps: Record<string, unknown>, now =
 
 /** Pour les tests : l'état du faux serveur revient à zéro. */
 export function remettreDemo() {
+  confirmesDemo.clear();
   appel = null;
   appels = 0;
   presenceMoi = null;

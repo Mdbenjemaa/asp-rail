@@ -26,6 +26,8 @@ export interface InfoExport {
    * arabe, polonais, grec, cyrillique… Ajoutée au PDF seulement si un texte en a besoin.
    */
   police?: string | null;
+  /** Matériel utilisé pour la mission (véhicule, équipements), écrit avant les signatures. */
+  materiel?: { nom: string; numero: string; precision: string }[];
 }
 
 type Rgb = [number, number, number];
@@ -247,11 +249,21 @@ export function creerPdf(e: { titre: string; sousTitre: string; ligne3?: string;
   });
   const marges = { left: M, right: M, top: 22, bottom: 20 };
 
+  // Matériel utilisé : une partie juste avant les signatures (ou en fin de document s'il n'y en a pas).
+  let materielFait = false;
+  const materiel = () => {
+    if (materielFait || !e.info.materiel?.length) return;
+    materielFait = true;
+    kit.titre(`Matériel utilisé (${e.info.materiel.length})`);
+    kit.table(['Matériel', 'N° ou immatriculation', 'Précisions'], e.info.materiel.map((m) => [m.nom, m.numero || '—', m.precision]), { widths: { 0: 60, 1: 50 } });
+  };
+
   const kit: Kit = {
     doc,
     W,
     M,
     titre(t, place = 30) {
+      if (/^Signature/.test(t)) materiel();
       saut(place);
       doc.setFontSize(12.5);
       doc.setTextColor(...NAVY);
@@ -348,6 +360,7 @@ export function creerPdf(e: { titre: string; sousTitre: string; ligne3?: string;
       y += h + 8;
     },
     fichier(nom) {
+      materiel();
       const pages = doc.getNumberOfPages();
       for (let i = 1; i <= pages; i++) {
         doc.setPage(i);

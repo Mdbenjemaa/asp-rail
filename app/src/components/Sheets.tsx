@@ -19,6 +19,7 @@ import { installMode } from '../lib/install';
 import { REFERENCES } from '../lib/references';
 import { quitterDemo } from '../demo/demo';
 import { Confidentialite } from '../legal/Confidentialite';
+import { ToutMonMateriel } from '../materiel/MonMateriel';
 import { useEtatSauvegarde } from '../sauvegarde/sauvegarde';
 import type { LonLat } from '../lib/geo';
 import { FILTERS, type FilterKey, type Filters } from '../lib/layers';
@@ -683,10 +684,13 @@ export function MenuSheet(p: {
   onSignaler: () => void;
   /** Erreur de l'appli (PK, vitesse, signal) à l'endroit où l'on est. */
   onSignalerErreur: () => void;
+  /** Message bref en haut de l'écran. */
+  onToast: (t: string) => void;
   onClose: () => void;
 }) {
   const [taille, setTaille] = useState<Taille>(lireTaille);
   const [confidentialite, setConfidentialite] = useState(false);
+  const [materiel, setMateriel] = useState(false);
   const mode = useInstallMode();
   const acces = loadAccess();
   return (
@@ -736,6 +740,12 @@ export function MenuSheet(p: {
         <span>Signaler une anomalie</span>
         <Icon name="right" size={18} />
       </button>
+      <button className="menu-row" onClick={() => setMateriel(true)}>
+        <Icon name="tool" size={20} />
+        <span>Mon matériel</span>
+        <Icon name="right" size={18} />
+      </button>
+      {materiel && <ToutMonMateriel onClose={() => setMateriel(false)} onToast={p.onToast} />}
       <button className="menu-row" onClick={p.onSignalerErreur}>
         <Icon name="alert" size={20} />
         <span>Signaler une erreur de PK, vitesse ou signal</span>

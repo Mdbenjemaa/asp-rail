@@ -36,6 +36,7 @@ import { LienArchives, RappelCloture } from '../archive/Cloture';
 import { estDemo } from '../access/gate';
 import { BandeauDemo } from '../demo/Bandeau';
 import { RecupererMissions } from '../sauvegarde/Recuperer';
+import { MonMateriel, RappelMateriel } from '../materiel/MonMateriel';
 
 interface AccueilProps {
   ctx: Ctx;
@@ -225,6 +226,7 @@ function AccueilMission(p: AccueilProps) {
     <main className="ds-page" aria-label={`Accueil : ${NOM_MISSION[activite]}`}>
       <Bonjour titre={NOM_MISSION[activite]} sous={MISSIONS.find((m) => m.a === activite)!.sous} onMenu={p.onMenu} onRetour={fermerMission} />
       <RappelCloture ctx={p.ctx} types={activite === 'asp' ? ['asp', 'chaine'] : [activite]} />
+      <RappelMateriel metier={chaine ? 'chaine' : activite} />
       {activite === 'asp' && (
         <div className="ch-cote">
           <Bascule
@@ -339,6 +341,7 @@ function AccueilMission(p: AccueilProps) {
         </p>
         </>
       )}
+      <MonMateriel metier={chaine ? 'chaine' : activite} onToast={p.ctx.onToast} />
     </main>
   );
 }

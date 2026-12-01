@@ -1,6 +1,6 @@
 /**
- * Espace administrateur, une fois connecté : un écran plein, pensé pour le téléphone, avec cinq onglets en bas :
- * Aujourd'hui (le tableau du jour), Agents (les codes d'accès), Chantiers (partagés), Archives (dossiers de fin
+ * Espace administrateur, une fois connecté : un écran plein, pensé pour le téléphone, avec six onglets en bas :
+ * Aujourd'hui (le tableau du jour), Agents (les codes d'accès), Chantiers (partagés), Matériel, Archives (dossiers de fin
  * de mission) et Entreprise (nom, logo, administrateurs). Les données sont relues toutes les 30 secondes.
  */
 import { useCallback, useEffect, useState } from 'react';
@@ -8,6 +8,7 @@ import { Icon, type IconName } from '../components/parts';
 import { Modal } from '../components/Sheets';
 import { loadPref, savePref } from '../lib/me';
 import { Agents } from './Agents';
+import { MaterielOnglet } from './Materiel';
 import { Archives } from './Archives';
 import { Chantiers } from './Chantiers';
 import { entrepriseChoisie, type Role } from './client';
@@ -19,11 +20,12 @@ import './admin.css';
 /** Dernière entreprise choisie dans l'espace administrateur. */
 export const CHOIX = 'asp-admin-entreprise';
 
-type Onglet = 'jour' | 'agents' | 'chantiers' | 'archives' | 'entreprise';
+type Onglet = 'jour' | 'agents' | 'chantiers' | 'materiel' | 'archives' | 'entreprise';
 const ONGLETS: [Onglet, string, IconName, string][] = [
   ['jour', 'Aujourd’hui', 'home', 'Aujourd’hui'],
   ['agents', 'Agents', 'people', 'Agents'],
   ['chantiers', 'Chantiers', 'map', 'Chantiers partagés'],
+  ['materiel', 'Matériel', 'tool', 'Matériel'],
   ['archives', 'Archives', 'file', 'Archives'],
   ['entreprise', 'Entreprise', 'sliders', 'Entreprise'],
 ];
@@ -41,6 +43,8 @@ export function AdminApp(p: { role: Role; msg: string | null; setMsg: (m: string
   const [agentCreer, setAgentCreer] = useState(false);
   const [chantierFiche, setChantierFiche] = useState<string | null>(null);
   const [chantierCreer, setChantierCreer] = useState(false);
+  const [materielFiche, setMaterielFiche] = useState<string | null>(null);
+  const [materielCreer, setMaterielCreer] = useState<string | true | null>(null);
   const { setMsg } = p;
 
   const charger = useCallback(async () => {
@@ -85,6 +89,9 @@ export function AdminApp(p: { role: Role; msg: string | null; setMsg: (m: string
     if (o.onglet === 'agents') {
       setAgentFiche(o.id ?? null);
       setAgentCreer(!!o.creer);
+    } else if (o.onglet === 'materiel') {
+      setMaterielFiche(o.id ?? null);
+      setMaterielCreer(o.creer ? (o.agent ?? true) : null);
     } else {
       setChantierFiche(o.id ?? null);
       setChantierCreer(!!o.creer);
@@ -128,6 +135,7 @@ export function AdminApp(p: { role: Role; msg: string | null; setMsg: (m: string
             setFiche={setAgentFiche}
             creer={agentCreer}
             setCreer={setAgentCreer}
+            onMateriel={(o) => aller({ onglet: 'materiel', id: o.id, creer: !o.id, agent: o.agent })}
           />
         ) : onglet === 'chantiers' ? (
           <Chantiers
@@ -142,6 +150,19 @@ export function AdminApp(p: { role: Role; msg: string | null; setMsg: (m: string
             setFiche={setChantierFiche}
             creer={chantierCreer}
             setCreer={setChantierCreer}
+          />
+        ) : onglet === 'materiel' ? (
+          <MaterielOnglet
+            key={ent.id}
+            entreprise={ent}
+            d={d}
+            now={now}
+            onMsg={setMsg}
+            majMateriel={(f) => setD((x) => ({ ...x, materiel: f(x.materiel) }))}
+            fiche={materielFiche}
+            setFiche={setMaterielFiche}
+            creer={materielCreer}
+            setCreer={setMaterielCreer}
           />
         ) : onglet === 'archives' ? (
           <div className="adm-page adm-ancien">

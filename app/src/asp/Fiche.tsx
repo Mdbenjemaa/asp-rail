@@ -309,6 +309,7 @@ export function Fiche(p: { id: string; hidden?: boolean; ctx: Ctx; ouvrir?: 'com
       )}
       {feuille?.k === 'pdf' && (
         <FeuilleExportPdf
+          metier="asp"
           titre={`Fiche CADA · ${titreChantier(c)}`}
           docId={c.id}
           defautNom={c.asp}
@@ -343,6 +344,7 @@ export function Fiche(p: { id: string; hidden?: boolean; ctx: Ctx; ouvrir?: 'com
       )}
       {feuille?.k === 'cr' && (
         <FeuilleExportPdf
+          metier="asp"
           titre={`Compte rendu · ${titreChantier(c)}`}
           docId={`${c.id}:cr`}
           defautNom={c.asp}

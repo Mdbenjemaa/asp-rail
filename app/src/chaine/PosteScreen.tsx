@@ -280,6 +280,7 @@ export function PosteScreen({ id, hidden, ctx }: { id: string; hidden?: boolean;
 
       {pdf && (
         <FeuilleExportPdf
+          metier="chaine"
           titre={`Compte rendu · ${titrePoste(p)}`}
           docId={`${p.id}:cr`}
           defautNom=""

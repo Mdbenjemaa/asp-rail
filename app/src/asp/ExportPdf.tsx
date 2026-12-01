@@ -13,6 +13,7 @@ import { Modal } from '../components/Sheets';
 import { useRetour } from '../lib/back';
 import { partagerFichier, type Envoi } from './partage';
 import { Champ } from './ui';
+import { chezLAgent, maintenant, pourMetier, useEtatMateriel, type Metier } from '../materiel/materiel';
 
 export type Constructeur = (info: InfoExport) => File;
 
@@ -120,7 +121,12 @@ export function FeuilleExportPdf(p: {
   cloture?: boolean;
   /** Après le partage (sauf s'il est annulé) : le fichier créé, l'agent et l'heure, pour l'archiver. */
   onFichier?: (file: File, x: { agent: string; t: number }) => Promise<void>;
+  /** Métier de la mission : le matériel remis à l'agent pour ce métier est proposé dans « Matériel utilisé ». */
+  metier?: Metier;
 }) {
+  const { liste: materiel } = useEtatMateriel();
+  const proposes = p.metier ? pourMetier(materiel, p.metier).filter(chezLAgent) : [];
+  const [retires, setRetires] = useState<Set<string>>(() => new Set());
   const [nom, setNom] = useState(() => nomAgent() || p.defautNom || '');
   const [sig, setSig] = useState(() => dejaGardee(p.docId));
   const cle2 = `${p.docId}:second`;
@@ -144,7 +150,7 @@ export function FeuilleExportPdf(p: {
 
   const exporter = async () => {
     if (!construire) return;
-    const t = Date.now();
+    const t = maintenant();
     garderNomAgent(nom);
     const s1 = fixer(sig, p.docId, t);
     const s2 = p.second ? fixer(sig2, cle2, t) : null;
@@ -159,6 +165,7 @@ export function FeuilleExportPdf(p: {
         cloture: p.cloture ? t : undefined,
         entreprise: entreprisePdf(),
         second: p.second ? { nom: nom2.trim(), signature: s2?.png ?? null, signeA: s2?.t ?? null } : undefined,
+        materiel: proposes.filter((m) => !retires.has(m.id)).map((m) => ({ nom: m.nom, numero: m.numero, precision: m.genre === 'vehicule' ? m.modele : '' })),
       });
       const e = await partagerFichier(file, p.titre);
       if (p.onFichier && e !== 'annule') await p.onFichier(file, { agent: nom.trim(), t });
@@ -187,6 +194,31 @@ export function FeuilleExportPdf(p: {
           <BlocSignature titre={`Signature : ${minuscule(p.second.titre)} (facultatif)`} cle={cle2} onChange={setSig2} />
         </>
       )}
+      {proposes.length > 0 && (
+        <fieldset className="mat-utilise">
+          <legend className="ds-label">Matériel utilisé (écrit sur le PDF)</legend>
+          {proposes.map((m) => (
+            <label key={m.id} className="mat-coche">
+              <input
+                type="checkbox"
+                checked={!retires.has(m.id)}
+                onChange={(e) =>
+                  setRetires((r) => {
+                    const n = new Set(r);
+                    if (e.target.checked) n.delete(m.id);
+                    else n.add(m.id);
+                    return n;
+                  })
+                }
+              />
+              <span>
+                <b>{m.nom}</b>
+                {m.numero ? ` · ${m.numero}` : ''}
+              </span>
+            </label>
+          ))}
+        </fieldset>
+      )}
       {erreur && <p className="ds-hint error">{erreur}</p>}
       <button className="ds-btn primary big wide" style={{ marginTop: 16 }} disabled={!construire || envoi} onClick={() => void exporter()}>
         <Icon name="file" size={22} />
@@ -208,7 +240,7 @@ function versPng(c: HTMLCanvasElement): string {
 }
 
 /** Cadre où signer au doigt (ou à la souris). Rend l'image PNG du trait, ou null si le cadre est vide. */
-function PadSignature({ onChange }: { onChange: (png: string | null) => void }) {
+export function PadSignature({ onChange }: { onChange: (png: string | null) => void }) {
   const ref = useRef<HTMLCanvasElement | null>(null);
   const dessin = useRef(false);
   const [vide, setVide] = useState(true);

@@ -34,6 +34,7 @@ export function FeuilleCloture(p: { type: TypeMission; id: string; ctx: Ctx; onC
   if (!prep) return null;
   return (
     <FeuilleExportPdf
+      metier={p.type}
       titre={`Dossier · ${prep.titre}`}
       docId={prep.docId}
       defautNom={prep.defautNom}

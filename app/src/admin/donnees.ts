@@ -5,6 +5,7 @@
  */
 import type { Activite } from '../partage/session';
 import { sb } from './client';
+import { dateLocale, echeanceDe, fmtDate, retourEnRetard, texteEcheance, type Materiel } from '../materiel/materiel';
 
 export interface Code {
   id: string;
@@ -81,8 +82,18 @@ export interface PartageAdmin {
   maj: string;
   donnees: { titre?: string; etat?: string } | null;
 }
+/** Matériel remis à un agent (sans les images de signature, lues seulement à l'ouverture d'une fiche). */
+export type MaterielAdmin = Omit<Materiel, 'remise_sign_admin' | 'remise_sign_agent' | 'retour_sign_admin' | 'retour_sign_agent'> & {
+  entreprise_id: string;
+  code_id: string;
+};
+/** Colonnes lues pour la liste du matériel (toutes, sauf les signatures). */
+export const COLONNES_MATERIEL =
+  'id, entreprise_id, code_id, genre, nom, numero, metier, modele, km_remise, carte_carburant, etat_remise, remis_le, retour_prevu, echeance, echeance_quoi, note, remise_par, recu_le, rendu_le, etat_retour, km_retour, retour_par, retour_confirme_le, cree_le, maj';
+
 export interface DonneesAdmin {
   codes: Code[];
+  materiel: MaterielAdmin[];
   appareils: Appareil[];
   sessions: SessionAdmin[];
   presences: PresenceAdmin[];
@@ -92,15 +103,16 @@ export interface DonneesAdmin {
   lu: number;
 }
 
-export const VIDE: DonneesAdmin = { codes: [], appareils: [], sessions: [], presences: [], journal: [], appels: [], partages: [], lu: 0 };
+export const VIDE: DonneesAdmin = { codes: [], materiel: [], appareils: [], sessions: [], presences: [], journal: [], appels: [], partages: [], lu: 0 };
 
 /** Tout ce que montre l'espace administrateur pour une entreprise. Lève une erreur si les codes sont illisibles. */
 export async function chargerDonnees(entreprise: string): Promise<DonneesAdmin> {
   const s = sb();
-  const [c, a, se] = await Promise.all([
+  const [c, a, se, mat] = await Promise.all([
     s.from('asp_codes').select('*').eq('entreprise_id', entreprise).order('cree_le', { ascending: false }),
     s.from('asp_appareils').select('*').order('dernier', { ascending: false }),
     s.from('asp_sessions').select('*').eq('entreprise_id', entreprise).order('cree_le', { ascending: false }).limit(100),
+    s.from('asp_materiel').select(COLONNES_MATERIEL).eq('entreprise_id', entreprise).order('remis_le', { ascending: false }).limit(2000),
   ]);
   if (c.error) throw c.error;
   const codes = (c.data ?? []) as Code[];
@@ -124,6 +136,7 @@ export async function chargerDonnees(entreprise: string): Promise<DonneesAdmin> 
     : [vide, vide, vide, vide];
   return {
     codes,
+    materiel: mat.error ? [] : ((mat.data ?? []) as unknown as MaterielAdmin[]),
     appareils: a.error ? [] : ((a.data ?? []) as Appareil[]).filter((x) => ids.has(x.code_id)),
     sessions,
     presences: p.error ? [] : ((p.data ?? []) as PresenceAdmin[]).map((x) => ({ ...x, details: Array.isArray(x.details) ? x.details : [] })),
@@ -212,6 +225,7 @@ export interface Alerte {
   texte: string;
   session?: string;
   code?: string;
+  materiel?: string;
 }
 
 export interface Resume {
@@ -245,6 +259,16 @@ export function resumer(d: DonneesAdmin, now: number): Resume {
   for (const c of d.codes) {
     if (!codeActif(c, now) || !c.expire_le) continue;
     if (ms(c.expire_le) - now < 24 * 3600_000) alertes.push({ niveau: 2, texte: `Le code de ${c.nom} finit ${dans(c.expire_le, now)}`, code: c.id });
+  }
+  // Matériel : échéances (contrôle, péremption), retours en retard, remises pas confirmées depuis plus de 2 jours.
+  const nomCode = new Map(d.codes.map((c) => [c.id, c.nom]));
+  for (const m of d.materiel) {
+    const qui = nomCode.get(m.code_id) ?? 'un agent';
+    const e = echeanceDe(m, now);
+    if (e && e.niveau !== 'ok') alertes.push({ niveau: e.niveau === 'depassee' ? 1 : 2, texte: `${m.nom}${m.numero ? ` ${m.numero}` : ''} (${qui}) · ${texteEcheance(m, now)}`, materiel: m.id });
+    if (retourEnRetard(m, now)) alertes.push({ niveau: 2, texte: `${m.nom}${m.numero ? ` ${m.numero}` : ''} : retour attendu le ${fmtDate(m.retour_prevu)} (${qui})`, materiel: m.id });
+    if (!m.recu_le && !m.rendu_le && now - dateLocale(m.remis_le) > 2 * 86_400_000)
+      alertes.push({ niveau: 2, texte: `${m.nom}${m.numero ? ` ${m.numero}` : ''} : ${qui} n’a pas encore confirmé la réception`, materiel: m.id });
   }
   alertes.sort((a, b) => a.niveau - b.niveau);
   return {

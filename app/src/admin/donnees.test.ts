@@ -47,3 +47,29 @@ describe('espace administrateur : états', () => {
     expect(bilan(d.appels[0], d.presences).manquants.map((p) => p.appareil)).toEqual(['tel-b']);
   });
 });
+
+describe('alertes du matériel', () => {
+  it('échéance dépassée ou proche, retour en retard, réception pas confirmée depuis plus de 2 jours', async () => {
+    const { resumer: r, VIDE: V } = await import('./donnees');
+    const now = new Date(2026, 11, 1, 22, 0).getTime();
+    const m = (x: object) => ({ id: 'x', entreprise_id: 'e', code_id: 'k1', genre: 'equipement', nom: 'Pétards', numero: 'LOT-1', metier: 'lam', modele: '', km_remise: null, carte_carburant: '', etat_remise: 'bon', remis_le: '2026-11-20', retour_prevu: null, echeance: null, echeance_quoi: '', note: '', remise_par: '', recu_le: '2026-11-20T10:00:00Z', rendu_le: null, etat_retour: null, km_retour: null, retour_par: '', retour_confirme_le: null, cree_le: '', maj: '', ...x });
+    const d = {
+      ...V,
+      codes: [{ id: 'k1', nom: 'Karim B.', code: 'KM7PQ2XZ', cree_le: '', coupe_le: null, derniere_utilisation: null, expire_le: null, hors_ligne_h: 720 }],
+      materiel: [
+        m({ id: 'a', echeance: '2026-11-28', echeance_quoi: 'Péremption' }),
+        m({ id: 'b', nom: 'Voiture', numero: 'FX-217-KL', retour_prevu: '2026-11-30' }),
+        m({ id: 'c', nom: 'Radio', numero: 'RP-1', recu_le: null, remis_le: '2026-11-27' }),
+        m({ id: 'd', nom: 'Trompe', numero: 'TR-1', echeance: '2027-06-01' }),
+      ],
+    } as never;
+    const a = r(d, now).alertes.filter((x) => x.materiel);
+    expect(a.map((x) => [x.materiel, x.niveau])).toEqual([
+      ['a', 1],
+      ['b', 2],
+      ['c', 2],
+    ]);
+    expect(a[0].texte).toBe('Pétards LOT-1 (Karim B.) · Péremption : dépassée depuis 3 jours');
+    expect(a[2].texte).toBe('Radio RP-1 : Karim B. n’a pas encore confirmé la réception');
+  });
+});

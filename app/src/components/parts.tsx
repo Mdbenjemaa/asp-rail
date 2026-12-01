@@ -160,6 +160,14 @@ const PATHS: Record<string, ReactNode> = {
       <path d="M12 9.5v5M12 17.2v.3" {...STROKE} strokeWidth={2.4} />
     </>
   ),
+  car: (
+    <>
+      <path d="M4.5 16.5V12l1.8-4.6A2 2 0 0 1 8.2 6h7.6a2 2 0 0 1 1.9 1.4L19.5 12v4.5" {...STROKE} strokeWidth={2} />
+      <path d="M3.5 12h17M4.5 16.5h15" {...STROKE} strokeWidth={2} />
+      <circle cx="8" cy="16.5" r="1.9" {...STROKE} strokeWidth={2} />
+      <circle cx="16" cy="16.5" r="1.9" {...STROKE} strokeWidth={2} />
+    </>
+  ),
   vest: (
     <>
       <path d="M8.5 3 5 5.2V21h6V9.5L8.5 3zM15.5 3 19 5.2V21h-6V9.5L15.5 3z" {...STROKE} strokeWidth={2} />

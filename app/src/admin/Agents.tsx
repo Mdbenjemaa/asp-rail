@@ -42,6 +42,8 @@ interface Props {
   setFiche: (id: string | null) => void;
   creer: boolean;
   setCreer: (v: boolean) => void;
+  /** Ouvre le matériel : une fiche, ou l'attribution à un agent. */
+  onMateriel: (o: { id?: string; agent?: string }) => void;
 }
 
 export function Agents(p: Props) {
@@ -132,6 +134,7 @@ export function Agents(p: Props) {
           now={p.now}
           onClose={() => setFiche(null)}
           onMsg={p.onMsg}
+          onMateriel={p.onMateriel}
           onMaj={maj}
           onSupprime={() => {
             p.majCodes((cur) => cur.filter((x) => x.id !== ouverte.id));
@@ -238,13 +241,14 @@ function NouvelAgent(p: { entreprise: { id: string }; onClose: () => void; onMsg
   );
 }
 
-function FicheAgent(p: { c: Code; d: DonneesAdmin; now: number; onClose: () => void; onMsg: (m: string) => void; onMaj: (c: Code) => void; onSupprime: () => void }) {
+function FicheAgent(p: { c: Code; d: DonneesAdmin; now: number; onClose: () => void; onMsg: (m: string) => void; onMateriel: Props['onMateriel']; onMaj: (c: Code) => void; onSupprime: () => void }) {
   const { c, d, now } = p;
   const s = statutAgent(c, d, now);
   const actif = codeActif(c, now);
   const tel = d.appareils.filter((a) => a.code_id === c.id);
   const nomSession = new Map(d.sessions.map((x) => [x.id, x.nom]));
   const histo = d.journal.filter((j) => j.code_id === c.id).slice(0, 30);
+  const mat = d.materiel.filter((m) => m.code_id === c.id && !m.rendu_le);
   const h = c.hors_ligne_h ?? 720;
 
   // Affiché tout de suite ; remis comme avant si le serveur refuse.
@@ -312,6 +316,24 @@ function FicheAgent(p: { c: Code; d: DonneesAdmin; now: number; onClose: () => v
           label="Code démo"
           hint={HINT_DEMO}
         />
+
+        <h3 className="adm-sous-titre">Matériel ({mat.length})</h3>
+        {mat.length > 0 && (
+          <ul className="adm-lignes" aria-label={`Matériel de ${c.nom}`}>
+            {mat.map((m) => (
+              <li key={m.id}>
+                <button className="adm-lien" onClick={() => p.onMateriel({ id: m.id })}>
+                  {m.nom}
+                  {m.numero ? ` · ${m.numero}` : ''}
+                </button>
+                <small>{m.recu_le ? `reçu le ${new Date(m.recu_le).toLocaleDateString('fr-FR')}` : 'à confirmer'}</small>
+              </li>
+            ))}
+          </ul>
+        )}
+        <button className="ds-btn wide" onClick={() => p.onMateriel({ agent: c.id })}>
+          <Icon name="tool" size={18} /> Attribuer du matériel
+        </button>
 
         <h3 className="adm-sous-titre">Téléphones ({tel.length})</h3>
         {!tel.length ? (
