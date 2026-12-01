@@ -577,3 +577,5 @@ body:has(.modal-back) .ds-snack { pointer-events: none; }
 .demo-bandeau { align-items: center; margin-bottom: 12px; }
 .demo-bandeau > span { flex: 1; }
 .demo-bandeau .ds-btn { flex: none; min-height: 44px; }
+.recup-bandeau { margin-bottom: 12px; }
+.recup-bandeau .ds-btn { display: flex; margin-top: 10px; min-height: 44px; }
