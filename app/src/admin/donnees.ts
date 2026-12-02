@@ -6,6 +6,7 @@
 import type { Activite } from '../partage/session';
 import { sb } from './client';
 import { dateLocale, echeanceDe, fmtDate, retourEnRetard, texteEcheance, type Materiel } from '../materiel/materiel';
+import { NOM_MOTIF, titreDate, type Motif } from '../equipes/equipes';
 
 export interface Code {
   id: string;
@@ -91,9 +92,27 @@ export type MaterielAdmin = Omit<Materiel, 'remise_sign_admin' | 'remise_sign_ag
 export const COLONNES_MATERIEL =
   'id, entreprise_id, code_id, genre, nom, numero, metier, modele, km_remise, carte_carburant, etat_remise, remis_le, retour_prevu, echeance, echeance_quoi, note, remise_par, recu_le, rendu_le, etat_retour, km_retour, retour_par, retour_confirme_le, cree_le, maj';
 
+/** Ajout ou retrait d'un agent par l'ASP de son équipe. */
+export interface EqJournal {
+  id: string;
+  equipe_id: string | null;
+  date: string;
+  chantier: string | null;
+  equipe: string | null;
+  action: 'ajout' | 'retrait';
+  membre: string;
+  motif: Motif | null;
+  commentaire: string | null;
+  par: string | null;
+  le: string;
+  vu_le: string | null;
+}
+
 export interface DonneesAdmin {
   codes: Code[];
   materiel: MaterielAdmin[];
+  /** Changements d'équipe faits par les ASP (14 derniers jours). */
+  eqJournal: EqJournal[];
   appareils: Appareil[];
   sessions: SessionAdmin[];
   presences: PresenceAdmin[];
@@ -103,16 +122,18 @@ export interface DonneesAdmin {
   lu: number;
 }
 
-export const VIDE: DonneesAdmin = { codes: [], materiel: [], appareils: [], sessions: [], presences: [], journal: [], appels: [], partages: [], lu: 0 };
+export const VIDE: DonneesAdmin = { codes: [], materiel: [], eqJournal: [], appareils: [], sessions: [], presences: [], journal: [], appels: [], partages: [], lu: 0 };
 
 /** Tout ce que montre l'espace administrateur pour une entreprise. Lève une erreur si les codes sont illisibles. */
 export async function chargerDonnees(entreprise: string): Promise<DonneesAdmin> {
   const s = sb();
-  const [c, a, se, mat] = await Promise.all([
+  const quinze = new Date(Date.now() - 14 * 86_400_000).toISOString();
+  const [c, a, se, mat, eqj] = await Promise.all([
     s.from('asp_codes').select('*').eq('entreprise_id', entreprise).order('cree_le', { ascending: false }),
     s.from('asp_appareils').select('*').order('dernier', { ascending: false }),
     s.from('asp_sessions').select('*').eq('entreprise_id', entreprise).order('cree_le', { ascending: false }).limit(100),
     s.from('asp_materiel').select(COLONNES_MATERIEL).eq('entreprise_id', entreprise).order('remis_le', { ascending: false }).limit(2000),
+    s.from('asp_equipe_journal').select('*').eq('entreprise_id', entreprise).gte('le', quinze).order('le', { ascending: false }).limit(300),
   ]);
   if (c.error) throw c.error;
   const codes = (c.data ?? []) as Code[];
@@ -137,6 +158,7 @@ export async function chargerDonnees(entreprise: string): Promise<DonneesAdmin> 
   return {
     codes,
     materiel: mat.error ? [] : ((mat.data ?? []) as unknown as MaterielAdmin[]),
+    eqJournal: eqj.error ? [] : ((eqj.data ?? []) as EqJournal[]),
     appareils: a.error ? [] : ((a.data ?? []) as Appareil[]).filter((x) => ids.has(x.code_id)),
     sessions,
     presences: p.error ? [] : ((p.data ?? []) as PresenceAdmin[]).map((x) => ({ ...x, details: Array.isArray(x.details) ? x.details : [] })),
@@ -226,6 +248,8 @@ export interface Alerte {
   session?: string;
   code?: string;
   materiel?: string;
+  /** Changement d'équipe : le jour à ouvrir (AAAA-MM-JJ). */
+  equipe?: string;
 }
 
 export interface Resume {
@@ -270,6 +294,11 @@ export function resumer(d: DonneesAdmin, now: number): Resume {
     if (!m.recu_le && !m.rendu_le && now - dateLocale(m.remis_le) > 2 * 86_400_000)
       alertes.push({ niveau: 2, texte: `${m.nom}${m.numero ? ` ${m.numero}` : ''} : ${qui} n’a pas encore confirmé la réception`, materiel: m.id });
   }
+  // Équipes : chaque ajout ou retrait fait par un ASP, tant que l'admin ne l'a pas marqué comme vu.
+  for (const j of d.eqJournal) {
+    if (j.vu_le) continue;
+    alertes.push({ niveau: 2, texte: texteJournal(j), equipe: j.date });
+  }
   alertes.sort((a, b) => a.niveau - b.niveau);
   return {
     enPoste: new Set(pres.filter((p) => p.niveau === 'en-place').map((p) => p.code_id ?? p.appareil)).size,
@@ -278,6 +307,13 @@ export function resumer(d: DonneesAdmin, now: number): Resume {
     chantiersOuverts: ouvertes.length,
     alertes,
   };
+}
+
+/** « Équipe ZONE A (RGI DAX, nuit du mer. 12/03) : Paul MARTIN a retiré Léa DURAND (absent) ». */
+export function texteJournal(j: EqJournal): string {
+  const ou = [j.chantier, titreDate(j.date, true).replace(/^Nuit du /, '')].filter(Boolean).join(', ');
+  const quoi = j.action === 'ajout' ? `a ajouté ${j.membre}` : `a retiré ${j.membre}${j.motif ? ` (${NOM_MOTIF[j.motif].toLowerCase()}${j.commentaire ? ` : ${j.commentaire}` : ''})` : ''}`;
+  return `Équipe ${j.equipe ?? ''}${ou ? ` (${ou})` : ''} : ${j.par ?? 'l’ASP'} ${quoi}`;
 }
 
 /** Bilan d'un appel : présents, et agents du chantier qui n'ont pas répondu. */
