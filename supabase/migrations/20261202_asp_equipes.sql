@@ -39,8 +39,6 @@ create table if not exists public.asp_equipe_membres (
   tel text check (tel is null or char_length(tel) <= 30),
   role text not null check (role in ('asp', 'annonceur', 'doublon', 'dispatch')),
   vl boolean not null default false,
-  -- Sous-groupe de l'équipe (« ANGES P95 » : colonne d'annonceurs sous l'équipe de l'ASP).
-  groupe text check (groupe is null or char_length(groupe) <= 80),
   ordre integer not null default 0,
   source text not null default 'fiche' check (source in ('fiche', 'ajout')),
   ajoute_par text,
