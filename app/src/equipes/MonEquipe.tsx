@@ -44,7 +44,10 @@ export function MonEquipeAnnonce({ onToast }: { onToast: (t: string) => void }) 
       )}
       <div className="ds-card eqa-carte">
         <div className="eqa-tete">
-          <b>{e.nom}</b>
+          <span className="eq-activite">
+            <small>Activité</small>
+            {e.nom}
+          </span>
           <small>
             {e.chantier} · {titreDate(e.date, e.nuit)}
             {e.rdv ? ` · RDV ${e.rdv}` : ''}
@@ -67,7 +70,7 @@ export function MonEquipeAnnonce({ onToast }: { onToast: (t: string) => void }) 
                 <small>
                   <span className={`eq-role ${m.role}`}>{NOM_ROLE[m.role]}</span>
                   {m.vl ? <span className="eqa-vl">VL</span> : null}
-                  {[m.groupe, m.tel, m.source === 'ajout' ? `ajouté par ${m.ajoute_par ?? 'l’ASP'}` : '', m.code ? '' : 'pas encore de code d’accès'].filter(Boolean).join(' · ')}
+                  {[m.groupe && `Activité ${m.groupe}`, m.tel, m.source === 'ajout' ? `ajouté par ${m.ajoute_par ?? 'l’ASP'}` : '', m.code ? '' : 'pas encore de code d’accès'].filter(Boolean).join(' · ')}
                 </small>
               </span>
               {m.tel && !m.moi && (

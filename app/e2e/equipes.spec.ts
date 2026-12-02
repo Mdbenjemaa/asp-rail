@@ -12,6 +12,8 @@ test('ASP (démo) : son équipe d’annonce, ajout refusé si l’agent est déj
 
   const section = page.getByRole('region', { name: 'Mon équipe d’annonce' });
   await expect(section).toContainText('Zone nord · CAT 2');
+  // L'activité de l'équipe (la case bleu clair de la fiche) est écrite comme telle.
+  await expect(section.locator('.eq-activite').first()).toHaveText('ActivitéZone nord · CAT 2');
   await expect(section).toContainText('RGI Démo');
   await expect(section).toContainText('PERCHAGE EN PRIORITÉ');
   await expect(section.getByRole('status')).toContainText('ASP · 4 annonceurs · toi : ASP');
@@ -140,8 +142,9 @@ test('administrateur : changement d’un ASP en alerte, import de la fiche équi
   await expect(imp.getByRole('group', { name: 'Équipe DISPATCH NORD' }).getByLabel('Rôle de GIRARD . T')).toHaveValue('dispatch');
   // Les anges sous DAPR NORD font partie de son équipe ; le téléphone de la case est celui des deux ASP.
   const dapr = imp.getByRole('group', { name: 'Équipe DAPR NORD' });
+  await expect(dapr.locator('.eq-activite')).toHaveText('ActivitéDAPR NORD');
   await expect(dapr).toContainText('LAMBERT . E');
-  await expect(dapr).toContainText('ANGES NORD');
+  await expect(dapr).toContainText('Activité ANGES NORD');
   await expect(imp.getByRole('group', { name: 'Équipe ANGES NORD' })).toHaveCount(0);
   await shot(page, '93-admin-import-equipes');
   // Un même code choisi deux fois : enregistrement bloqué.

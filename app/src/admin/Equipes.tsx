@@ -241,7 +241,10 @@ export function EquipesOnglet(p: {
                 return (
                   <div key={e.id} className="eq-equipe" role="group" aria-label={`Équipe ${e.nom}`}>
                     <div className="eq-equipe-tete">
-                      <b>{e.nom}</b>
+                      <span className="eq-activite">
+                        <small>Activité</small>
+                        {e.nom}
+                      </span>
                       <small>
                         {asp.length ? `${asp.length} ASP` : 'Sans ASP'} · {nbAnn} annonceur{nbAnn > 1 ? 's' : ''}
                         {e.rdv ? ` · RDV ${e.rdv}` : ''}
@@ -259,7 +262,7 @@ export function EquipesOnglet(p: {
                               {m.vl ? ' · VL' : ''}
                             </b>
                             <small>
-                              {m.groupe ? `${m.groupe}${m.tel ? ' · ' : ''}` : ''}
+                              {m.groupe ? `Activité ${m.groupe}${m.tel ? ' · ' : ''}` : ''}
                               {m.tel ?? ''}
                               {m.source === 'ajout' ? `${m.tel ? ' · ' : ''}ajouté par ${m.ajoute_par ?? 'l’ASP'}` : ''}
                               {m.retire_le
@@ -469,7 +472,10 @@ function ImportFiche(p: { entreprise: { id: string }; codes: Code[]; onClose: ()
               {f.equipes.map((e, ei) => (
                 <div key={ei} className="eq-equipe" role="group" aria-label={`Équipe ${e.nom}`}>
                   <div className="eq-equipe-tete">
-                    <b>{e.nom}</b>
+                    <span className="eq-activite">
+                      <small>Activité</small>
+                      {e.nom}
+                    </span>
                     <small>
                       {[e.rdv && `RDV ${e.rdv}`, e.pk && `PK ${e.pk}`, ...e.consignes].filter(Boolean).join(' · ') || ' '}
                     </small>
@@ -499,7 +505,7 @@ function ImportFiche(p: { entreprise: { id: string }; codes: Code[]; onClose: ()
                             {m.nom}
                             {m.vl ? ' · VL' : ''}
                           </b>
-                          <small>{[m.groupe ?? '', m.nom !== m.nom_fiche ? m.nom_fiche : '', m.tel ?? ''].filter(Boolean).join(' · ')}</small>
+                          <small>{[m.groupe ? `Activité ${m.groupe}` : '', m.nom !== m.nom_fiche ? m.nom_fiche : '', m.tel ?? ''].filter(Boolean).join(' · ')}</small>
                         </span>
                         <select
                           className={`asp-input eq-code ${m.code_id ? '' : 'manque'} ${m.code_id && doubles[i].has(m.code_id) ? 'double' : ''}`}
