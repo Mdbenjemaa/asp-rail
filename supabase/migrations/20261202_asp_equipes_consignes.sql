@@ -18,7 +18,7 @@ begin
       'chantier', f.chantier, 'nuit', f.nuit, 'consignes', to_jsonb(e.consignes),
       'mon_role', moi.role,
       'membres', (select coalesce(jsonb_agg(jsonb_build_object(
-          'id', m.id, 'nom', m.nom, 'tel', m.tel, 'role', m.role, 'vl', m.vl, 'source', m.source,
+          'id', m.id, 'nom', m.nom, 'tel', m.tel, 'role', m.role, 'vl', m.vl, 'groupe', m.groupe, 'source', m.source,
           'ajoute_par', m.ajoute_par, 'moi', coalesce(m.code_id = cid, false), 'code', m.code_id is not null,
           'retire_le', m.retire_le, 'retire_motif', m.retire_motif, 'retire_commentaire', m.retire_commentaire, 'retire_par', m.retire_par)
           order by (m.role <> 'asp'), (m.role = 'dispatch') desc, m.ordre, m.cree_le), '[]'::jsonb)
@@ -86,9 +86,10 @@ begin
     j := 0;
     for mb in select * from jsonb_array_elements(eq->'membres') loop
       j := j + 1;
-      insert into public.asp_equipe_membres (equipe_id, entreprise_id, date, code_id, nom, nom_fiche, tel, role, vl, ordre)
+      insert into public.asp_equipe_membres (equipe_id, entreprise_id, date, code_id, nom, nom_fiche, tel, role, vl, groupe, ordre)
         values (eid, p_entreprise, d, nullif(mb->>'code_id', '')::uuid, left(mb->>'nom', 120), left(mb->>'nom_fiche', 120),
-                left(nullif(mb->>'tel', ''), 30), mb->>'role', coalesce((mb->>'vl')::boolean, false), j);
+                left(nullif(mb->>'tel', ''), 30), mb->>'role', coalesce((mb->>'vl')::boolean, false),
+                left(nullif(mb->>'groupe', ''), 80), j);
     end loop;
   end loop;
   return jsonb_build_object('ok', true, 'id', fid);

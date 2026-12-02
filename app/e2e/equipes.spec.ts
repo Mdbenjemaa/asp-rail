@@ -68,6 +68,8 @@ test('administrateur : changement d’un ASP en alerte, import de la fiche équi
   const codes = [code('c-paul', 'Paul Martin'), code('c-anne', 'Anne D.'), code('c-ines', 'Inès BOUDIN'), code('c-hugo', 'Hugo Petit'), code('c-julie', 'Julie Roche'), code('c-lucas', 'Lucas Faure')];
   await page.route('**/rest/v1/asp_codes**', (r) => r.fulfill({ json: codes }));
   for (const t of ['asp_appareils', 'asp_sessions', 'asp_materiel']) await page.route(`**/rest/v1/${t}**`, (r) => r.fulfill({ json: [] }));
+  // Codes gardés aux imports précédents : aucun ici.
+  await page.route('**/rest/v1/asp_equipe_membres**', (r) => r.fulfill({ json: [] }));
   const journal = [
     { id: 'j1', equipe_id: 'x', date: '2031-03-05', chantier: 'RVB EXEMPLE', equipe: 'ZONE SUD', action: 'retrait', membre: 'Julie ROCHE', motif: 'malade', commentaire: null, par: 'Hugo PETIT', le: iso(30), vu_le: null as string | null },
   ];
@@ -135,8 +137,12 @@ test('administrateur : changement d’un ASP en alerte, import de la fiche équi
   await expect(nord.getByLabel('Code d’accès de LEROY . T')).toHaveValue('');
   await expect(nord).toContainText('MARTIN Paul');
   await expect(nord).toContainText('BOUDIN Inès · VL');
-  await expect(imp.getByRole('group', { name: 'Équipe DISPATCH NORD' })).toContainText('Dispatch');
-  await expect(imp.getByRole('group', { name: 'Équipe ANGES NORD' })).toContainText('LAMBERT . E');
+  await expect(imp.getByRole('group', { name: 'Équipe DISPATCH NORD' }).getByLabel('Rôle de GIRARD . T')).toHaveValue('dispatch');
+  // Les anges sous DAPR NORD font partie de son équipe ; le téléphone de la case est celui des deux ASP.
+  const dapr = imp.getByRole('group', { name: 'Équipe DAPR NORD' });
+  await expect(dapr).toContainText('LAMBERT . E');
+  await expect(dapr).toContainText('ANGES NORD');
+  await expect(imp.getByRole('group', { name: 'Équipe ANGES NORD' })).toHaveCount(0);
   await shot(page, '93-admin-import-equipes');
   // Un même code choisi deux fois : enregistrement bloqué.
   await nord.getByLabel('Code d’accès de LEROY . T').selectOption('c-paul');
@@ -144,7 +150,7 @@ test('administrateur : changement d’un ASP en alerte, import de la fiche équi
   await nord.getByLabel('Code d’accès de LEROY . T').selectOption('');
   await imp.getByRole('button', { name: 'Enregistrer la fiche' }).click();
   await expect(imp).toBeHidden();
-  await expect(page.locator('.adm-msg')).toContainText('Fiche « RVB EXEMPLE » enregistrée : 5 équipes.');
+  await expect(page.locator('.adm-msg')).toContainText('Fiche « RVB EXEMPLE » enregistrée : 4 équipes.');
 
   expect(enregistree).toMatchObject({ date: '2031-03-12', nuit: true, chantier: 'RVB EXEMPLE', consignes: ['PERCHAGE EN PRIORITE'] });
   const resume = enregistree.equipes.map((e) => [e.nom, e.rdv, e.pk, e.membres.map((m) => `${m.role}:${m.nom}${m.vl ? '+VL' : ''}${m.code_id ? `@${m.code_id}` : ''}`)]);
@@ -152,8 +158,13 @@ test('administrateur : changement d’un ASP en alerte, import de la fiche équi
     ['ZONE NORD', '21h30', null, ['asp:MARTIN Paul@c-paul', 'annonceur:DURAND Anne@c-anne', 'doublon:BOUDIN Inès+VL@c-ines', 'annonceur:LEROY . T']],
     ['ZONE SUD', '21h30', null, ['asp:PETIT . H@c-hugo', 'annonceur:ROCHE . J@c-julie']],
     ['DISPATCH NORD', '22h00', null, ['dispatch:GIRARD . T', 'annonceur:MOREL . N']],
-    ['DAPR NORD', '22h00', '28+400', ['asp:FAURE . L@c-lucas', 'asp:BLANC . C', 'annonceur:MERCIER . O']],
-    ['ANGES NORD', '22h00', '28+400', ['annonceur:LAMBERT . E']],
+    ['DAPR NORD', '22h00', '28+400', ['asp:FAURE . L@c-lucas', 'asp:BLANC . C', 'annonceur:MERCIER . O', 'annonceur:LAMBERT . E']],
+  ]);
+  expect(enregistree.equipes[3].membres.map((m) => [m.tel, m.groupe])).toEqual([
+    ['06 39 98 00 43', null],
+    ['06 39 98 00 43', null],
+    [null, null],
+    [null, 'ANGES NORD'],
   ]);
   expect(enregistree.equipes[0].membres[0]).toMatchObject({ tel: '06 39 98 00 41', nom_fiche: 'MARTIN . P' });
 

@@ -64,7 +64,7 @@ describe('préparer une fiche importée', () => {
   it('envoi au serveur : consignes de toute la fiche et de chaque équipe', () => {
     const e = envoiFiche(preparerFiche(lue, planning, codes), 'fiche.pdf');
     expect(e).toMatchObject({ date: '2031-03-12', chantier: 'RVB EXEMPLE', fichier: 'fiche.pdf', consignes: ['PERCHAGE EN PRIORITE'] });
-    expect(e.equipes[0].membres[2]).toEqual({ nom: 'BOUDIN Inès', nom_fiche: 'BOUDIN . I', tel: '06 33 33 33 33', role: 'doublon', vl: true, code_id: 'c-ines' });
+    expect(e.equipes[0].membres[2]).toEqual({ nom: 'BOUDIN Inès', nom_fiche: 'BOUDIN . I', tel: '06 33 33 33 33', role: 'doublon', vl: true, groupe: null, code_id: 'c-ines' });
     expect(e.equipes[1]).toMatchObject({ nom: 'ANGES', pk: '12+400', consignes: [] });
   });
 
@@ -116,5 +116,25 @@ describe('mon équipe', () => {
     expect(
       texteJournal({ id: '1', equipe_id: 'e', date: '2031-03-12', chantier: 'RVB', equipe: 'ZONE NORD', action: 'retrait', membre: 'Anne DURAND', motif: 'autre', commentaire: 'pas venue', par: 'Paul MARTIN', le: '', vu_le: null }),
     ).toBe('Équipe ZONE NORD (RVB, mer. 12/03) : Paul MARTIN a retiré Anne DURAND (autre : pas venue)');
+  });
+});
+
+describe('codes gardés aux imports précédents', () => {
+  it('l’appli propose le code que l’admin a gardé pour ce nom, avant le rapprochement par le nom', async () => {
+    const { preparerFiche, souvenirsDeNoms } = await import('./equipes');
+    const codes = [
+      { id: 'c1', nom: 'Paul Martin' },
+      { id: 'c2', nom: 'Pierre Martin' },
+    ];
+    const lue = { chantier: 'X', date: '2031-03-12', nuit: true, equipes: [{ nom: 'A', rdv: null, pk: null, consignes: [], membres: [{ nom: 'MARTIN . P', role: 'annonceur' as const, vl: false, tel: null, groupe: 'ANGES A' }] }] };
+    // Deux « Martin P. » : sans souvenir, pas de code proposé.
+    expect(preparerFiche(lue, [], codes).equipes[0].membres[0].code_id).toBeNull();
+    // L'admin a choisi Pierre la dernière fois (le plus récent d'abord) : proposé.
+    const souvenirs = souvenirsDeNoms([
+      { nom_fiche: 'MARTIN . P', code_id: 'c2' },
+      { nom_fiche: 'MARTIN . P', code_id: 'c1' },
+    ]);
+    const m = preparerFiche(lue, [], codes, souvenirs).equipes[0].membres[0];
+    expect(m).toMatchObject({ code_id: 'c2', groupe: 'ANGES A' });
   });
 });

@@ -67,7 +67,7 @@ export function MonEquipeAnnonce({ onToast }: { onToast: (t: string) => void }) 
                 <small>
                   <span className={`eq-role ${m.role}`}>{NOM_ROLE[m.role]}</span>
                   {m.vl ? <span className="eqa-vl">VL</span> : null}
-                  {[m.tel, m.source === 'ajout' ? `ajouté par ${m.ajoute_par ?? 'l’ASP'}` : '', m.code ? '' : 'pas encore de code d’accès'].filter(Boolean).join(' · ')}
+                  {[m.groupe, m.tel, m.source === 'ajout' ? `ajouté par ${m.ajoute_par ?? 'l’ASP'}` : '', m.code ? '' : 'pas encore de code d’accès'].filter(Boolean).join(' · ')}
                 </small>
               </span>
               {m.tel && !m.moi && (

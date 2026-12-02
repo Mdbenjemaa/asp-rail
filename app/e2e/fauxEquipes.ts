@@ -11,6 +11,7 @@ const BLANC: Rgb = [255, 255, 255];
 const JAUNE: Rgb = [255, 255, 0];
 const ROUGE: Rgb = [255, 0, 0];
 const ORANGE: Rgb = [232, 104, 40];
+const BLEU: Rgb = [8, 152, 216];
 
 export function fauxEquipes(): Buffer {
   const doc = new jsPDF({ unit: 'pt', format: 'a4', orientation: 'landscape' });
@@ -23,6 +24,12 @@ export function fauxEquipes(): Buffer {
       doc.setTextColor(...c);
       doc.text(s, x + w / 2, y + 13 + i * 13, { align: 'center' });
     });
+  };
+  // En-tête comme sur la vraie fiche (PowerPoint) : étiquette noire, texte blanc, posée dans une case bleue.
+  const entete = (x: number, y: number, w: number, s: string) => {
+    doc.setFillColor(...BLEU);
+    doc.rect(x, y, w, 22, 'F');
+    caseTexte(x + 8, y + 3, w - 16, 16, NOIR, [[s, BLANC]], 9);
   };
   const texte = (s: string, x: number, y: number, c: Rgb, taille = 10) => {
     doc.setFontSize(taille);
@@ -44,7 +51,7 @@ export function fauxEquipes(): Buffer {
   texte('RDV : 22H00', 640, 185, NOIR);
   texte('28+400', 640, 199, ROUGE);
   // Colonne 1 : ZONE NORD
-  caseTexte(20, 210, 120, 22, NOIR, [['ZONE NORD', BLANC]]);
+  entete(20, 210, 120, 'ZONE NORD');
   caseTexte(20, 234, 120, 34, TEAL, [['MARTIN . P', JAUNE], ['06 39 98 00 41', JAUNE]]);
   caseTexte(20, 270, 120, 22, GRIS, [['DURAND . A', NOIR]]);
   caseTexte(20, 294, 120, 22, GRIS2, [['BOUDIN . I', ROUGE]]);
@@ -60,10 +67,11 @@ export function fauxEquipes(): Buffer {
   caseTexte(380, 234, 120, 22, TEAL, [['GIRARD . T', BLANC]]);
   caseTexte(380, 258, 120, 22, GRIS, [['MOREL . N', NOIR]]);
   // Colonne 4 : DAPR, puis ANGES dessous
-  caseTexte(580, 210, 120, 22, NOIR, [['DAPR NORD', BLANC]]);
-  caseTexte(580, 234, 120, 34, TEAL, [['FAURE . L', JAUNE], ['BLANC . C', JAUNE]]);
-  caseTexte(580, 270, 120, 22, GRIS, [['MERCIER . O', NOIR]]);
-  caseTexte(580, 360, 120, 22, NOIR, [['ANGES NORD', BLANC]]);
+  // Deux ASP dans une case, un seul téléphone (le leur à tous les deux) ; les anges dessous sont de leur équipe.
+  entete(580, 210, 120, 'DAPR NORD');
+  caseTexte(580, 234, 120, 46, TEAL, [['FAURE . L', JAUNE], ['BLANC . C', JAUNE], ['06 39 98 00 43', JAUNE]]);
+  caseTexte(580, 282, 120, 22, GRIS, [['MERCIER . O', NOIR]]);
+  entete(580, 360, 120, 'ANGES NORD');
   caseTexte(580, 384, 120, 22, ANGE, [['LAMBERT . E', NOIR]]);
   return Buffer.from(doc.output('arraybuffer'));
 }

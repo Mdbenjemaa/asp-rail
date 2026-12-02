@@ -40,6 +40,8 @@ export interface MembrePrep {
   tel: string | null;
   role: Role;
   vl: boolean;
+  /** Sous-groupe de l'équipe (« ANGES P95 »). */
+  groupe: string | null;
   code_id: string | null;
 }
 export interface EquipePrep {
@@ -58,8 +60,11 @@ export interface FichePrep {
 
 const seul = <T>(liste: T[]): T | null => (liste.length === 1 ? liste[0] : null);
 
-/** Nom complet, téléphone et code de chaque personne de la fiche, d'après le planning de la semaine et les codes. */
-export function preparerFiche(lue: FicheLue, planning: AgentPlanning[], codes: CodeAgent[]): FichePrep {
+/**
+ * Nom complet, téléphone et code de chaque personne de la fiche. Le code : celui que l'admin a gardé pour ce nom aux
+ * imports précédents (l'appli s'en souvient), sinon celui du planning de la semaine, sinon celui dont le nom correspond.
+ */
+export function preparerFiche(lue: FicheLue, planning: AgentPlanning[], codes: CodeAgent[], souvenirs: Map<string, string> = new Map()): FichePrep {
   return {
     chantier: lue.chantier,
     date: lue.date ?? '',
@@ -71,14 +76,23 @@ export function preparerFiche(lue: FicheLue, planning: AgentPlanning[], codes: C
       consignes: e.consignes,
       membres: e.membres.map((m) => {
         const p = trouver(m.nom, planning, (x) => x.nom);
+        const garde = souvenirs.get(cle(m.nom));
         const code =
+          (garde ? codes.find((c) => c.id === garde) : null) ??
           (p?.code_id ? codes.find((c) => c.id === p.code_id) : null) ??
           trouver(m.nom, codes, (c) => c.nom) ??
           (p ? seul(codes.filter((c) => memePersonne(c.nom, p.nom))) : null);
-        return { nom_fiche: m.nom, nom: p?.nom ?? m.nom, tel: m.tel ?? p?.tel ?? null, role: m.role, vl: m.vl, code_id: code?.id ?? null };
+        return { nom_fiche: m.nom, nom: p?.nom ?? m.nom, tel: m.tel ?? p?.tel ?? null, role: m.role, vl: m.vl, groupe: m.groupe ?? null, code_id: code?.id ?? null };
       }),
     })),
   };
+}
+
+/** Codes gardés par l'admin aux imports précédents : nom de la fiche → code (le plus récent d'abord). */
+export function souvenirsDeNoms(membres: { nom_fiche: string | null; code_id: string | null }[]): Map<string, string> {
+  const m = new Map<string, string>();
+  for (const x of membres) if (x.nom_fiche && x.code_id && !m.has(cle(x.nom_fiche))) m.set(cle(x.nom_fiche), x.code_id);
+  return m;
 }
 
 /** Codes choisis deux fois sur une même fiche (un agent n'est que dans une équipe par jour). */
@@ -107,7 +121,7 @@ export function envoiFiche(f: FichePrep, fichier: string) {
       rdv: e.rdv,
       pk: e.pk,
       consignes: e.consignes,
-      membres: e.membres.map((m) => ({ nom: m.nom, nom_fiche: m.nom_fiche, tel: m.tel, role: m.role, vl: m.vl, code_id: m.code_id })),
+      membres: e.membres.map((m) => ({ nom: m.nom, nom_fiche: m.nom_fiche, tel: m.tel, role: m.role, vl: m.vl, groupe: m.groupe, code_id: m.code_id })),
     })),
   };
 }
@@ -130,6 +144,8 @@ export interface MembreEquipe {
   tel: string | null;
   role: Role;
   vl: boolean;
+  /** Sous-groupe de l'équipe (« ANGES P95 »). */
+  groupe?: string | null;
   source: 'fiche' | 'ajout';
   ajoute_par: string | null;
   moi: boolean;

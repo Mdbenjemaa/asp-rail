@@ -9,7 +9,8 @@
  * - « (VL) » à côté d'un nom : véhicule léger ;
  * - étiquette blanche sur fond noir ou bleu : en-tête d'une colonne (une équipe) ;
  * - sur le fond de la page : RDV, PK et consignes (« PERCHAGE EN PRIORITÉ ») des colonnes en dessous.
- * Une colonne sans ASP (dispatch, anges) est une équipe sans ASP.
+ * Une colonne de dispatch est une équipe sans ASP. Une colonne d'annonceurs seuls sous une équipe (« ANGES P95 »
+ * sous « DAPR P 95 ») fait partie de cette équipe. Un téléphone sous plusieurs ASP d'une même case est le leur à tous.
  */
 
 export type Rgb = [number, number, number];
@@ -33,6 +34,8 @@ export interface MembreLu {
   role: Role;
   vl: boolean;
   tel: string | null;
+  /** Sous-groupe de l'équipe (« ANGES P95 » : colonne sans ASP rattachée à l'équipe au-dessus). */
+  groupe?: string | null;
 }
 
 export interface EquipeLue {
@@ -124,9 +127,10 @@ export function lireFiche(textes: Texte[], anneeParDefaut?: number): FicheLue {
   // Tout ce qui est au niveau du bandeau de date ou au-dessus (titre, légende, logo) n'est pas le tableau.
   const corps = propres.filter((t) => t.y > limite + 1 && !CHANTIER.test(t.s));
 
-  // En-têtes : texte blanc sur étiquette noire ou bleue ; plusieurs lignes d'une même case ensemble.
+  // En-têtes : texte sur étiquette noire ou bleue ; plusieurs lignes d'une même case ensemble.
   const entetes: Entete[] = [];
-  for (const t of corps.filter((t) => couleurTexte(t.c) === 'blanc' && couleurFond(t.f) === 'etiquette').sort((a, b) => a.y - b.y)) {
+  // (Le texte blanc d'une étiquette noire posée dans une case bleue se lit souvent « bleu » : seul le fond compte.)
+  for (const t of corps.filter((t) => couleurFond(t.f) === 'etiquette').sort((a, b) => a.y - b.y)) {
     const e = entetes.find((e) => Math.abs(e.x - cx(t)) < 35 && t.y - e.y < 22 && t.y >= e.y);
     if (e) e.textes.push(t);
     else entetes.push({ textes: [t], x: cx(t), y: t.y });
@@ -138,8 +142,8 @@ export function lireFiche(textes: Texte[], anneeParDefaut?: number): FicheLue {
   const largeur = Math.max(...corps.map((t) => t.x + t.l)) - Math.min(...corps.map((t) => t.x));
   const marge = Math.max(30, largeur * 0.08);
 
-  /** La colonne d'un texte du tableau : l'en-tête au-dessus le plus proche en x, puis le plus proche en hauteur. */
-  const colonne = (t: Texte): number => {
+  /** Repli : l'en-tête au-dessus le plus proche en x, puis le plus proche en hauteur. */
+  const enteteProche = (t: Texte): number => {
     let best = -1;
     for (let i = 0; i < entetes.length; i++) {
       const e = entetes[i];
@@ -155,6 +159,31 @@ export function lireFiche(textes: Texte[], anneeParDefaut?: number): FicheLue {
     }
     return best;
   };
+  // La colonne d'un texte du tableau : celle de la case juste au-dessus de lui (en-tête ou personne), à l'aplomb.
+  // Les cases d'une colonne sont alignées : on descend case par case, sans se laisser tromper par un en-tête voisin.
+  const places: { x0: number; x1: number; y: number; i: number }[] = entetes.map((e, i) => ({
+    x0: Math.min(...e.textes.map((t) => t.x)),
+    x1: Math.max(...e.textes.map((t) => t.x + t.l)),
+    y: Math.max(...e.textes.map((t) => t.y)),
+    i,
+  }));
+  const colonnes = new Map<Texte, number>();
+  const aplomb = (t: Texte): number => {
+    let best: (typeof places)[number] | null = null;
+    for (const p of places) {
+      if (p.y >= t.y - 1) continue;
+      const recouvre = Math.min(p.x1, t.x + t.l) - Math.max(p.x0, t.x);
+      if (recouvre < Math.min(p.x1 - p.x0, t.l) * 0.3) continue;
+      if (!best || p.y > best.y) best = p;
+    }
+    return best ? best.i : enteteProche(t);
+  };
+  for (const t of [...corps].filter((t) => couleurFond(t.f) !== 'page' && couleurFond(t.f) !== 'etiquette').sort((a, b) => a.y - b.y || a.x - b.x)) {
+    const i = aplomb(t);
+    colonnes.set(t, i);
+    if (i >= 0) places.push({ x0: t.x, x1: t.x + t.l, y: t.y, i });
+  }
+  const colonne = (t: Texte): number => colonnes.get(t) ?? enteteProche(t);
 
   // Notes au-dessus des en-têtes (fond de la page) : RDV, PK, consignes.
   const notes = corps.filter((t) => couleurFond(t.f) === 'page');
@@ -196,9 +225,12 @@ export function lireFiche(textes: Texte[], anneeParDefaut?: number): FicheLue {
       continue;
     }
     if (TEL.test(t.s.replace(/\s+/g, ' '))) {
-      // Téléphone : celui de l'ASP (ou du dispatch) juste au-dessus.
-      const proprio = [...liste].reverse().find((x) => (x.m.role === 'asp' || x.m.role === 'dispatch') && !x.m.tel);
-      if (proprio) proprio.m.tel = t.s;
+      // Téléphone : celui des ASP (ou du dispatch) de la case juste au-dessus, à l'aplomb (plusieurs noms : à tous).
+      for (let k = liste.length - 1; k >= 0; k--) {
+        const x = liste[k];
+        if ((x.m.role !== 'asp' && x.m.role !== 'dispatch') || x.m.tel) break;
+        if (Math.abs(cx(x.t) - cx(t)) < 40) x.m.tel = t.s;
+      }
       continue;
     }
     // « NOM . P (VL) » d'un seul tenant.
@@ -219,5 +251,20 @@ export function lireFiche(textes: Texte[], anneeParDefaut?: number): FicheLue {
     if (voisin) voisin.m.vl = true;
   }
   for (const [i, liste] of parColonne) equipes[i].membres = liste.map((x) => x.m);
-  return { chantier, date: date?.date ?? null, nuit: date?.nuit ?? true, equipes: equipes.filter((e) => e.membres.length) };
+
+  // Une colonne d'annonceurs seuls (« ANGES P95 ») sous une équipe de la même colonne : un groupe de cette équipe.
+  const meneur = (e: EquipeLue) => e.membres.some((m) => m.role === 'asp' || m.role === 'dispatch');
+  const rattachees = new Set<number>();
+  entetes.forEach((e, i) => {
+    if (!equipes[i].membres.length || meneur(equipes[i])) return;
+    let haut = -1;
+    entetes.forEach((o, k) => {
+      if (k === i || o.y >= e.y || Math.abs(o.x - e.x) > 40 || !meneur(equipes[k]) || rattachees.has(k)) return;
+      if (haut < 0 || o.y > entetes[haut].y) haut = k;
+    });
+    if (haut < 0) return;
+    for (const m of equipes[i].membres) equipes[haut].membres.push({ ...m, groupe: equipes[i].nom });
+    rattachees.add(i);
+  });
+  return { chantier, date: date?.date ?? null, nuit: date?.nuit ?? true, equipes: equipes.filter((e, i) => e.membres.length && !rattachees.has(i)) };
 }

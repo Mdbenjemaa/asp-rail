@@ -87,7 +87,7 @@ describe('fiche « Équipes d’annonce »', () => {
     expect(heure('6h')).toBe('6h00');
   });
 
-  it('lit chantier, nuit, colonnes, ASP, annonceurs, doublon, VL, dispatch, équipe sans ASP', () => {
+  it('lit chantier, nuit, colonnes, ASP, annonceurs, doublon, VL, dispatch ; anges rattachés à l’équipe au-dessus', () => {
     const f = lireFiche(fiche());
     expect(f.chantier).toBe('RVB EXEMPLE');
     expect(f.date).toBe('2031-03-12');
@@ -98,11 +98,91 @@ describe('fiche « Équipes d’annonce »', () => {
       ['ZONE SUD', '21h30', null, 'PERCHAGE EN PRIORITE', ['asp:BRAVO . S', 'annonceur:INDIA . M']],
       ['CAT2/10+590 · RCT 11+530', '21h30', null, 'PERCHAGE EN PRIORITE', ['asp:CHARLIE . R', 'annonceur:JULIET . A']],
       ['DISPATCH NORD', '21h45', null, '', ['dispatch:DELTA . D+VL', 'dispatch:ECHO . AM', 'annonceur:KILO-LIMA', 'annonceur:MIKE . M', 'annonceur:NOVEMBER . R+VL']],
-      ['DAPR NORD', '22h00', '12+400', '', ['asp:LE FOX.K', 'asp:GOLF . M/06 00 00 00 02', 'annonceur:OSCAR . M', 'doublon:PAPA . F']],
-      ['ANGES NORD', '22h00', '12+400', '', ['annonceur:QUEBEC . M', 'annonceur:ROMEO+VL']],
+      // Deux ASP dans une case, un téléphone : le leur à tous les deux. Les anges en dessous : dans l'équipe.
+      [
+        'DAPR NORD',
+        '22h00',
+        '12+400',
+        '',
+        ['asp:LE FOX.K/06 00 00 00 02', 'asp:GOLF . M/06 00 00 00 02', 'annonceur:OSCAR . M', 'doublon:PAPA . F', 'annonceur:QUEBEC . M', 'annonceur:ROMEO+VL'],
+      ],
     ]);
+    expect(f.equipes[4].membres.map((m) => m.groupe ?? null)).toEqual([null, null, null, null, 'ANGES NORD', 'ANGES NORD']);
     // La légende (ASP, ANNONCE, DOUBLON) n'est pas une équipe.
     expect(f.equipes.flatMap((e) => e.membres.map((m) => m.nom))).not.toContain('ASP');
+  });
+
+  it('vraie mise en page (PowerPoint) : en-têtes sur étiquette, colonnes voisines, ASP à plusieurs, anges', async () => {
+    const { ficheReelle } = await import('./ficheReelle.fixture');
+    const f = lireFiche(ficheReelle);
+    expect([f.chantier, f.date, f.nuit]).toEqual(['RVB EXEMPLE', '2031-03-12', true]);
+    const resume = f.equipes.map((e) => [
+      e.nom,
+      e.rdv,
+      e.pk,
+      e.consignes.join(),
+      e.membres.map((m) => `${m.role}:${m.nom}${m.vl ? '+VL' : ''}${m.tel ? `/${m.tel.slice(-2)}` : ''}${m.groupe ? `@${m.groupe}` : ''}`),
+    ]);
+    expect(resume).toEqual([
+      ['CAT 5 ET 1 PN70', '16h00', null, 'PERCHAGE EN PRIORITE', ['asp:ALBERT . Y/01', 'annonceur:NOEL . T', 'annonceur:SIMON . R']],
+      ['RCT /CAT 4/107 + 220', '16h00', null, 'PERCHAGE EN PRIORITE', ['asp:BERNARD . S/02', 'annonceur:OLIVIER . E', 'annonceur:THOMAS . AD']],
+      ['CAT3/102+590 · RCT 104+530', '16h00', null, 'PERCHAGE EN PRIORITE', ['asp:CHEVALIER . R/03', 'annonceur:PERRIN . M', 'annonceur:URBAIN . A']],
+      [
+        'DISPATCH P 95/DEG',
+        '16h00',
+        null,
+        '',
+        [
+          'dispatch:DUPONT . D+VL',
+          'dispatch:ESNAULT . AM',
+          'annonceur:QUENTIN . N',
+          'annonceur:ROUSSEL . H',
+          'annonceur:VIDAL . M',
+          'annonceur:WEBER . S',
+          'annonceur:ZELLER . I',
+          'annonceur:AUBRY . M+VL',
+          'annonceur:ETIENNE . A',
+          'annonceur:DENIS . M+VL',
+        ],
+      ],
+      [
+        'DAPR P 95',
+        '16h00',
+        '105+820',
+        '',
+        [
+          'asp:FAURE . K/04',
+          'asp:HUBERT . O/04',
+          'asp:LAMBERT . A/04',
+          'annonceur:XAVIER . F',
+          'annonceur:BLANC . A',
+          'doublon:FONTAINE . M',
+          'annonceur:GIRARD . S@ANGES P95',
+          'annonceur:IMBERT . A@ANGES P95',
+          'annonceur:LEROY . R@ANGES P95',
+        ],
+      ],
+      [
+        'DAPR DEG',
+        '16h00',
+        '112+280',
+        '',
+        [
+          'asp:GARNIER . W/05',
+          'asp:JOLY . M/05',
+          'asp:MOREAU . M/05',
+          'annonceur:YVON . N',
+          'annonceur:COLIN . Z',
+          'annonceur:HENRY . O@ANGES DEG',
+          'annonceur:JACOB . W@ANGES DEG',
+          'annonceur:MARCHAND . N@ANGES DEG',
+        ],
+      ],
+    ]);
+    // 36 personnes, chacune une seule fois ; les anges dans l'équipe DAPR de leur colonne.
+    const tous = f.equipes.flatMap((e) => e.membres);
+    expect(tous).toHaveLength(36);
+    expect(new Set(tous.map((m) => m.nom)).size).toBe(36);
   });
 
   it('sans en-tête de colonne : aucune équipe', () => {

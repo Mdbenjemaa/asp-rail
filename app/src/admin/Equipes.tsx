@@ -17,6 +17,7 @@ import {
   NOM_MOTIF,
   NOM_ROLE,
   preparerFiche,
+  souvenirsDeNoms,
   relierPlanning,
   titreDate,
   type AgentPlanning,
@@ -35,6 +36,7 @@ interface MembreAdmin {
   tel: string | null;
   role: Role;
   vl: boolean;
+  groupe: string | null;
   ordre: number;
   source: 'fiche' | 'ajout';
   ajoute_par: string | null;
@@ -64,7 +66,7 @@ interface FicheAdmin {
 }
 
 const COLONNES =
-  'id, date, nuit, chantier, fichier, importe_le, importe_par, equipes:asp_equipes(id, nom, rdv, pk, ordre, consignes, membres:asp_equipe_membres(id, code_id, nom, nom_fiche, tel, role, vl, ordre, source, ajoute_par, retire_le, retire_motif, retire_commentaire, retire_par))';
+  'id, date, nuit, chantier, fichier, importe_le, importe_par, equipes:asp_equipes(id, nom, rdv, pk, ordre, consignes, membres:asp_equipe_membres(id, code_id, nom, nom_fiche, tel, role, vl, groupe, ordre, source, ajoute_par, retire_le, retire_motif, retire_commentaire, retire_par))';
 
 const hm = (iso: string) => new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 
@@ -257,6 +259,7 @@ export function EquipesOnglet(p: {
                               {m.vl ? ' · VL' : ''}
                             </b>
                             <small>
+                              {m.groupe ? `${m.groupe}${m.tel ? ' · ' : ''}` : ''}
                               {m.tel ?? ''}
                               {m.source === 'ajout' ? `${m.tel ? ' · ' : ''}ajouté par ${m.ajoute_par ?? 'l’ASP'}` : ''}
                               {m.retire_le
@@ -377,8 +380,18 @@ function ImportFiche(p: { entreprise: { id: string }; codes: Code[]; onClose: ()
         const { data } = await sb().from('asp_planning_agents').select('nom, tel, code_id').eq('entreprise_id', p.entreprise.id).eq('lundi', lu);
         plannings.set(lu, (data ?? []) as AgentPlanning[]);
       }
+      // Les codes gardés aux imports précédents pour ces noms (l'appli s'en souvient).
+      const { data: anciens } = await sb()
+        .from('asp_equipe_membres')
+        .select('nom_fiche, code_id')
+        .eq('entreprise_id', p.entreprise.id)
+        .eq('source', 'fiche')
+        .not('code_id', 'is', null)
+        .order('date', { ascending: false })
+        .limit(3000);
+      const souvenirs = souvenirsDeNoms((anciens ?? []) as { nom_fiche: string | null; code_id: string | null }[]);
       setFichier(f.name);
-      setPreps(pages.map((l) => preparerFiche(l, l.date ? (plannings.get(lundiDe(l.date)) ?? []) : [], p.codes)));
+      setPreps(pages.map((l) => preparerFiche(l, l.date ? (plannings.get(lundiDe(l.date)) ?? []) : [], p.codes, souvenirs)));
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'Lecture du PDF impossible.');
     } finally {
@@ -464,13 +477,29 @@ function ImportFiche(p: { entreprise: { id: string }; codes: Code[]; onClose: ()
                   <ul className="eq-membres">
                     {e.membres.map((m, mi) => (
                       <li key={mi}>
-                        <span className={`eq-role ${m.role}`}>{NOM_ROLE[m.role]}</span>
+                        <select
+                          className={`eq-role eq-role-choix ${m.role}`}
+                          aria-label={`Rôle de ${m.nom_fiche}`}
+                          value={m.role}
+                          onChange={(ev) =>
+                            changer(i, (x) => ({
+                              ...x,
+                              equipes: x.equipes.map((xe, k) => (k !== ei ? xe : { ...xe, membres: xe.membres.map((xm, j) => (j !== mi ? xm : { ...xm, role: ev.target.value as Role })) })),
+                            }))
+                          }
+                        >
+                          {(Object.keys(NOM_ROLE) as Role[]).map((r) => (
+                            <option key={r} value={r}>
+                              {NOM_ROLE[r]}
+                            </option>
+                          ))}
+                        </select>
                         <span className="eq-nom">
                           <b>
                             {m.nom}
                             {m.vl ? ' · VL' : ''}
                           </b>
-                          <small>{[m.nom !== m.nom_fiche ? m.nom_fiche : '', m.tel ?? ''].filter(Boolean).join(' · ')}</small>
+                          <small>{[m.groupe ?? '', m.nom !== m.nom_fiche ? m.nom_fiche : '', m.tel ?? ''].filter(Boolean).join(' · ')}</small>
                         </span>
                         <select
                           className={`asp-input eq-code ${m.code_id ? '' : 'manque'} ${m.code_id && doubles[i].has(m.code_id) ? 'double' : ''}`}
