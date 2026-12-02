@@ -23,7 +23,7 @@ test('code démo : données fictives, équipe et appel simulés sans rien envoye
 
   // L'annonce : le chantier fictif, l'équipe fictive du chantier partagé de la démo.
   await accueil.getByRole('button', { name: /^Annonce :/ }).click();
-  const equipe = page.getByRole('region', { name: 'Mon équipe' });
+  const equipe = page.getByRole('region', { name: 'Mon équipe', exact: true });
   await expect(equipe).toContainText('5 sur le chantier · 3 en poste');
   await expect(equipe.locator('.eq-membre').filter({ hasText: 'Inès Petit' })).toContainText('Pas de nouvelles depuis');
   await equipe.getByRole('button', { name: 'Faire l’appel' }).click();

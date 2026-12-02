@@ -160,6 +160,20 @@ export const nbAnnonceurs = (e: MonEquipe) => presents(e).filter((m) => m.role =
 /** L'ASP de l'équipe peut ajouter et retirer. */
 export const jeSuisAsp = (e: MonEquipe) => e.mon_role === 'asp';
 
+/* ---------- Jours (AAAA-MM-JJ, heure locale) ---------- */
+
+export const jourIso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export const deIso = (s: string) => {
+  const [a, m, j] = s.split('-').map(Number);
+  return new Date(a, m - 1, j);
+};
+export const decaler = (s: string, n: number) => {
+  const d = deIso(s);
+  return jourIso(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n));
+};
+/** Lundi de la semaine d'un jour. */
+export const lundiDe = (s: string) => decaler(s, -((deIso(s).getDay() + 6) % 7));
+
 /** « Nuit du mer. 12/03 » / « Jour du jeu. 13/03 ». */
 export function titreDate(date: string, nuit: boolean): string {
   const [a, m, j] = date.split('-').map(Number);

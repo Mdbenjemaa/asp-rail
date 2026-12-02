@@ -9,6 +9,7 @@ import { Modal } from '../components/Sheets';
 import { loadPref, savePref } from '../lib/me';
 import { Agents } from './Agents';
 import { MaterielOnglet } from './Materiel';
+import { EquipesOnglet } from './Equipes';
 import { Archives } from './Archives';
 import { Chantiers } from './Chantiers';
 import { entrepriseChoisie, type Role } from './client';
@@ -45,6 +46,12 @@ export function AdminApp(p: { role: Role; msg: string | null; setMsg: (m: string
   const [chantierCreer, setChantierCreer] = useState(false);
   const [materielFiche, setMaterielFiche] = useState<string | null>(null);
   const [materielCreer, setMaterielCreer] = useState<string | true | null>(null);
+  /** Onglet Agents : la liste des agents, ou les équipes d'annonce (fiches importées) d'un jour. */
+  const [vueAgents, setVueAgents] = useState<'agents' | 'equipes'>('agents');
+  const [jourEquipes, setJourEquipes] = useState(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  });
   const { setMsg } = p;
 
   const charger = useCallback(async () => {
@@ -89,6 +96,8 @@ export function AdminApp(p: { role: Role; msg: string | null; setMsg: (m: string
     if (o.onglet === 'agents') {
       setAgentFiche(o.id ?? null);
       setAgentCreer(!!o.creer);
+      setVueAgents(o.equipes ? 'equipes' : 'agents');
+      if (o.equipes) setJourEquipes(o.equipes);
     } else if (o.onglet === 'materiel') {
       setMaterielFiche(o.id ?? null);
       setMaterielCreer(o.creer ? (o.agent ?? true) : null);
@@ -123,6 +132,19 @@ export function AdminApp(p: { role: Role; msg: string | null; setMsg: (m: string
         ) : onglet === 'jour' ? (
           <Tableau d={d} now={now} aller={aller} />
         ) : onglet === 'agents' ? (
+          <>
+          <div className="ds-seg adm-vue" role="radiogroup" aria-label="Agents ou équipes">
+            <button role="radio" aria-checked={vueAgents === 'agents'} onClick={() => setVueAgents('agents')}>
+              Agents
+            </button>
+            <button role="radio" aria-checked={vueAgents === 'equipes'} onClick={() => setVueAgents('equipes')}>
+              Équipes d’annonce
+              {d.eqJournal.some((j) => !j.vu_le) && <span className="adm-point" aria-label="changements à voir" />}
+            </button>
+          </div>
+          {vueAgents === 'equipes' ? (
+            <EquipesOnglet key={ent.id} entreprise={ent} d={d} now={now} jour={jourEquipes} setJour={setJourEquipes} onMsg={setMsg} recharger={() => void charger()} />
+          ) : (
           <Agents
             key={ent.id}
             entreprise={ent}
@@ -137,6 +159,8 @@ export function AdminApp(p: { role: Role; msg: string | null; setMsg: (m: string
             setCreer={setAgentCreer}
             onMateriel={(o) => aller({ onglet: 'materiel', id: o.id, creer: !o.id, agent: o.agent })}
           />
+          )}
+          </>
         ) : onglet === 'chantiers' ? (
           <Chantiers
             key={ent.id}

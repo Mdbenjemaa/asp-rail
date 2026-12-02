@@ -115,3 +115,53 @@ p.adm-gros-code { text-align: center; padding: 14px; border-radius: 16px; backgr
 /* Archives et Entreprise : leurs listes dans une carte blanche. */
 .adm-ancien { background: var(--bg); border-radius: 20px; padding: 16px; box-shadow: var(--elev); }
 .adm-lien { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: var(--ink); text-align: left; cursor: pointer; }
+
+/* ---------- Équipes d'annonce ---------- */
+.adm-vue { max-width: 720px; margin: 0 auto 14px; }
+.adm-point { display: inline-block; width: 9px; height: 9px; margin-left: 6px; border-radius: 50%; background: #dc2626; vertical-align: middle; }
+.eq-imports { display: grid; gap: 10px; margin-bottom: 14px; }
+.eq-semaine { display: grid; grid-template-columns: 36px repeat(7, minmax(0, 1fr)) 36px; gap: 4px; align-items: center; margin-bottom: 14px; }
+.eq-jour { display: grid; justify-items: center; gap: 1px; min-height: 52px; padding: 4px 0; border: 1.5px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--ink); }
+.eq-jour small { font-size: 11px; color: var(--muted); text-transform: capitalize; }
+.eq-jour b { font-size: 17px; }
+.eq-jour.plein { border-color: var(--brand); box-shadow: inset 0 -4px 0 var(--brand); }
+.eq-jour.on { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.eq-jour.on small { color: inherit; }
+.eq-journal { margin-bottom: 14px; padding: 12px 14px; border-radius: 16px; background: var(--surface-2); }
+.eq-journal-tete { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.eq-journal-tete .adm-sous-titre { margin: 0; }
+.eq-modif { display: flex; align-items: flex-start; gap: 8px; font-size: 14.5px; line-height: 1.4; }
+.eq-modif > svg { flex: none; margin-top: 2px; }
+.eq-modif.retrait > svg { color: #dc2626; }
+.eq-modif.ajout > svg { color: #15803d; }
+.eq-modif.nouveau { font-weight: 700; }
+.eq-modif small { font-weight: 400; color: var(--muted); }
+.eq-fiche { display: grid; gap: 12px; margin-bottom: 18px; padding: 14px; border-radius: 20px; background: var(--bg); box-shadow: var(--elev); }
+.eq-fiche > header h2 { margin: 0; font-size: 19px; }
+.eq-fiche > header small { color: var(--muted); font-size: 13.5px; }
+.eq-alerte { margin: 8px 0 0; padding: 10px 12px; border-radius: 12px; background: var(--err-bg, #fee2e2); color: var(--err-ink, #991b1b); font-size: 14px; font-weight: 600; }
+.eq-equipe { display: grid; gap: 6px; padding: 10px 12px; border-radius: 14px; background: var(--surface-2); }
+.eq-equipe-tete { display: grid; gap: 2px; }
+.eq-equipe-tete b { font-size: 15.5px; }
+.eq-equipe-tete small { color: var(--muted); font-size: 13px; }
+.eq-equipe-tete .eq-consigne { color: #b91c1c; font-weight: 700; }
+.eq-membres { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.eq-membres li { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 150px); align-items: center; gap: 8px; }
+.eq-membres li.retire { opacity: 0.6; }
+.eq-membres li.retire .eq-nom b { text-decoration: line-through; }
+.eq-role { min-width: 76px; padding: 3px 6px; border-radius: 8px; font-size: 11.5px; font-weight: 800; text-align: center; text-transform: uppercase; letter-spacing: 0.02em; background: var(--surface-3); color: var(--ink); }
+.eq-role.asp { background: #164e63; color: #fde047; }
+.eq-role.dispatch { background: #334155; color: #fff; }
+.eq-role.doublon { background: #fee2e2; color: #b91c1c; }
+.eq-nom { display: grid; min-width: 0; }
+.eq-nom b { font-size: 14.5px; overflow-wrap: anywhere; }
+.eq-nom small { color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
+.eq-code { min-height: 40px; padding: 4px 8px; font-size: 13.5px; }
+.eq-code.manque { border-color: #f59e0b; }
+.eq-code.double { border-color: #dc2626; background: #fee2e2; }
+.eq-prep { display: grid; gap: 8px; margin-bottom: 14px; }
+.eq-prep-date { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: end; }
+@media (max-width: 420px) {
+  .eq-membres li { grid-template-columns: auto minmax(0, 1fr); }
+  .eq-membres li .eq-code { grid-column: 1 / -1; }
+}

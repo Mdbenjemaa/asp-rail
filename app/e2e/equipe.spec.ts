@@ -77,7 +77,7 @@ test('agent : présence envoyée d’office (mission du jour), il est prévenu, 
   const panneau = page.getByRole('region', { name: 'Chantier partagé' });
   await expect(panneau).toContainText('ton chef d’équipe et ton entreprise voient');
   await expect(panneau).toContainText('Pas ta position GPS');
-  await expect(panneau.getByRole('region', { name: 'Mon équipe' })).toHaveCount(0);
+  await expect(panneau.getByRole('region', { name: 'Mon équipe', exact: true })).toHaveCount(0);
 
   // Sans rien activer : la présence part avec la mission du jour (chantier pas encore en place).
   await expect.poll(() => srv.presences.length, { timeout: 10_000 }).toBeGreaterThan(0);
@@ -104,7 +104,7 @@ test('chef d’équipe : son équipe (en poste depuis, sans nouvelles), faire l�
     path: './#chantier=K7P-3QX',
     storage: { 'asp-chantiers-v1': [CHANTIER], 'asp-acces': { code: 'TESTTEST', nom: 'Tests', verifie: Date.now(), chef: true } },
   });
-  const equipe = page.getByRole('region', { name: 'Mon équipe' });
+  const equipe = page.getByRole('region', { name: 'Mon équipe', exact: true });
   await expect(equipe).toContainText('2 sur le chantier · 1 en poste');
   const karim = equipe.locator('.eq-membre').filter({ hasText: 'Karim B.' });
   await expect(karim).toContainText(/En poste depuis \d\d:\d\d/);

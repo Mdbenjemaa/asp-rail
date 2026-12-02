@@ -155,6 +155,61 @@ function reponses(now: number) {
   return r;
 }
 
+/* ---------- Équipes d'annonce (fictives) ---------- */
+
+type MembreEq = {
+  id: string;
+  nom: string;
+  tel: string | null;
+  role: 'asp' | 'annonceur' | 'doublon' | 'dispatch';
+  vl: boolean;
+  source: 'fiche' | 'ajout';
+  ajoute_par: string | null;
+  moi: boolean;
+  code: boolean;
+  retire_le: string | null;
+  retire_motif: string | null;
+  retire_commentaire: string | null;
+  retire_par: string | null;
+};
+const jourDemo = (now: number, n: number) => {
+  const d = new Date(now);
+  const x = new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+  return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+};
+const membreEq = (id: string, nom: string, role: MembreEq['role'], n: number | null, o: Partial<MembreEq> = {}): MembreEq => ({
+  id, nom, tel: n === null ? null : tel(n), role, vl: false, source: 'fiche', ajoute_par: null, moi: false, code: true,
+  retire_le: null, retire_motif: null, retire_commentaire: null, retire_par: null, ...o,
+});
+/** Changements faits par l'ASP pendant la démo : ajoutés et retirés, par équipe. */
+const changementsEq = new Map<string, { ajouts: MembreEq[]; retraits: Map<string, Partial<MembreEq>> }>();
+const CANDIDATS_DEMO = [
+  { id: 'demo-c-karim', nom: 'Karim Benali', tel: tel(21), planning: '"RGI Démo" · [ANN] · 21h00-05h00', equipe: null, asp: null },
+  { id: 'demo-c-julie', nom: 'Julie Roche', tel: tel(22), planning: '"RGI Démo" · [ANN] · 21h00-05h00', equipe: 'Zone sud (RGI Démo)', asp: 'Hugo Petit' },
+  { id: 'demo-c-tom', nom: 'Tom Girard', tel: tel(23), planning: null, equipe: null, asp: null },
+];
+function equipesDemo(now: number) {
+  // Nuit d'hier tant qu'il est tôt, puis les deux nuits suivantes.
+  const debut = new Date(now).getHours() < 9 ? -1 : 0;
+  return [0, 1, 2].map((k) => {
+    const date = jourDemo(now, debut + k);
+    const id = `demo-eq-${date}`;
+    const base = [
+      membreEq(`${id}-moi`, 'Agent démo', 'asp', 10, { moi: true }),
+      membreEq(`${id}-sam`, 'Sam Diallo', 'annonceur', 2),
+      membreEq(`${id}-lea`, 'Léa Bernard', 'annonceur', 3),
+      membreEq(`${id}-nora`, 'Nora Haddad', 'doublon', 4, { vl: true }),
+      membreEq(`${id}-ines`, 'Inès Morel', 'annonceur', null, { code: false }),
+    ];
+    const ch = changementsEq.get(id);
+    const membres = [...base, ...(ch?.ajouts ?? [])].map((m) => ({ ...m, ...ch?.retraits.get(m.id) }));
+    return {
+      id, date, nom: k === 0 ? 'Zone nord · CAT 2' : 'Zone nord', rdv: '21h00', pk: '28+400', chantier: 'RGI Démo', nuit: true,
+      consignes: k === 0 ? ['PERCHAGE EN PRIORITÉ'] : [], mon_role: 'asp' as const, membres,
+    };
+  });
+}
+
 /** Répond comme la fonction du serveur du même nom. */
 export async function demoRpc(nom: string, corps: Record<string, unknown>, now = Date.now()): Promise<unknown> {
   const moi = { appareil: String(corps.p_appareil ?? ''), nom: String(corps.p_nom ?? 'Moi') };
@@ -214,6 +269,40 @@ export async function demoRpc(nom: string, corps: Record<string, unknown>, now =
       confirmesDemo.set(id, c);
       return { ok: true, materiel: { ...m, ...c } };
     }
+    case 'asp_mon_equipe':
+      return { ok: true, equipes: equipesDemo(now) };
+    case 'asp_equipe_candidats': {
+      const e = equipesDemo(now).find((x) => x.id === corps.p_equipe);
+      if (!e) return { ok: false, raison: 'acces' };
+      const la = new Set(e.membres.filter((m) => !m.retire_le).map((m) => m.nom));
+      return { ok: true, agents: CANDIDATS_DEMO.filter((c) => !la.has(c.nom)) };
+    }
+    case 'asp_equipe_ajouter': {
+      const e = equipesDemo(now).find((x) => x.id === corps.p_equipe);
+      const c = CANDIDATS_DEMO.find((x) => x.id === corps.p_agent);
+      if (!e || !c) return { ok: false, raison: 'donnees' };
+      if (c.equipe) return { ok: false, raison: 'deja', equipe: 'Zone sud', asp: c.asp };
+      const ch = changementsEq.get(e.id) ?? { ajouts: [] as MembreEq[], retraits: new Map<string, Partial<MembreEq>>() };
+      changementsEq.set(e.id, ch);
+      const ancien = ch.ajouts.find((m) => m.nom === c.nom);
+      if (ancien) ch.retraits.delete(ancien.id);
+      else ch.ajouts.push(membreEq(`${e.id}-${c.id}`, c.nom, 'annonceur', null, { tel: c.tel, source: 'ajout', ajoute_par: 'Agent démo' }));
+      return { ok: true };
+    }
+    case 'asp_equipe_retirer': {
+      const id = String(corps.p_membre);
+      const e = equipesDemo(now).find((x) => x.membres.some((m) => m.id === id));
+      const m = e?.membres.find((x) => x.id === id);
+      if (!e || !m) return { ok: false, raison: 'donnees' };
+      if (m.moi) return { ok: false, raison: 'soi' };
+      const motif = String(corps.p_motif ?? '');
+      const com = String(corps.p_commentaire ?? '').trim();
+      if (!['absent', 'malade', 'retard', 'autre'].includes(motif) || (motif === 'autre' && !com)) return { ok: false, raison: 'motif' };
+      const ch = changementsEq.get(e.id) ?? { ajouts: [] as MembreEq[], retraits: new Map<string, Partial<MembreEq>>() };
+      changementsEq.set(e.id, ch);
+      ch.retraits.set(id, { retire_le: iso(now), retire_motif: motif, retire_commentaire: com || null, retire_par: 'Agent démo' });
+      return { ok: true };
+    }
     default:
       return { ok: false, raison: 'donnees' };
   }
@@ -222,6 +311,7 @@ export async function demoRpc(nom: string, corps: Record<string, unknown>, now =
 /** Pour les tests : l'état du faux serveur revient à zéro. */
 export function remettreDemo() {
   confirmesDemo.clear();
+  changementsEq.clear();
   appel = null;
   appels = 0;
   presenceMoi = null;

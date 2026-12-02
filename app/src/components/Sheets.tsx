@@ -24,6 +24,7 @@ import { useEtatSauvegarde } from '../sauvegarde/sauvegarde';
 import type { LonLat } from '../lib/geo';
 import { FILTERS, type FilterKey, type Filters } from '../lib/layers';
 import type { Basemap } from '../map/style';
+import { createPortal } from 'react-dom';
 
 /**
  * Fenêtre qui monte du bas, comme sur iOS ou Instagram : poignée en haut, et on la ferme en la faisant
@@ -31,7 +32,8 @@ import type { Basemap } from '../map/style';
  */
 export function Modal({ title, onClose, children, side }: { title: string; onClose: () => void; children: React.ReactNode; side?: boolean }) {
   const [dragRef, dragProps] = useDragDown<HTMLDivElement>(onClose, !side);
-  return (
+  // Posée à la racine de la page : ouverte depuis un écran (accueil…), elle passe quand même au-dessus de la barre du bas.
+  return createPortal(
     <div className={`modal-back ${side ? 'side' : ''}`} onClick={onClose}>
       <div className="modal" ref={dragRef} role="dialog" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <div className="modal-top" {...dragProps}>
@@ -45,7 +47,8 @@ export function Modal({ title, onClose, children, side }: { title: string; onClo
         </div>
         <div className="modal-body">{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

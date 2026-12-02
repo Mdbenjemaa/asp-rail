@@ -37,6 +37,7 @@ import { estDemo } from '../access/gate';
 import { BandeauDemo } from '../demo/Bandeau';
 import { RecupererMissions } from '../sauvegarde/Recuperer';
 import { MonMateriel, RappelMateriel } from '../materiel/MonMateriel';
+import { MonEquipeAnnonce } from '../equipes/MonEquipe';
 
 interface AccueilProps {
   ctx: Ctx;
@@ -241,6 +242,7 @@ function AccueilMission(p: AccueilProps) {
           <small>{chaine ? 'Annonceur, répétiteur ou sentinelle : mon poste' : 'Je prépare le chantier et le dispositif'}</small>
         </div>
       )}
+      {activite === 'asp' && <MonEquipeAnnonce onToast={p.ctx.onToast} />}
       {sessionPartage && (
         <section className="ds-card pt-carte" aria-label="Chantier partagé">
           <PanneauPartage ctx={p.ctx} activite={chaine ? 'chaine' : activite} onVoir={p.ctx.onVoirPoint} />

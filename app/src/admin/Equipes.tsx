@@ -4,13 +4,16 @@
  * d'accès de chacun ; l'admin vérifie, corrige un code si besoin, et enregistre. Il voit les équipes de chaque jour
  * et les ajouts ou retraits faits par les ASP.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Icon } from '../components/parts';
 import { Modal } from '../components/Sheets';
 import { lireFiche } from '../equipes/fiche';
 import {
   codesEnDouble,
+  decaler,
+  deIso,
   envoiFiche,
+  lundiDe,
   NOM_MOTIF,
   NOM_ROLE,
   preparerFiche,
@@ -63,16 +66,6 @@ interface FicheAdmin {
 const COLONNES =
   'id, date, nuit, chantier, fichier, importe_le, importe_par, equipes:asp_equipes(id, nom, rdv, pk, ordre, consignes, membres:asp_equipe_membres(id, code_id, nom, nom_fiche, tel, role, vl, ordre, source, ajoute_par, retire_le, retire_motif, retire_commentaire, retire_par))';
 
-const jourIso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-const deIso = (s: string) => {
-  const [a, m, j] = s.split('-').map(Number);
-  return new Date(a, m - 1, j);
-};
-const decaler = (s: string, n: number) => {
-  const d = deIso(s);
-  return jourIso(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n));
-};
-export const lundiDe = (s: string) => decaler(s, -((deIso(s).getDay() + 6) % 7));
 const hm = (iso: string) => new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 
 const erreurImport = (r: { raison?: string; noms?: string[] } | null, err?: { message?: string } | null) => {
@@ -101,36 +94,38 @@ export function EquipesOnglet(p: {
   const lundi = lundiDe(p.jour);
   const semaine = Array.from({ length: 7 }, (_, i) => decaler(lundi, i));
 
-  const charger = useCallback(async () => {
-    const s = sb();
-    const [f, j] = await Promise.all([
-      s.from('asp_eq_fiches').select(COLONNES).eq('entreprise_id', p.entreprise.id).eq('date', p.jour).order('chantier'),
-      s.from('asp_eq_fiches').select('date').eq('entreprise_id', p.entreprise.id).gte('date', lundi).lte('date', decaler(lundi, 6)),
-    ]);
-    if (f.error) {
-      setErr('Équipes illisibles pour le moment (réseau ?).');
-      setFiches([]);
-      return;
-    }
-    setErr(null);
-    const liste = ((f.data ?? []) as unknown as FicheAdmin[]).map((x) => ({
-      ...x,
-      equipes: [...(x.equipes ?? [])].sort((a, b) => a.ordre - b.ordre).map((e) => ({ ...e, membres: [...(e.membres ?? [])].sort((a, b) => a.ordre - b.ordre) })),
-    }));
-    setFiches(liste);
-    setJours(new Set(((j.data ?? []) as { date: string }[]).map((x) => x.date)));
-  }, [p.entreprise.id, p.jour, lundi]);
-
+  const [rev, setRev] = useState(0);
+  const charger = () => setRev((r) => r + 1);
   useEffect(() => {
     let fini = false;
-    void Promise.resolve().then(() => (fini ? undefined : charger()));
+    void (async () => {
+      const s = sb();
+      const [f, j] = await Promise.all([
+        s.from('asp_eq_fiches').select(COLONNES).eq('entreprise_id', p.entreprise.id).eq('date', p.jour).order('chantier'),
+        s.from('asp_eq_fiches').select('date').eq('entreprise_id', p.entreprise.id).gte('date', lundi).lte('date', decaler(lundi, 6)),
+      ]);
+      if (fini) return;
+      if (f.error) {
+        setErr('Équipes illisibles pour le moment (réseau ?).');
+        setFiches([]);
+        return;
+      }
+      setErr(null);
+      setFiches(
+        ((f.data ?? []) as unknown as FicheAdmin[]).map((x) => ({
+          ...x,
+          equipes: [...(x.equipes ?? [])].sort((a, b) => a.ordre - b.ordre).map((e) => ({ ...e, membres: [...(e.membres ?? [])].sort((a, b) => a.ordre - b.ordre) })),
+        })),
+      );
+      setJours(new Set(((j.data ?? []) as { date: string }[]).map((x) => x.date)));
+    })();
     return () => {
       fini = true;
     };
-  }, [charger]);
+  }, [p.entreprise.id, p.jour, lundi, rev]);
 
-  const nomCode = useMemo(() => new Map(p.d.codes.map((c) => [c.id, c.nom])), [p.d.codes]);
-  const codesActifs = useMemo(() => p.d.codes.filter((c) => codeActif(c, p.now) && !c.demo).sort((a, b) => a.nom.localeCompare(b.nom, 'fr')), [p.d.codes, p.now]);
+  const nomCode = new Map(p.d.codes.map((c) => [c.id, c.nom]));
+  const codesActifs = p.d.codes.filter((c) => codeActif(c, p.now) && !c.demo).sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
   const journal = p.d.eqJournal.filter((j) => j.date === p.jour);
   const nonVus = journal.filter((j) => !j.vu_le);
 
@@ -152,7 +147,7 @@ export function EquipesOnglet(p: {
       .update({ code_id: code || null })
       .eq('id', m.id);
     if (error) return p.onMsg(error.code === '23505' ? 'Cet agent est déjà dans une autre équipe ce jour-là.' : 'Modification impossible pour le moment.');
-    void charger();
+    charger();
   };
 
   const supprimer = async (f: FicheAdmin) => {
@@ -160,7 +155,7 @@ export function EquipesOnglet(p: {
     setASupprimer(null);
     if (error) return p.onMsg('Suppression impossible pour le moment.');
     p.onMsg(`Fiche « ${f.chantier} » supprimée.`);
-    void charger();
+    charger();
   };
 
   return (
@@ -319,7 +314,7 @@ export function EquipesOnglet(p: {
             setImportFiche(false);
             p.onMsg(texte);
             if (dates[0] && dates[0] !== p.jour) p.setJour(dates[0]);
-            else void charger();
+            else charger();
           }}
         />
       )}
