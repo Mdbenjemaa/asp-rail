@@ -636,3 +636,24 @@ body:has(.modal-back) .ds-snack { pointer-events: none; }
 .eq-activite { justify-self: start; display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; padding: 5px 10px; border-radius: 8px; background: #d4ebf8; color: #0b3550; font-weight: 800; font-size: 15.5px; line-height: 1.25; }
 .eq-activite small { font-size: 11px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: #2b6c93; }
 .eqa-tete > .eq-activite { font-size: 17px; }
+
+/* ---------- Fiches CADA ---------- */
+.cada-champs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; margin-bottom: 6px; }
+.cada-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.cada-field > span { font-size: 13.5px; font-weight: 600; color: var(--muted); }
+.cada-titre { margin: 16px 0 6px; font-size: 16px; }
+.cada-colonne { border: 1.5px solid var(--line); border-radius: 14px; padding: 4px 12px 12px; margin: 0 0 10px; display: grid; gap: 8px; }
+.cada-colonne.off { opacity: 0.55; }
+.cada-colonne legend { padding: 0 4px; font-weight: 700; }
+.cada-calcul { margin: 2px 0 0; font-size: 15px; font-variant-numeric: tabular-nums; }
+.cada-table { width: 100%; border-collapse: collapse; margin: 0 0 14px; font-size: 14.5px; font-variant-numeric: tabular-nums; }
+.cada-table th, .cada-table td { border: 1px solid var(--line); padding: 8px 8px; text-align: left; }
+.cada-table th { font-weight: 600; color: var(--muted); width: 38%; }
+.cada-table td { font-weight: 700; }
+.cada-table .cada-distance td { font-size: 17px; }
+.cada-suivi h3 { margin: 4px 0 6px; font-size: 15px; }
+.cada-suivi ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.cada-suivi li { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); }
+.cada-suivi li > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.cada-ok { color: var(--ok-ink, #15803d); font-weight: 700; }
+.cada-attente { color: var(--warn-ink, #92400e); font-weight: 700; }

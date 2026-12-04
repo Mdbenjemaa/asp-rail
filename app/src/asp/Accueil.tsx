@@ -38,6 +38,7 @@ import { BandeauDemo } from '../demo/Bandeau';
 import { RecupererMissions } from '../sauvegarde/Recuperer';
 import { MonMateriel, RappelMateriel } from '../materiel/MonMateriel';
 import { MonEquipeAnnonce } from '../equipes/MonEquipe';
+import { RappelCada } from '../cada/Cada';
 
 interface AccueilProps {
   ctx: Ctx;
@@ -228,6 +229,7 @@ function AccueilMission(p: AccueilProps) {
       <Bonjour titre={NOM_MISSION[activite]} sous={MISSIONS.find((m) => m.a === activite)!.sous} onMenu={p.onMenu} onRetour={fermerMission} />
       <RappelCloture ctx={p.ctx} types={activite === 'asp' ? ['asp', 'chaine'] : [activite]} />
       <RappelMateriel metier={chaine ? 'chaine' : activite} />
+      <RappelCada onToast={p.ctx.onToast} />
       {activite === 'asp' && (
         <div className="ch-cote">
           <Bascule
@@ -242,7 +244,7 @@ function AccueilMission(p: AccueilProps) {
           <small>{chaine ? 'Annonceur, répétiteur ou sentinelle : mon poste' : 'Je prépare le chantier et le dispositif'}</small>
         </div>
       )}
-      {activite === 'asp' && <MonEquipeAnnonce onToast={p.ctx.onToast} />}
+      {activite === 'asp' && <MonEquipeAnnonce onToast={p.ctx.onToast} cada={c && r ? { c, r } : null} />}
       {sessionPartage && (
         <section className="ds-card pt-carte" aria-label="Chantier partagé">
           <PanneauPartage ctx={p.ctx} activite={chaine ? 'chaine' : activite} onVoir={p.ctx.onVoirPoint} />

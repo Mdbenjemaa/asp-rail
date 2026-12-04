@@ -20,6 +20,7 @@ import { REFERENCES } from '../lib/references';
 import { quitterDemo } from '../demo/demo';
 import { Confidentialite } from '../legal/Confidentialite';
 import { ToutMonMateriel } from '../materiel/MonMateriel';
+import { MesFichesCada } from '../cada/Cada';
 import { useEtatSauvegarde } from '../sauvegarde/sauvegarde';
 import type { LonLat } from '../lib/geo';
 import { FILTERS, type FilterKey, type Filters } from '../lib/layers';
@@ -694,6 +695,7 @@ export function MenuSheet(p: {
   const [taille, setTaille] = useState<Taille>(lireTaille);
   const [confidentialite, setConfidentialite] = useState(false);
   const [materiel, setMateriel] = useState(false);
+  const [cada, setCada] = useState(false);
   const mode = useInstallMode();
   const acces = loadAccess();
   return (
@@ -749,6 +751,12 @@ export function MenuSheet(p: {
         <Icon name="right" size={18} />
       </button>
       {materiel && <ToutMonMateriel onClose={() => setMateriel(false)} onToast={p.onToast} />}
+      <button className="menu-row" onClick={() => setCada(true)}>
+        <Icon name="file" size={20} />
+        <span>Fiches CADA</span>
+        <Icon name="right" size={18} />
+      </button>
+      {cada && <MesFichesCada onClose={() => setCada(false)} onToast={p.onToast} />}
       <button className="menu-row" onClick={p.onSignalerErreur}>
         <Icon name="alert" size={20} />
         <span>Signaler une erreur de PK, vitesse ou signal</span>

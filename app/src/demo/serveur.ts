@@ -210,6 +210,30 @@ function equipesDemo(now: number) {
   });
 }
 
+
+/* ---------- Fiches CADA (fictives) ---------- */
+
+/** Signature dessinée pour la démo (les annonceurs fictifs signent tout seuls). */
+const SIGNATURE_DEMO = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAPAAAABICAYAAADIzHiKAAADfUlEQVR42u2dwW3DMAxFY6FTZJdM312yhnsKUASOI8kU+Sm9dynaQ21FfCZFy8627/sNAHJS+AgAEBgAEBgAEBgAgQEAgQEAgQEAgQEQGAAQGAAQGACBAQCB83O/P/az3wEQWFzeTz8BEDhpJgZA4MTCIjQgsKgIteeExLC0wEdrSlUpns/fjfAABD6RWUHeo3N4yXskMVlYt+mIwEFlatQE9B4XiXXvGCDw4h3d96ybuZSeNbg/jUelqluihH4Xw/uDPyuda/6uHiizZqiacawkcVEShXu8ZCirWFolG5dIUaKzcMtFJUsWnjVDtTYbV7lYl9Vuz1hXBEoB0nIumQK7Zs6ez99txWy8jfpmhtZyx0PyT5PYcjzFJUHNeZ0FsGqjrne+Mo6VrZROFYFiKV2bobLvjjvLsqtm4yEZuCdLjc7ClpnTIpNHZajWvkT2Zc7s2biw1znnNsvei8i3LJahmmidq6zZuObcikqZ6t2RviphZCl9pbxULqlH9heyLCFeF5XaczItoa9OwIgyemRQRJTSI8ajUGZ6NgcVy+recypKZap1FlbP4ipBHp2dvDv7Ktm4NdsOzcBWk2CZhb0Cw+M4UceIyIaeF0aVMfce20Tg0ZsjLC4E6veXlYLcK6hV7ql7jLc2y7Ye74eus01JNuqYEUF+Np77/bGr9yZ6S+qjc3r9zSqJWF8kSoYO74j1tceYR6zhvYJ85DpRdTeb1Zhr17Wtdw7MS2jPDm/t/40MDstSWinILUtMVXmvjtkj25oK7HELpVVihR1SFgGa7RHMmnNT2b1mPWbLhlS4wKO7oj0CqzRFMlQQ1o+HZsu61ksGjzF2CRzZ4c0QJL3nMmN5mV3e6BL5Zt3Eouts39D61PRQDfTaZs8s8tY0nCwaUi4ZOGJSvmXhTGvG2g57lkBvuXjO8izulVtLoRk4iyjqtyQsH0q4JXmeeqYH6ZXmqGQMkixvWjwrpWcrL/mWC3GBswRchmCZSd5vWQl5BdbA6m+gyPpup1mD3Gq7JQwsoZkgm89qxs+R2BASWHHT+SxBQ6DDUIGzvL0vgwjvLyFHXggpoaMDL3PgIy+4CazeKUUGgIou9H+RkQUgWQlNpgNY8LuRAICtlACAwAAIDAAIDAAIDAAIDIDAAIDAAIDAAAgMAAgMAAgMAAgMgMAAgMAAgMAACAwAKfkDlVJ6+Gz/gIEAAAAASUVORK5CYII=';
+type FicheCadaDemo = {
+  id: string; numero: number; equipe_id: string | null; membre_id: string | null; date: string; heure: string | null; chantier: string;
+  ligne_de: string | null; ligne_a: string | null; colonnes: unknown[]; asp_nom: string; asp_signature: string; annonceur_nom: string;
+  annonceur_signature: string | null; signe_le: string | null; cree_le: string;
+};
+const cadaEnvoyees: (FicheCadaDemo & { creeA: number; delai: number })[] = [];
+let cadaRecue: FicheCadaDemo | null = null;
+let numeroCada = 41227;
+function cadaRecueDemo(now: number): FicheCadaDemo {
+  cadaRecue ??= {
+    id: 'demo-cada-recue', numero: 41190, equipe_id: null, membre_id: null, date: jourDemo(now, 0), heure: '21:15', chantier: 'RGI Démo',
+    ligne_de: 'Paris-Lyon', ligne_a: 'Marseille-St-Charles',
+    colonnes: [{ cote_sens: 'Marseille-St-Charles', voies: 'V2', degagement: 15, marge: 5, delai: 20, vitesse: 160, distance: 890 }],
+    asp_nom: 'Hugo Petit', asp_signature: SIGNATURE_DEMO, annonceur_nom: 'Agent démo', annonceur_signature: null, signe_le: null,
+    cree_le: iso(now - 20 * 60_000),
+  };
+  return cadaRecue;
+}
+
 /** Répond comme la fonction du serveur du même nom. */
 export async function demoRpc(nom: string, corps: Record<string, unknown>, now = Date.now()): Promise<unknown> {
   const moi = { appareil: String(corps.p_appareil ?? ''), nom: String(corps.p_nom ?? 'Moi') };
@@ -303,6 +327,39 @@ export async function demoRpc(nom: string, corps: Record<string, unknown>, now =
       ch.retraits.set(id, { retire_le: iso(now), retire_motif: motif, retire_commentaire: com || null, retire_par: 'Agent démo' });
       return { ok: true };
     }
+    case 'asp_cada_envoyer': {
+      const e = equipesDemo(now).find((x) => x.id === corps.p_equipe);
+      const f = (corps.p_fiche ?? {}) as Record<string, unknown>;
+      const ids = Array.isArray(corps.p_membres) ? (corps.p_membres as string[]) : [];
+      if (!e) return { ok: false, raison: 'acces' };
+      const membres = ids.map((id) => e.membres.find((m) => m.id === id && !m.retire_le && m.code && !m.moi));
+      if (!ids.length || membres.some((m) => !m)) return { ok: false, raison: 'destinataire' };
+      const fiches = membres.map((m, k) => {
+        numeroCada += 1;
+        const x = {
+          id: `demo-cada-${numeroCada}`, numero: numeroCada, equipe_id: e.id, membre_id: m!.id, date: e.date, heure: String(f.heure ?? '') || null,
+          chantier: String(f.chantier ?? e.chantier), ligne_de: (f.ligne_de as string) || null, ligne_a: (f.ligne_a as string) || null,
+          colonnes: (f.colonnes as unknown[]) ?? [], asp_nom: 'Agent démo', asp_signature: String(f.asp_signature ?? SIGNATURE_DEMO),
+          annonceur_nom: m!.nom, annonceur_signature: null, signe_le: null, cree_le: iso(now), creeA: now, delai: 5_000 + k * 4_000,
+        };
+        cadaEnvoyees.push(x);
+        return { numero: x.numero, annonceur: x.annonceur_nom };
+      });
+      return { ok: true, fiches };
+    }
+    case 'asp_cada_mes_fiches': {
+      // Les annonceurs fictifs signent quelques secondes après l'envoi.
+      for (const x of cadaEnvoyees) if (!x.signe_le && now >= x.creeA + x.delai) Object.assign(x, { signe_le: iso(x.creeA + x.delai), annonceur_signature: SIGNATURE_DEMO });
+      const envoyees = [...cadaEnvoyees].reverse().map(({ creeA: _c, delai: _d, ...x }) => x);
+      return { ok: true, envoyees, recues: [cadaRecueDemo(now)] };
+    }
+    case 'asp_cada_signer': {
+      const r = cadaRecueDemo(now);
+      if (corps.p_id !== r.id) return { ok: false, raison: 'acces' };
+      if (r.signe_le) return { ok: false, raison: 'deja' };
+      Object.assign(r, { signe_le: iso(now), annonceur_signature: String(corps.p_signature ?? '') });
+      return { ok: true, fiche: r };
+    }
     default:
       return { ok: false, raison: 'donnees' };
   }
@@ -312,6 +369,9 @@ export async function demoRpc(nom: string, corps: Record<string, unknown>, now =
 export function remettreDemo() {
   confirmesDemo.clear();
   changementsEq.clear();
+  cadaEnvoyees.length = 0;
+  cadaRecue = null;
+  numeroCada = 41227;
   appel = null;
   appels = 0;
   presenceMoi = null;

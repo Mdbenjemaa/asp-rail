@@ -4,6 +4,9 @@
  * est noté pour le chef.
  */
 import { useEffect, useState } from 'react';
+import type { Chantier } from '../asp/chantier';
+import type { Resultat } from '../asp/rules';
+import { EnvoyerCada, SuiviCada } from '../cada/Cada';
 import { Icon } from '../components/parts';
 import { Modal } from '../components/Sheets';
 import { deIso, jeSuisAsp, MOTIFS, nbAnnonceurs, NOM_MOTIF, NOM_ROLE, presents, retires, titreDate, type MembreEquipe, type Motif, type MonEquipe } from './equipes';
@@ -15,8 +18,9 @@ const jourCourt = (date: string) => {
 };
 const telHref = (t: string) => `tel:${t.replace(/[^\d+]/g, '')}`;
 
-export function MonEquipeAnnonce({ onToast }: { onToast: (t: string) => void }) {
+export function MonEquipeAnnonce({ onToast, cada }: { onToast: (t: string) => void; cada?: { c: Chantier; r: Resultat } | null }) {
   const { equipes, erreur } = useMonEquipe();
+  const [cadaOuverte, setCadaOuverte] = useState(false);
   const [choix, setChoix] = useState<string | null>(null);
   const [retrait, setRetrait] = useState<MembreEquipe | null>(null);
   const [ajout, setAjout] = useState(false);
@@ -106,12 +110,17 @@ export function MonEquipeAnnonce({ onToast }: { onToast: (t: string) => void }) 
               <Icon name="plus" size={20} /> Ajouter un agent
             </button>
             <p className="ds-hint">Pour un agent oublié ou un absent : chaque ajout ou retrait est noté pour ton chef.</p>
+            <button className="ds-btn primary wide" onClick={() => setCadaOuverte(true)}>
+              <Icon name="file" size={20} /> Fiche CADA à faire signer
+            </button>
+            <SuiviCada equipe={e.id} onToast={onToast} />
           </>
         )}
         {erreur && <p className="ds-hint">{erreur}</p>}
       </div>
       {retrait && <Retrait m={retrait} onClose={() => setRetrait(null)} onToast={onToast} />}
       {ajout && <Ajout e={e} onClose={() => setAjout(false)} onToast={onToast} />}
+      {cadaOuverte && <EnvoyerCada equipe={e} chantier={cada?.c ?? null} resultat={cada?.r ?? null} onClose={() => setCadaOuverte(false)} onToast={onToast} />}
     </section>
   );
 }

@@ -1,7 +1,8 @@
-import { choisirMission, expect, openApp, shot, test } from './helpers';
+import { choisirMission, expect, fakeShare, openApp, shot, test } from './helpers';
 import { fauxEquipes } from './fauxEquipes';
 
 const iso = (minAgo: number) => new Date(Date.now() - minAgo * 60_000).toISOString();
+const SIG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAPAAAABICAYAAADIzHiKAAADfUlEQVR42u2dwW3DMAxFY6FTZJdM312yhnsKUASOI8kU+Sm9dynaQ21FfCZFy8627/sNAHJS+AgAEBgAEBgAEBgAgQEAgQEAgQEAgQEQGAAQGAAQGACBAQCB83O/P/az3wEQWFzeTz8BEDhpJgZA4MTCIjQgsKgIteeExLC0wEdrSlUpns/fjfAABD6RWUHeo3N4yXskMVlYt+mIwEFlatQE9B4XiXXvGCDw4h3d96ybuZSeNbg/jUelqluihH4Xw/uDPyuda/6uHiizZqiacawkcVEShXu8ZCirWFolG5dIUaKzcMtFJUsWnjVDtTYbV7lYl9Vuz1hXBEoB0nIumQK7Zs6ez99txWy8jfpmhtZyx0PyT5PYcjzFJUHNeZ0FsGqjrne+Mo6VrZROFYFiKV2bobLvjjvLsqtm4yEZuCdLjc7ClpnTIpNHZajWvkT2Zc7s2biw1znnNsvei8i3LJahmmidq6zZuObcikqZ6t2RviphZCl9pbxULqlH9heyLCFeF5XaczItoa9OwIgyemRQRJTSI8ajUGZ6NgcVy+recypKZap1FlbP4ipBHp2dvDv7Ktm4NdsOzcBWk2CZhb0Cw+M4UceIyIaeF0aVMfce20Tg0ZsjLC4E6veXlYLcK6hV7ql7jLc2y7Ye74eus01JNuqYEUF+Np77/bGr9yZ6S+qjc3r9zSqJWF8kSoYO74j1tceYR6zhvYJ85DpRdTeb1Zhr17Wtdw7MS2jPDm/t/40MDstSWinILUtMVXmvjtkj25oK7HELpVVihR1SFgGa7RHMmnNT2b1mPWbLhlS4wKO7oj0CqzRFMlQQ1o+HZsu61ksGjzF2CRzZ4c0QJL3nMmN5mV3e6BL5Zt3Eouts39D61PRQDfTaZs8s8tY0nCwaUi4ZOGJSvmXhTGvG2g57lkBvuXjO8izulVtLoRk4iyjqtyQsH0q4JXmeeqYH6ZXmqGQMkixvWjwrpWcrL/mWC3GBswRchmCZSd5vWQl5BdbA6m+gyPpup1mD3Gq7JQwsoZkgm89qxs+R2BASWHHT+SxBQ6DDUIGzvL0vgwjvLyFHXggpoaMDL3PgIy+4CazeKUUGgIou9H+RkQUgWQlNpgNY8LuRAICtlACAwAAIDAAIDAAIDAAIDIDAAIDAAIDAAAgMAAgMAAgMAAgMgMAAgMAAgMAACAwAKfkDlVJ6+Gz/gIEAAAAASUVORK5CYII=';
 
 test('ASP (démo) : son équipe d’annonce, ajout refusé si l’agent est déjà ailleurs, ajout, retrait avec motif', async ({ page }) => {
   await page.route('**/rest/v1/rpc/asp_verifier_code', (r) =>
@@ -72,6 +73,21 @@ test('administrateur : changement d’un ASP en alerte, import de la fiche équi
   for (const t of ['asp_appareils', 'asp_sessions', 'asp_materiel']) await page.route(`**/rest/v1/${t}**`, (r) => r.fulfill({ json: [] }));
   // Codes gardés aux imports précédents : aucun ici.
   await page.route('**/rest/v1/asp_equipe_membres**', (r) => r.fulfill({ json: [] }));
+  // Fiches CADA de la nuit : une signée, une en attente (équipe ZONE NORD).
+  await fakeShare(page);
+  const cada = (numero: number, annonceur: string, signe: boolean) => ({
+    id: `cada-${numero}`, numero, equipe_id: 'e0', membre_id: null, date: '2031-03-12', heure: '21:40', chantier: 'RVB EXEMPLE',
+    ligne_de: 'Paris-Lyon', ligne_a: 'Marseille-St-Charles', asp_nom: 'Lucas Faure', annonceur_nom: annonceur,
+    colonnes: [{ cote_sens: 'Marseille', voies: 'V2B', degagement: 5, marge: 5, delai: 10, vitesse: 160, distance: 450 }],
+    asp_signature: SIG, annonceur_signature: signe ? SIG : null, signe_le: signe ? iso(5) : null, cree_le: iso(20),
+  });
+  const fichesCada = [cada(41228, 'Paul Martin', true), cada(41229, 'Anne D.', false)];
+  await page.route('**/rest/v1/asp_fiches_cada**', (r) => {
+    const url = r.request().url();
+    const un = fichesCada.find((f) => url.includes(`id=eq.${f.id}`));
+    if (un) return r.fulfill({ json: un });
+    return r.fulfill({ json: url.includes('2031-03-12') ? fichesCada : [] });
+  });
   const journal = [
     { id: 'j1', equipe_id: 'x', date: '2031-03-05', chantier: 'RVB EXEMPLE', equipe: 'ZONE SUD', action: 'retrait', membre: 'Julie ROCHE', motif: 'malade', commentaire: null, par: 'Hugo PETIT', le: iso(30), vu_le: null as string | null },
   ];
@@ -176,5 +192,15 @@ test('administrateur : changement d’un ASP en alerte, import de la fiche équi
   await expect(fiche).toContainText('Nuit du mer. 12/03');
   await expect(fiche.locator('.eq-alerte')).toContainText('6 sans code d’accès');
   await expect(fiche.getByRole('group', { name: 'Équipe ZONE NORD' })).toContainText('1 ASP · 3 annonceurs · RDV 21h30');
+  // Les fiches CADA envoyées par l'ASP de l'équipe : signées ou en attente, et le PDF.
+  const cadaNord = fiche.getByRole('group', { name: 'Équipe ZONE NORD' }).locator('.cada-suivi');
+  await expect(cadaNord).toContainText('Fiches CADA · 1 signée(s) sur 2');
+  await expect(cadaNord).toContainText('n° 41229 · Anne D.En attente de sa signature · par Lucas Faure');
   await shot(page, '94-admin-equipes');
+  await cadaNord.scrollIntoViewIfNeeded();
+  await shot(page, '98-admin-cada');
+  await cadaNord.getByRole('button', { name: 'PDF de la fiche CADA 41228' }).click();
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { __partages: ShareData[] }).__partages.flatMap((d) => (d.files ?? []).map((f) => f.name))))
+    .toContain('Fiche-CADA-41228-Paul-Martin.pdf');
 });

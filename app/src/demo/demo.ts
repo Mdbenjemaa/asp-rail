@@ -14,6 +14,7 @@ import { enregistrerMission, nouvelleMission, supprimerMission } from '../pn/mis
 import { quitter, rejoindre } from '../partage/session';
 import { SESSION_DEMO } from './serveur';
 import { oublierMateriel } from '../materiel/materiel';
+import { oublierCada } from '../cada/cada';
 import { oublierEquipe } from '../equipes/monEquipe';
 
 const INSTALLEE = 'asp-demo-installee';
@@ -86,6 +87,7 @@ export async function quitterDemo(): Promise<void> {
   supprimerMissionLam(ID_DEMO.lam);
   await quitter().catch(() => undefined);
   oublierMateriel();
+  oublierCada();
   oublierEquipe();
   try {
     localStorage.removeItem(INSTALLEE);

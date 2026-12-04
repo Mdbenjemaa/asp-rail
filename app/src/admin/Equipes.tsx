@@ -5,6 +5,8 @@
  * et les ajouts ou retraits faits par les ASP.
  */
 import { useEffect, useState } from 'react';
+import { partagerFichier } from '../asp/partage';
+import type { FicheCada } from '../cada/cada';
 import { Icon } from '../components/parts';
 import { Modal } from '../components/Sheets';
 import { lireFiche } from '../equipes/fiche';
@@ -70,6 +72,17 @@ const COLONNES =
 
 const hm = (iso: string) => new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 
+/** Fiche CADA d'une équipe, sans les signatures (lues seulement pour le PDF). */
+interface CadaAdmin {
+  id: string;
+  numero: number;
+  equipe_id: string | null;
+  annonceur_nom: string;
+  asp_nom: string;
+  signe_le: string | null;
+}
+const COLONNES_CADA = 'id, numero, equipe_id, annonceur_nom, asp_nom, signe_le';
+
 const erreurImport = (r: { raison?: string; noms?: string[] } | null, err?: { message?: string } | null) => {
   if (err) return `Enregistrement impossible : ${err.message ?? 'réseau'}`;
   if (r?.raison === 'double') return `${(r.noms ?? []).join(', ')} : choisi(s) deux fois sur la fiche. Un agent n’est que dans une équipe.`;
@@ -88,6 +101,7 @@ export function EquipesOnglet(p: {
   recharger: () => void;
 }) {
   const [fiches, setFiches] = useState<FicheAdmin[] | null>(null);
+  const [cada, setCada] = useState<CadaAdmin[]>([]);
   const [jours, setJours] = useState<Set<string>>(new Set());
   const [err, setErr] = useState<string | null>(null);
   const [importFiche, setImportFiche] = useState(false);
@@ -102,11 +116,13 @@ export function EquipesOnglet(p: {
     let fini = false;
     void (async () => {
       const s = sb();
-      const [f, j] = await Promise.all([
+      const [f, j, c] = await Promise.all([
         s.from('asp_eq_fiches').select(COLONNES).eq('entreprise_id', p.entreprise.id).eq('date', p.jour).order('chantier'),
         s.from('asp_eq_fiches').select('date').eq('entreprise_id', p.entreprise.id).gte('date', lundi).lte('date', decaler(lundi, 6)),
+        s.from('asp_fiches_cada').select(COLONNES_CADA).eq('entreprise_id', p.entreprise.id).eq('date', p.jour).order('numero'),
       ]);
       if (fini) return;
+      setCada(c.error ? [] : ((c.data ?? []) as CadaAdmin[]));
       if (f.error) {
         setErr('Équipes illisibles pour le moment (réseau ?).');
         setFiches([]);
@@ -127,6 +143,16 @@ export function EquipesOnglet(p: {
   }, [p.entreprise.id, p.jour, lundi, rev]);
 
   const nomCode = new Map(p.d.codes.map((c) => [c.id, c.nom]));
+  const pdfCada = async (x: CadaAdmin) => {
+    const { data, error } = await sb().from('asp_fiches_cada').select('*').eq('id', x.id).single();
+    if (error || !data) {
+      p.onMsg('Fiche CADA illisible pour le moment (réseau ?).');
+      return;
+    }
+    const { ficheCadaPdf } = await import('../cada/pdf');
+    const f = ficheCadaPdf(data as FicheCada, { nom: p.entreprise.nom, logo: null });
+    await partagerFichier(f, f.name);
+  };
   const codesActifs = p.d.codes.filter((c) => codeActif(c, p.now) && !c.demo).sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
   const journal = p.d.eqJournal.filter((j) => j.date === p.jour);
   const nonVus = journal.filter((j) => !j.vu_le);
@@ -289,6 +315,32 @@ export function EquipesOnglet(p: {
                         </li>
                       ))}
                     </ul>
+                    {cada.some((x) => x.equipe_id === e.id) && (
+                      <div className="cada-suivi" aria-label={`Fiches CADA de l’équipe ${e.nom}`}>
+                        <h3>
+                          Fiches CADA · {cada.filter((x) => x.equipe_id === e.id && x.signe_le).length} signée(s) sur {cada.filter((x) => x.equipe_id === e.id).length}
+                        </h3>
+                        <ul>
+                          {cada
+                            .filter((x) => x.equipe_id === e.id)
+                            .map((x) => (
+                              <li key={x.id}>
+                                <span>
+                                  <b>
+                                    n° {x.numero} · {x.annonceur_nom}
+                                  </b>
+                                  <small className={x.signe_le ? 'cada-ok' : 'cada-attente'}>
+                                    {x.signe_le ? `Signée à ${hm(x.signe_le)}` : 'En attente de sa signature'} · par {x.asp_nom}
+                                  </small>
+                                </span>
+                                <button className="ds-btn text" onClick={() => void pdfCada(x)} aria-label={`PDF de la fiche CADA ${x.numero}`}>
+                                  PDF
+                                </button>
+                              </li>
+                            ))}
+                        </ul>
+                      </div>
+                    )}
                   </div>
                 );
               })}
