@@ -246,6 +246,17 @@ export { expect };
  * Exporte en PDF depuis la feuille « Exporter en PDF » déjà ouverte : nom de l'agent, signature au doigt (souris),
  * puis partage. Rend le nom du fichier et son texte (pdftotext).
  */
+/** L'aperçu du PDF s'ouvre (pages dessinées) : on l'envoie, comme l'agent qui touche « Partager ou enregistrer ». */
+export async function validerApercu(page: Page, { illisible = false } = {}) {
+  const apercu = page.getByRole('dialog', { name: /^Aperçu du PDF/ });
+  await expect(apercu).toBeVisible({ timeout: 20_000 });
+  // Un fichier illisible : pas de page, mais un message clair, et le PDF reste envoyable.
+  if (illisible) await expect(apercu).toContainText('Aperçu impossible sur ce téléphone', { timeout: 20_000 });
+  else await expect(apercu.getByRole('img', { name: /^Page 1 sur \d+$/ })).toBeVisible({ timeout: 20_000 });
+  await apercu.getByRole('button', { name: 'Partager ou enregistrer' }).click();
+  await expect(apercu).toHaveCount(0);
+}
+
 export async function exporterPdf(
   page: Page,
   opts: { nom?: string; signer?: boolean; partage?: number; responsable?: string; signerResponsable?: boolean; bouton?: string } = {},
@@ -282,6 +293,7 @@ export async function exporterPdf(
   const bouton = feuille.getByRole('button', { name: opts.bouton ?? 'Créer le PDF et partager' });
   await expect(bouton).toBeEnabled({ timeout: 15_000 });
   await bouton.click();
+  await validerApercu(page);
   await expect(feuille).toHaveCount(0);
   const f = await page.evaluate(async (i) => {
     const all = (window as unknown as { __partages: ShareData[] }).__partages.filter((x) => x.files?.length);

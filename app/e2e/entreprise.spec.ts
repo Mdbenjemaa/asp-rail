@@ -1,5 +1,5 @@
 import type { Page, Route } from '@playwright/test';
-import { choisirMission, expect, fakeShare, openApp, shot, test } from './helpers';
+import { choisirMission, expect, fakeShare, openApp, shot, test, validerApercu } from './helpers';
 
 test.describe.configure({ mode: 'parallel' });
 
@@ -271,6 +271,7 @@ test('administrateur : onglet Archives, chercher, télécharger, supprimer un do
   await expect(item).toContainText('Moo Test (code Équipe nuit)');
   await shot(page, '52-admin-archives');
   await item.getByRole('button', { name: 'Télécharger' }).click();
+  await validerApercu(page, { illisible: true });
   await expect.poll(() => page.evaluate(() => (window as unknown as { __partages: ShareData[] }).__partages.at(-1)?.files?.[0]?.name)).toBe('Dossier-Traverses-2026-11-28-0610.pdf');
   await item.getByRole('button', { name: 'Supprimer' }).click();
   await expect.poll(() => supprime).toEqual(['fichier e2/2026-11/r1.pdf', 'ligne a1']);

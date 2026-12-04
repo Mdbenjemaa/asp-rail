@@ -4,6 +4,7 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { sb } from './client';
+import { partagerFichier } from '../asp/partage';
 
 type TypeMission = 'asp' | 'pn' | 'lam' | 'chaine';
 
@@ -39,25 +40,8 @@ const sansAccent = (t: string) =>
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase();
 
-/** Le PDF par le partage du téléphone, sinon téléchargé. */
-async function partager(f: File) {
-  try {
-    if (navigator.canShare?.({ files: [f] })) {
-      await navigator.share({ files: [f], title: f.name });
-      return;
-    }
-  } catch (e) {
-    if (e instanceof DOMException && e.name === 'AbortError') return;
-  }
-  const url = URL.createObjectURL(f);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = f.name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
-}
+/** Le PDF en aperçu, puis par le partage du téléphone ou téléchargé. */
+const partager = (f: File) => partagerFichier(f, f.name);
 
 export function Archives({ entreprise, onMsg }: { entreprise: { id: string; nom: string }; onMsg: (m: string) => void }) {
   const [liste, setListe] = useState<ArchiveAdmin[] | null>(null);

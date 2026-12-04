@@ -1,5 +1,5 @@
 import type { Page, Route } from '@playwright/test';
-import { exporterPdf, expect, fakeShare, openApp, shot, test } from './helpers';
+import { exporterPdf, expect, fakeShare, openApp, shot, test, validerApercu } from './helpers';
 
 test.describe.configure({ mode: 'parallel' });
 
@@ -54,6 +54,7 @@ test('clôture d’un chantier d’hier : rappel, dossier PDF complet, archivé,
   await expect(dossier).toContainText('Mission verrouillée');
   await shot(page, '51-archive');
   await dossier.getByRole('button', { name: 'Télécharger le dossier' }).click();
+  await validerApercu(page);
   await expect.poll(() => page.evaluate(() => (window as unknown as { __partages: ShareData[] }).__partages.at(-1)?.files?.[0]?.name)).toBe(pdf.name);
 
   // Le chantier n'est plus dans l'annonce.

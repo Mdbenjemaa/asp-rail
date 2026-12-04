@@ -1,4 +1,4 @@
-import { choisirMission, expect, fakeShare, openApp, shot, test } from './helpers';
+import { choisirMission, expect, fakeShare, openApp, shot, test, validerApercu } from './helpers';
 import { fauxEquipes } from './fauxEquipes';
 
 const iso = (minAgo: number) => new Date(Date.now() - minAgo * 60_000).toISOString();
@@ -200,6 +200,7 @@ test('administrateur : changement d’un ASP en alerte, import de la fiche équi
   await cadaNord.scrollIntoViewIfNeeded();
   await shot(page, '98-admin-cada');
   await cadaNord.getByRole('button', { name: 'PDF de la fiche CADA 41228' }).click();
+  await validerApercu(page);
   await expect
     .poll(() => page.evaluate(() => (window as unknown as { __partages: ShareData[] }).__partages.flatMap((d) => (d.files ?? []).map((f) => f.name))))
     .toContain('Fiche-CADA-41228-Paul-Martin.pdf');

@@ -8,6 +8,7 @@ import { durees, JALONS, trainsParSens } from './deroule';
 import { codesAgents, controlesDispositif } from './dispositif';
 import { duree, heureDans } from '../lib/temps';
 import { outillageLabel, SITUATION_LABEL, type Resultat } from './rules';
+import { apercuDisponible, demanderApercu } from '../lib/apercuPdf';
 
 const fmtDate = (iso: string) => {
   const [y, m, d] = iso.split('-');
@@ -119,6 +120,13 @@ export const messageEnvoi = (e: Envoi) =>
 
 /** Envoi d'un fichier (PDF) par le partage du téléphone, sinon téléchargement. */
 export async function partagerFichier(file: File, title: string): Promise<Envoi> {
+  // Un PDF s'affiche d'abord en aperçu ; l'agent l'envoie ou l'enregistre depuis là.
+  if (file.type === 'application/pdf' && apercuDisponible()) return demanderApercu(file, title);
+  return envoyerFichier(file, title);
+}
+
+/** Le fichier par le partage du téléphone, sinon téléchargé (à appeler pendant un toucher de l'agent). */
+export async function envoyerFichier(file: File, title: string): Promise<'partage' | 'telecharge' | 'annule'> {
   try {
     if (navigator.canShare?.({ files: [file] })) {
       await navigator.share({ files: [file], title });

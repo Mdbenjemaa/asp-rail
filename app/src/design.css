@@ -657,3 +657,18 @@ body:has(.modal-back) .ds-snack { pointer-events: none; }
 .cada-suivi li > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .cada-ok { color: var(--ok-ink, #15803d); font-weight: 700; }
 .cada-attente { color: var(--warn-ink, #92400e); font-weight: 700; }
+
+/* ---------- Aperçu d'un PDF avant de l'envoyer ---------- */
+.apercu { position: fixed; inset: 0; z-index: 2000; display: flex; flex-direction: column; background: #3b4250; color: #fff; }
+.apercu-tete { flex: none; display: flex; align-items: center; gap: 12px; padding: calc(10px + env(safe-area-inset-top)) 12px 10px 16px; background: #232833; }
+.apercu-tete > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.apercu-tete b { font-size: 17px; }
+.apercu-tete small { font-size: 13px; color: #c7cdd8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.apercu-fermer { flex: none; width: 44px; height: 44px; border: 0; border-radius: 22px; background: rgba(255, 255, 255, 0.14); color: #fff; display: grid; place-items: center; }
+.apercu-pages { flex: 1; overflow: auto; -webkit-overflow-scrolling: touch; padding: 14px; display: flex; flex-direction: column; align-items: center; gap: 14px; cursor: zoom-in; }
+.apercu-pages.grand { align-items: flex-start; cursor: zoom-out; }
+.apercu-page { display: block; width: 100%; max-width: 900px; height: auto; background: #fff; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35); }
+.apercu-pages.grand .apercu-page { width: 200%; max-width: none; flex: none; }
+.apercu-info { position: absolute; left: 0; right: 0; top: 45%; margin: 0; padding: 0 24px; text-align: center; font-size: 16px; }
+.apercu-pied { flex: none; display: grid; gap: 8px; padding: 10px 14px calc(12px + env(safe-area-inset-bottom)); background: #232833; }
+.apercu-pied small { text-align: center; color: #c7cdd8; font-size: 13px; }

@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { choisirMission, expect, fakeShare, openApp, shot, test } from './helpers';
+import { choisirMission, expect, fakeShare, openApp, shot, test, validerApercu } from './helpers';
 
 async function signer(page: Page, cadre: Locator) {
   await cadre.scrollIntoViewIfNeeded();
@@ -70,6 +70,11 @@ test('fiche CADA (démo) : l’agent signe la fiche reçue ; l’ASP envoie une 
   await section.locator('.cada-suivi').scrollIntoViewIfNeeded();
   await shot(page, '97-cada-suivi');
   await suivi.getByRole('button', { name: 'PDF de la fiche 41228' }).click();
+  // Aperçu du PDF d'abord, puis « Partager ou enregistrer ».
+  await expect(page.getByRole('dialog', { name: 'Aperçu du PDF Fiche-CADA-41228-Sam-Diallo.pdf' }).getByRole('img', { name: 'Page 1 sur 1' })).toBeVisible({ timeout: 20_000 });
+  await page.waitForTimeout(300);
+  await shot(page, '99-apercu-pdf');
+  await validerApercu(page);
   await expect.poll(() => partages(page)).toContain('Fiche-CADA-41228-Sam-Diallo.pdf');
 
   // Menu : toutes mes fiches, reçues et envoyées.
