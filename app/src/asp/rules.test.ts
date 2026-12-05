@@ -279,3 +279,32 @@ describe('autres règles', () => {
     expect(calculer(entree({ voies: [voie('1', 'V1', 'croissant', 100, 'contigue')] }, { clotureDefensive: true })).exemption).toMatch(/défensif/);
   });
 });
+
+describe('point d’annonce choisi par l’ASP', () => {
+  const voies = [voie('1', 'V1', 'croissant', 160, 'travail'), voie('2', 'V2', 'decroissant', 170, 'contigue')];
+  const base = { voies, pkDebut: 4.2, pkFin: 4.25 };
+
+  it('plus loin que le minimum : il remplace le point calculé, le minimum reste connu', () => {
+    const r = calculer(entree({ ...base, paChoisis: { '1:croissant': 3.6 } }));
+    expect(sur(r, 'V1', 'croissant')).toMatchObject({ distance: 600, pointAnnonce: 3.6, distanceCalcul: 450, paCalcul: 3.75, paChoisi: true });
+    expect(sur(r, 'V1', 'croissant')!.manque).toBeUndefined();
+    // L'autre voie garde le point calculé.
+    expect(sur(r, 'V2', 'decroissant')).toMatchObject({ distance: 480, pointAnnonce: 4.73 });
+    expect(sur(r, 'V2', 'decroissant')!.paChoisi).toBeUndefined();
+    expect(r.alertes.filter((a) => a.niveau === 'stop')).toEqual([]);
+  });
+
+  it('trop près du chantier : gardé, avec une alerte rouge', () => {
+    const r = calculer(entree({ ...base, paChoisis: { '2:decroissant': 4.55 } }));
+    expect(sur(r, 'V2', 'decroissant')).toMatchObject({ distance: 300, pointAnnonce: 4.55, distanceCalcul: 480, manque: 180 });
+    expect(r.alertes.filter((a) => a.niveau === 'stop').map((a) => a.texte)).toEqual([
+      'Point d’annonce choisi pour V2 ▼ au PK 4+550 : 180 m plus près du chantier que le minimum calculé (480 m, PK 4+730). Les trains seraient annoncés trop tard.',
+    ]);
+  });
+
+  it('du mauvais côté du chantier : pas pris en compte, alerte rouge', () => {
+    const r = calculer(entree({ ...base, paChoisis: { '1:croissant': 4.3 } }));
+    expect(sur(r, 'V1', 'croissant')).toMatchObject({ distance: 450, pointAnnonce: 3.75 });
+    expect(r.alertes.some((a) => a.niveau === 'stop' && /doit être avant le chantier/.test(a.texte))).toBe(true);
+  });
+});

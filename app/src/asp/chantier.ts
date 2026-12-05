@@ -66,6 +66,11 @@ export interface Chantier {
   p: Particularites;
   voies: Voie[];
   agents: Agent[];
+  /**
+   * Points d'annonce choisis par l'ASP (PK, km), par voie et sens (« idVoie:croissant ») : ils remplacent le point
+   * calculé (le minimum) pour la carte, le dispositif, la fiche CADA et le PDF.
+   */
+  paChoisis?: Record<string, number>;
   /** Cases cochées des check-lists. */
   checks: Record<string, boolean>;
   notes: string;
@@ -137,6 +142,7 @@ export function normaliser(c: Partial<Chantier> & { id: string }): Chantier {
       surveille: a.surveille ?? [],
     })),
     checks: c.checks ?? {},
+    paChoisis: Object.fromEntries(Object.entries(c.paChoisis ?? {}).filter(([, pk]) => typeof pk === 'number' && Number.isFinite(pk))),
     deroule: lireDeroule(c.deroule),
   };
 }
@@ -161,6 +167,7 @@ function entreeDe(c: Chantier): Entree {
     pkDebut: z.debut,
     pkFin: z.fin,
     type: c.type,
+    paChoisis: c.paChoisis,
   };
 }
 

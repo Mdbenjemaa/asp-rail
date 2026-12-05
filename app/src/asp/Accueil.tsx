@@ -270,7 +270,12 @@ function AccueilMission(p: AccueilProps) {
             </div>
             <h2>{titreChantier(c)}</h2>
             <div className="ds-hero-sub">{c.ligne ? `Ligne ${fmtLine(c.ligne)} · ${zoneTexte(c)}` : zoneTexte(c)}</div>
-            <Annonce r={r} onGo={c.ligne ? (pk) => p.ctx.onGoPk(c.ligne!, pk) : undefined} manquePk={c.pkDebut === null} />
+            <Annonce
+              r={r}
+              onGo={c.ligne ? (pk) => p.ctx.onGoPk(c.ligne!, pk) : undefined}
+              manquePk={c.pkDebut === null}
+              choisir={c.cloture ? undefined : { c, set: (paChoisis) => enregistrer({ ...c, paChoisis }) }}
+            />
             {surPlace && (
               <InterventionRapide
                 c={c}

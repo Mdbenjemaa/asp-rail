@@ -279,14 +279,25 @@ function overlayLayers(filters: Filters, photo: boolean, night: boolean): LayerS
       layout: { visibility: asp, 'symbol-placement': 'line-center', 'text-field': ['get', 'label'], 'text-font': BOLD, 'text-size': 12, 'text-offset': [0, -0.9], 'text-optional': true },
       paint: { 'text-color': ['match', ['get', 'etat'], 'audela', dark ? '#d1d5db' : '#374151', dark ? '#f9a8d4' : '#9d174d'], 'text-halo-color': halo, 'text-halo-width': 2 },
     },
+    // Minimum calculé, quand l'ASP a choisi son point d'annonce : cercle creux, discret.
+    {
+      id: 'u-asp-pa-min', type: 'circle', source: 'asp', filter: ['==', ['get', 'role'], 'pa-min'], layout: { visibility: asp },
+      paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 4, 16, 7], 'circle-color': 'rgba(255,255,255,0.6)', 'circle-stroke-color': '#db2777', 'circle-stroke-width': 2, 'circle-opacity': 0.9 },
+    },
+    {
+      id: 'u-asp-pa-min-label', type: 'symbol', source: 'asp', filter: ['==', ['get', 'role'], 'pa-min'], minzoom: 13,
+      layout: { visibility: asp, 'text-field': ['get', 'label'], 'text-font': BOLD, 'text-size': 11, 'text-offset': [0, 1.1], 'text-anchor': 'top', 'text-optional': true },
+      paint: { 'text-color': dark ? '#f9a8d4' : '#9d174d', 'text-opacity': 0.75, 'text-halo-color': halo, 'text-halo-width': 1.6 },
+    },
     {
       id: 'u-asp-pa', type: 'circle', source: 'asp', filter: ['==', ['get', 'role'], 'pa'], layout: { visibility: asp },
-      paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 6, 16, 11], 'circle-color': '#db2777', 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 3 },
+      // Rouge : point choisi trop près du chantier.
+      paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 6, 16, 11], 'circle-color': ['case', ['==', ['get', 'trop'], 1], '#dc2626', '#db2777'], 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 3 },
     },
     {
       id: 'u-asp-pa-label', type: 'symbol', source: 'asp', filter: ['==', ['get', 'role'], 'pa'], minzoom: 11,
       layout: { visibility: asp, 'text-field': ['concat', ['get', 'label'], '\n', ['get', 'pk']], 'text-font': BOLD, 'text-size': 13, 'text-offset': [0, 1.3], 'text-anchor': 'top', 'text-optional': true },
-      paint: { 'text-color': dark ? '#f9a8d4' : '#9d174d', 'text-halo-color': halo, 'text-halo-width': 2 },
+      paint: { 'text-color': ['case', ['==', ['get', 'trop'], 1], dark ? '#fca5a5' : '#b91c1c', dark ? '#f9a8d4' : '#9d174d'], 'text-halo-color': halo, 'text-halo-width': 2 },
     },
     {
       id: 'u-asp-agent', type: 'circle', source: 'asp', filter: ['in', ['get', 'role'], ['literal', ['agent', 'sentinelle', 'asp']]], layout: { visibility: asp },

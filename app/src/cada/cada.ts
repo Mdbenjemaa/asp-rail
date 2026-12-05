@@ -88,7 +88,8 @@ export function erreurColonne(c: ColonneCada): string | null {
   if (!(c.vitesse > 0)) return 'Indique la vitesse maxi.';
   if (!(c.delai > 0)) return 'Délai d’annonce manquant.';
   if (c.delai !== c.degagement + c.marge) return 'Le délai d’annonce doit être dégagement + marge.';
-  if (c.distance < (c.vitesse * c.delai) / 3.6 - 0.5) return 'Distance plus courte que le calcul : vérifie la vitesse et le délai.';
+  if (c.distance < (c.vitesse * c.delai) / 3.6 - 0.5)
+    return 'Distance plus courte que le calcul : vérifie la vitesse et le délai, ou ton point d’annonce (trop près du chantier).';
   return null;
 }
 

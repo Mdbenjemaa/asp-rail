@@ -223,6 +223,10 @@ function calculPa(v: ResultatVoie, r: Resultat): string {
   const dd = r.dd.retenu;
   const detail = v.note ? ' (minimum au-delà de 160 km/h)' : dd !== null ? ` (dégagement ${dd} s + marge ${r.ms.valeur} s)` : '';
   const amont = v.limiteAmont !== null ? ` (PK ${fmtPk(v.limiteAmont)})` : '';
+  if (v.paChoisi) {
+    const min = `${v.vitesse} km/h × ${v.da} s${detail} = ${metres(v.distanceCalcul ?? 0)} au minimum`;
+    return `Point choisi par l’ASP : ${metres(v.distance)} avant le chantier${amont} ; ${min}${v.manque ? `, ${metres(v.manque)} trop près` : ''}.`;
+  }
   return `${v.vitesse} km/h × ${v.da} s${detail} = ${metres(v.distance)} avant le chantier${amont}.`;
 }
 

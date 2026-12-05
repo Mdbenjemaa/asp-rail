@@ -4,11 +4,13 @@
  */
 import { useState, type ReactNode } from 'react';
 import { Icon, type IconName } from '../components/parts';
+import { Modal } from '../components/Sheets';
 import { fmtPk } from '../lib/format';
 import { useRetour } from '../lib/back';
-import { SENS_FLECHE, type Chantier } from './chantier';
+import { parsePk } from '../lib/pk';
+import { cleSens, SENS_FLECHE, type Chantier } from './chantier';
 import { aRegler } from './etat';
-import type { Alerte, Resultat } from './rules';
+import type { Alerte, Resultat, ResultatVoie } from './rules';
 
 /** Écran plein (parcours, fiche…) : barre du haut, contenu qui défile, actions en bas. Le retour du téléphone le ferme. */
 export function Ecran(p: {
@@ -231,9 +233,13 @@ export function Etat({ c, r, onClick, calculSeul }: { c: Chantier; r: Resultat; 
   );
 }
 
-/** Délai d'annonce en gros, puis pour chaque voie et chaque sens : distance et PK du point d'annonce. */
-export function Annonce(p: { r: Resultat; onGo?: (pk: number) => void; manquePk?: boolean }) {
+/**
+ * Délai d'annonce en gros, puis pour chaque voie et chaque sens : distance et PK du point d'annonce. Avec `choisir`,
+ * l'ASP tape lui-même le PK de son point d'annonce (le calcul reste le minimum).
+ */
+export function Annonce(p: { r: Resultat; onGo?: (pk: number) => void; manquePk?: boolean; choisir?: { c: Chantier; set: (paChoisis: Record<string, number>) => void } }) {
   const { r } = p;
+  const [choix, setChoix] = useState<ResultatVoie | null>(null);
   return (
     <>
       <div className="ds-da">
@@ -291,11 +297,90 @@ export function Annonce(p: { r: Resultat; onGo?: (pk: number) => void; manquePk?
               </div>
             )}
             {v.note && <p className="ds-pa-note">{v.note}</p>}
+            {v.paChoisi && (
+              <p className={`ds-pa-note ${v.manque ? 'ds-pa-trop' : ''}`}>
+                {v.manque
+                  ? `Choisi par l’ASP : ${v.manque} m trop près du chantier (minimum ${v.distanceCalcul} m, PK ${fmtPk(v.paCalcul ?? null)}).`
+                  : `Choisi par l’ASP · minimum calculé ${v.distanceCalcul ?? '?'} m, PK ${fmtPk(v.paCalcul ?? null)}.`}
+              </p>
+            )}
+            {p.choisir && v.limiteAmont !== null && (
+              <button className="ds-btn text ds-pa-choisir" onClick={() => setChoix(v)} aria-label={`${v.paChoisi ? 'Changer' : 'Choisir'} le point d’annonce ${v.voie} ${SENS_FLECHE[v.sens]}`}>
+                <Icon name="edit" size={16} /> {v.paChoisi ? 'Changer mon point d’annonce' : 'Choisir mon point d’annonce'}
+              </button>
+            )}
           </div>
         );
       })}
       {!r.voies.length && <p className="ds-hint">Aucune voie annoncée : toutes les voies sont interdites ou hors annonce.</p>}
+      {choix && p.choisir && (
+        <ChoisirPa
+          v={choix}
+          actuel={p.choisir.c.paChoisis?.[cleSens(choix.voieId, choix.sens)] ?? null}
+          onClose={() => setChoix(null)}
+          onSave={(pk) => {
+            const cle = cleSens(choix.voieId, choix.sens);
+            const { [cle]: _ancien, ...reste } = p.choisir!.c.paChoisis ?? {};
+            p.choisir!.set(pk === null ? reste : { ...reste, [cle]: pk });
+            setChoix(null);
+          }}
+        />
+      )}
     </>
+  );
+}
+
+/** L'ASP tape le PK de son point d'annonce : à quelle distance du chantier, et par rapport au minimum calculé. */
+function ChoisirPa(p: { v: ResultatVoie; actuel: number | null; onClose: () => void; onSave: (pk: number | null) => void }) {
+  const { v } = p;
+  const amont = v.limiteAmont!;
+  const min = v.paChoisi ? (v.distanceCalcul ?? 0) : v.distance;
+  const paMin = v.paChoisi ? (v.paCalcul ?? null) : v.pointAnnonce;
+  const [texte, setTexte] = useState(p.actuel !== null ? fmtPk(p.actuel) : paMin !== null ? fmtPk(paMin) : '');
+  const pk = texte.trim() ? parsePk(texte) : null;
+  const d = pk === null ? null : Math.round((v.sens === 'croissant' ? amont - pk : pk - amont) * 1000);
+  const nom = `${v.voie} ${SENS_FLECHE[v.sens]}`;
+  return (
+    <Modal title={`Point d’annonce ${nom}`} onClose={p.onClose}>
+      <p className="ds-hint">
+        Limite du chantier : PK {fmtPk(amont)}.{' '}
+        {min ? `Minimum calculé : ${min} m avant, au PK ${fmtPk(paMin)}.` : 'Minimum pas encore calculé (vitesse ou délai à régler).'} Choisis un repère que tu connais : signal,
+        PN, panneau PK…
+      </p>
+      <label className="cada-field ds-pa-champ">
+        <span>PK de ton point d’annonce</span>
+        <input className="asp-input" value={texte} onChange={(e) => setTexte(e.target.value)} placeholder="ex. 27+800" inputMode="text" autoComplete="off" aria-label={`PK du point d’annonce ${nom}`} />
+      </label>
+      {texte.trim() && pk === null ? (
+        <p className="ds-alert attention" role="alert">
+          PK illisible : écris par exemple 27+800.
+        </p>
+      ) : d !== null && d <= 0 ? (
+        <p className="ds-alert stop" role="alert">
+          Il doit être avant le chantier, côté d’où viennent les trains : PK {v.sens === 'croissant' ? 'inférieur' : 'supérieur'} à {fmtPk(amont)}.
+        </p>
+      ) : d !== null ? (
+        min && d < min ? (
+          <p className="ds-alert stop" role="alert">
+            À {d} m du chantier : {min - d} m plus près que le minimum calculé. Les trains seraient annoncés trop tard. Tu peux le garder : une alerte rouge restera affichée.
+          </p>
+        ) : (
+          <p className="ds-alert info" role="status">
+            À {d} m du chantier{min ? ` (minimum ${min} m)` : ''}.
+          </p>
+        )
+      ) : null}
+      <div className="ds-pa-actions">
+        <button className="ds-btn primary wide" disabled={pk === null || d === null || d <= 0} onClick={() => p.onSave(pk === null ? null : Math.round(pk * 1000) / 1000)}>
+          Enregistrer ce point d’annonce
+        </button>
+        {p.actuel !== null && (
+          <button className="ds-btn wide" onClick={() => p.onSave(null)}>
+            Revenir au point calculé
+          </button>
+        )}
+      </div>
+    </Modal>
   );
 }
 

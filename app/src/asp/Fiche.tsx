@@ -150,7 +150,12 @@ export function Fiche(p: { id: string; hidden?: boolean; ctx: Ctx; ouvrir?: 'com
           </span>
           <Etat c={c} r={r} />
         </div>
-        <Annonce r={r} onGo={c.ligne ? (pk) => p.ctx.onGoPk(c.ligne!, pk) : undefined} manquePk={c.pkDebut === null} />
+        <Annonce
+          r={r}
+          onGo={c.ligne ? (pk) => p.ctx.onGoPk(c.ligne!, pk) : undefined}
+          manquePk={c.pkDebut === null}
+          choisir={c.cloture ? undefined : { c, set: (paChoisis) => set({ paChoisis }) }}
+        />
       </div>
       <AlertesDs list={importantes} groupe />
       <CorrectionDfv c={c} r={r} set={set} />

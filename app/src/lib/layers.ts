@@ -35,7 +35,7 @@ export interface FilterDef {
 export const FILTERS: FilterDef[] = [
   {
     key: 'chantier', label: 'Mon chantier', hint: 'Zone de travail, points d’annonce, dispositif et ce que chaque annonceur doit voir', group: 'Mes données', on: true,
-    layers: ['u-asp-zone', 'u-asp-equipe', 'u-asp-vue', 'u-asp-vue-label', 'u-asp-pa', 'u-asp-pa-label', 'u-asp-agent', 'u-asp-agent-label'], kinds: [],
+    layers: ['u-asp-zone', 'u-asp-equipe', 'u-asp-vue', 'u-asp-vue-label', 'u-asp-pa-min', 'u-asp-pa-min-label', 'u-asp-pa', 'u-asp-pa-label', 'u-asp-agent', 'u-asp-agent-label'], kinds: [],
   },
   {
     key: 'partage', label: 'Chantier partagé', hint: 'Ce que partagent les autres intervenants du chantier partagé (ASP, agent PN, AP LAM / S9)', group: 'Mes données', on: true,

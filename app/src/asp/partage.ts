@@ -42,7 +42,8 @@ export function resumeTexte(c: Chantier, r: Resultat): string {
     for (const v of r.voies) {
       l.push(
         `- ${v.voie} ${SENS_FLECHE[v.sens]} (${SENS_TEXTE[v.sens]}) ${v.vitesse || '?'} km/h, ${v.da} s : ${v.distance ? `${v.distance} m` : '?'}` +
-          (v.pointAnnonce !== null ? ` → point d’annonce PK ${fmtPk(v.pointAnnonce)}` : ''),
+          (v.pointAnnonce !== null ? ` → point d’annonce PK ${fmtPk(v.pointAnnonce)}` : '') +
+          (v.paChoisi ? ` (choisi par l’ASP, minimum ${v.distanceCalcul} m${v.manque ? ` : ${v.manque} m TROP PRÈS` : ''})` : ''),
       );
     }
   }

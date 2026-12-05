@@ -5,6 +5,8 @@
  * locales et les particularités locales priment toujours sur ce calcul.
  */
 
+import { fmtPk } from '../lib/format';
+
 /** Catégorie d'outillage. */
 export type Outillage = 'aucun' | 'cat1' | 'cat2' | 'cat3';
 
@@ -118,6 +120,8 @@ export interface Entree {
   pkDebut: number | null;
   pkFin: number | null;
   type?: TypeChantier;
+  /** Points d'annonce choisis par l'ASP (PK, km), par « idVoie:sens ». */
+  paChoisis?: Record<string, number>;
 }
 
 /** Où se trouve le chantier par rapport aux voies annoncées : chaque cas a son tableau de marges. */
@@ -142,12 +146,19 @@ export interface ResultatVoie {
   vitesse: number;
   /** Délai d'annonce retenu pour cette voie (au moins 10 s au-delà de 160 km/h). */
   da: number;
-  /** Distance d'annonce (m), arrondie à la dizaine supérieure. */
+  /** Distance d'annonce (m) : celle du point choisi par l'ASP, sinon le calcul (arrondi à la dizaine supérieure). */
   distance: number;
   /** Limite amont de la zone de travail pour ce sens (PK, km). */
   limiteAmont: number | null;
-  /** Point d'annonce (PK, km) : là où l'annonce doit être déclenchée. */
+  /** Point d'annonce (PK, km) : là où l'annonce doit être déclenchée (choisi par l'ASP, sinon le calcul). */
   pointAnnonce: number | null;
+  /** Le minimum calculé : distance (m) et point (PK, km). */
+  distanceCalcul?: number;
+  paCalcul?: number | null;
+  /** Le point d'annonce est celui que l'ASP a choisi. */
+  paChoisi?: boolean;
+  /** Point choisi plus près du chantier que le minimum calculé (m manquants). */
+  manque?: number;
   note?: string;
 }
 
@@ -327,17 +338,30 @@ export function calculer(e: Entree): Resultat {
       }
       const dist = da === null || !vitesse ? 0 : distanceAnnonce(vitesse, daVoie);
       const amont = limiteAmont(s, e.pkDebut, e.pkFin);
-      voies.push({
-        voieId: v.id,
-        voie: v.nom || 'Voie',
-        sens: s,
-        vitesse,
-        da: daVoie,
-        distance: dist,
-        limiteAmont: amont,
-        pointAnnonce: dist ? pointAnnonce(s, amont, dist) : null,
-        note,
-      });
+      const paMin = dist ? pointAnnonce(s, amont, dist) : null;
+      const rv: ResultatVoie = { voieId: v.id, voie: v.nom || 'Voie', sens: s, vitesse, da: daVoie, distance: dist, limiteAmont: amont, pointAnnonce: paMin, note };
+      // Point d'annonce choisi par l'ASP : il doit être en amont du chantier (côté d'où viennent les trains).
+      const choisi = e.paChoisis?.[`${v.id}:${s}`];
+      if (choisi !== undefined && amont !== null) {
+        const d = Math.round((s === 'croissant' ? amont - choisi : choisi - amont) * 1000);
+        const nomVoie = `${rv.voie} ${s === 'croissant' ? '▲' : '▼'}`;
+        if (d <= 0) {
+          alertes.push({
+            niveau: 'stop',
+            texte: `Point d’annonce choisi pour ${nomVoie} (PK ${fmtPk(choisi)}) : il doit être avant le chantier, côté d’où viennent les trains (PK ${s === 'croissant' ? 'inférieur' : 'supérieur'} à ${fmtPk(amont)}). Il n’est pas pris en compte.`,
+          });
+        } else {
+          Object.assign(rv, { distance: d, pointAnnonce: Math.round(choisi * 1000) / 1000, distanceCalcul: dist, paCalcul: paMin, paChoisi: true });
+          if (dist && d < dist) {
+            rv.manque = dist - d;
+            alertes.push({
+              niveau: 'stop',
+              texte: `Point d’annonce choisi pour ${nomVoie} au PK ${fmtPk(choisi)} : ${dist - d} m plus près du chantier que le minimum calculé (${dist} m, PK ${fmtPk(paMin)}). Les trains seraient annoncés trop tard.`,
+            });
+          }
+        }
+      }
+      voies.push(rv);
     }
   }
   if (annoncees.some((v) => !v.vitesse)) {

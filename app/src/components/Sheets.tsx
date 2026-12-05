@@ -477,7 +477,7 @@ const LAYER_TITLE: Record<string, string> = {
   'r-sig-elec': 'Signal électrique', 'r-sig-autre': 'Signal', 'r-quais': 'Quai',
   'r-voies': 'Voie', 'r-tunnels': 'Tunnel', 'r-lignes': 'Ligne', 'r-lignes-autres': 'Ligne',
   'u-acces': 'Accès (importé)', 'u-target': 'Destination',
-  'u-asp-pa': 'Point d’annonce', 'u-asp-agent': 'Dispositif d’annonce', 'u-asp-zone': 'Zone de travail',
+  'u-asp-pa': 'Point d’annonce', 'u-asp-pa-min': 'Minimum calculé', 'u-asp-agent': 'Dispositif d’annonce', 'u-asp-zone': 'Zone de travail',
   'u-part-point': 'Chantier partagé', 'u-part-pa': 'Chantier partagé · point d’annonce', 'u-part-zone': 'Chantier partagé · zone de travail',
 };
 

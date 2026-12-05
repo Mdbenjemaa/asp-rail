@@ -14,8 +14,16 @@ import { CHECKLISTS } from './checklists';
 import { JALONS, durees, trainsParSens } from './deroule';
 import { codesAgents, controlesDispositif, metres, pointsAnnonceAgent } from './dispositif';
 import { surveilleTexte } from './partage';
-import { outillageLabel, SITUATION_LABEL, type Particularites, type Resultat } from './rules';
+import { outillageLabel, SITUATION_LABEL, type Particularites, type Resultat, type ResultatVoie } from './rules';
 import { PARTICULARITES } from './textes';
+
+/** « PK 27+800 (choisi par l'ASP ; minimum PK 28+268, 450 m) », ou le point calculé. */
+function paTexte(v: ResultatVoie): string {
+  if (v.pointAnnonce === null) return '?';
+  if (!v.paChoisi) return `PK ${fmtPk(v.pointAnnonce)}`;
+  const min = `minimum PK ${fmtPk(v.paCalcul ?? null)}, ${v.distanceCalcul} m`;
+  return `PK ${fmtPk(v.pointAnnonce)} (choisi par l’ASP${v.manque ? ` : ${v.manque} m TROP PRÈS` : ''} ; ${min})`;
+}
 
 const fmtDate = (iso: string) => {
   const [y, m, d] = iso.split('-');
@@ -85,7 +93,7 @@ function corpsCada(k: Kit, c: Chantier, r: Resultat) {
         `${v.da} s`,
         v.distance ? `${v.distance} m` : '?',
         v.limiteAmont === null ? '?' : `PK ${fmtPk(v.limiteAmont)}`,
-        v.pointAnnonce === null ? '?' : `PK ${fmtPk(v.pointAnnonce)}`,
+        paTexte(v),
       ]),
     );
   } else {
@@ -256,7 +264,7 @@ export function compteRenduPdf(c: Chantier, r: Resultat, info: InfoExport, ligne
   if (r.voies.length) {
     k.table(
       ['Voie', 'Sens', 'Vitesse', 'Distance', 'Point d’annonce'],
-      r.voies.map((v) => [v.voie, SENS_LABEL[v.sens], v.vitesse ? `${v.vitesse} km/h` : '?', v.distance ? `${v.distance} m` : '?', v.pointAnnonce === null ? '?' : `PK ${fmtPk(v.pointAnnonce)}`]),
+      r.voies.map((v) => [v.voie, SENS_LABEL[v.sens], v.vitesse ? `${v.vitesse} km/h` : '?', v.distance ? `${v.distance} m` : '?', paTexte(v)]),
     );
   }
   k.table(

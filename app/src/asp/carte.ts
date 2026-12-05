@@ -41,22 +41,41 @@ export function chantierFeatures(c: Chantier, doc: LineDoc, r: Resultat): Featur
       });
     }
   }
-  // Points d'annonce (un par voie et par sens).
+  // Points d'annonce (un par voie et par sens) : celui choisi par l'ASP, et alors le minimum calculé, plus discret.
   for (const v of r.voies) {
     const at = auPk(doc, v.pointAnnonce);
     if (!at || v.pointAnnonce === null) continue;
+    const nom = `${v.voie} ${SENS_FLECHE[v.sens]}`;
     features.push({
       type: 'Feature',
       properties: {
         role: 'pa',
-        label: `PA ${v.voie} ${SENS_FLECHE[v.sens]}`,
-        n: `Point d’annonce ${v.voie} ${SENS_FLECHE[v.sens]}`,
+        trop: v.manque ? 1 : 0,
+        label: v.paChoisi ? `PA ${nom} (choisi)` : `PA ${nom}`,
+        n: `Point d’annonce ${nom}${v.paChoisi ? ', choisi par l’ASP' : ''}`,
         pk: fmtPk(v.pointAnnonce),
-        d: `${v.distance} m en amont du chantier · ${v.vitesse} km/h · délai ${v.da} s`,
+        d: v.paChoisi
+          ? `${v.distance} m en amont du chantier · minimum calculé ${v.distanceCalcul} m${v.manque ? ` : ${v.manque} m trop près !` : ''} · ${v.vitesse} km/h · délai ${v.da} s`
+          : `${v.distance} m en amont du chantier · ${v.vitesse} km/h · délai ${v.da} s`,
         c: c.ligne ?? '',
       },
       geometry: { type: 'Point', coordinates: at },
     });
+    const atMin = v.paChoisi ? auPk(doc, v.paCalcul ?? null) : null;
+    if (atMin && v.paCalcul != null) {
+      features.push({
+        type: 'Feature',
+        properties: {
+          role: 'pa-min',
+          label: `min ${nom}`,
+          n: `Minimum calculé ${nom}`,
+          pk: fmtPk(v.paCalcul),
+          d: `${v.distanceCalcul} m en amont du chantier : le point d’annonce ne doit pas être plus près.`,
+          c: c.ligne ?? '',
+        },
+        geometry: { type: 'Point', coordinates: atMin },
+      });
+    }
   }
   // Agents du dispositif, et ce que chacun doit voir : un trait le long de la voie jusqu'au point d'annonce.
   const codes = codesAgents(c.agents);
