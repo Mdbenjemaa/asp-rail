@@ -465,6 +465,7 @@ export function SuiviCada({ equipe, jour, onToast }: { equipe: string | null; jo
 export function CadaAccueil({ cada, onToast }: { cada: { c: Chantier; r: Resultat } | null; onToast: (t: string) => void }) {
   const { equipes } = useMonEquipe();
   const [ouverte, setOuverte] = useState(false);
+  const [jour] = useState(() => jourIso(new Date()));
   if (monEquipeDuJour(equipes)) return null;
   return (
     <section className="cada-accueil" aria-label="Fiche CADA">
@@ -476,7 +477,7 @@ export function CadaAccueil({ cada, onToast }: { cada: { c: Chantier; r: Resulta
         <button className="ds-btn primary wide" onClick={() => setOuverte(true)}>
           <Icon name="file" size={20} /> Fiche CADA à faire signer
         </button>
-        <SuiviCada equipe={null} jour={jourIso(new Date())} onToast={onToast} />
+        <SuiviCada equipe={null} jour={jour} onToast={onToast} />
       </div>
       {ouverte && <EnvoyerCada equipe={null} chantier={cada?.c ?? null} resultat={cada?.r ?? null} onClose={() => setOuverte(false)} onToast={onToast} />}
     </section>
