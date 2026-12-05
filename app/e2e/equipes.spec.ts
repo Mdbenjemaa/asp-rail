@@ -81,7 +81,8 @@ test('administrateur : changement d’un ASP en alerte, import de la fiche équi
     colonnes: [{ cote_sens: 'Marseille', voies: 'V2B', degagement: 5, marge: 5, delai: 10, vitesse: 160, distance: 450 }],
     asp_signature: SIG, annonceur_signature: signe ? SIG : null, signe_le: signe ? iso(5) : null, cree_le: iso(20),
   });
-  const fichesCada = [cada(41228, 'Paul Martin', true), cada(41229, 'Anne D.', false)];
+  // …et une faite sans équipe, signée sur le téléphone de l'ASP (annonceur sans code d'accès).
+  const fichesCada = [cada(41228, 'Paul Martin', true), cada(41229, 'Anne D.', false), { ...cada(41230, 'Tom Girard', true), equipe_id: null, chantier: 'Traverses', sur_place: true }];
   await page.route('**/rest/v1/asp_fiches_cada**', (r) => {
     const url = r.request().url();
     const un = fichesCada.find((f) => url.includes(`id=eq.${f.id}`));
@@ -196,6 +197,11 @@ test('administrateur : changement d’un ASP en alerte, import de la fiche équi
   const cadaNord = fiche.getByRole('group', { name: 'Équipe ZONE NORD' }).locator('.cada-suivi');
   await expect(cadaNord).toContainText('Fiches CADA · 1 signée(s) sur 2');
   await expect(cadaNord).toContainText('n° 41229 · Anne D.En attente de sa signature · par Lucas Faure');
+  const libres = page.getByRole('region', { name: 'Fiches CADA sans équipe' });
+  await expect(libres).toContainText('1 signée(s) sur 1');
+  await expect(libres.getByRole('listitem')).toHaveCount(1);
+  await expect(libres).toContainText('n° 41230 · Tom Girard');
+  await expect(libres).toContainText(/Signée sur le téléphone de l’ASP à \d\d:\d\d · Traverses · par Lucas Faure/);
   await shot(page, '94-admin-equipes');
   await cadaNord.scrollIntoViewIfNeeded();
   await shot(page, '98-admin-cada');

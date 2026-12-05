@@ -1,7 +1,8 @@
 /**
  * Fiches CADA (calcul de distance d'annonce), comme la fiche papier : l'ASP la remplit d'après le calcul de son
- * chantier et l'envoie à chaque annonceur de son équipe d'annonce ; l'annonceur la lit et la signe sur son propre
- * téléphone ; l'admin de l'entreprise les voit toutes. Une fiche par annonceur, numérotée à la suite par le serveur.
+ * chantier et l'envoie à chaque annonceur (de son équipe d'annonce, ou choisi parmi les agents de l'entreprise quand
+ * aucune équipe n'est importée) ; l'annonceur la lit et la signe sur son propre téléphone, ou sur celui de l'ASP s'il
+ * n'a pas de code d'accès ; l'admin de l'entreprise les voit toutes. Une fiche par annonceur, numérotée par le serveur.
  */
 import { useEffect, useSyncExternalStore } from 'react';
 import { estDemo, loadAccess } from '../access/gate';
@@ -45,6 +46,8 @@ export interface FicheCada {
   annonceur_nom: string;
   annonceur_signature: string | null;
   signe_le: string | null;
+  /** Signée sur le téléphone de l'ASP (annonceur sans code d'accès). */
+  sur_place?: boolean;
   cree_le: string;
 }
 
@@ -110,10 +113,11 @@ async function rpc<T>(nom: string, corps: Record<string, unknown>): Promise<T> {
 }
 
 const REFUS: Record<string, string> = {
-  acces: 'Tu n’es pas l’ASP de cette équipe.',
+  acces: 'Accès refusé : tu n’es pas l’ASP de cette équipe, ou ton code n’est plus valable.',
   demo: 'En démo, rien n’est envoyé.',
   donnees: 'Fiche incomplète : vérifie les cases.',
-  destinataire: 'Un des agents choisis n’est plus dans l’équipe ou n’a pas de code d’accès.',
+  destinataire: 'Un des agents choisis n’est plus dans l’équipe ou n’a plus de code d’accès.',
+  double: 'Un annonceur est choisi deux fois.',
   deja: 'Cette fiche est déjà signée.',
 };
 const refus = (r: { raison?: string }) => REFUS[r.raison ?? ''] ?? 'Le serveur a refusé.';
@@ -182,16 +186,53 @@ export interface EnvoiCada {
   asp_signature: string;
 }
 
-/** L'ASP envoie la fiche à des membres de son équipe : une fiche chacun. Renvoie les numéros, ou un message d'erreur. */
-export async function envoyerCada(equipe: string, fiche: EnvoiCada, membres: string[]): Promise<{ fiches: { numero: number; annonceur: string }[] } | { erreur: string }> {
+/** Un agent de l'entreprise à qui envoyer une fiche. */
+export interface AgentCada {
+  id: string;
+  nom: string;
+  /** Case du planning de ce jour, s'il y est. */
+  planning: string | null;
+}
+
+/** Les agents de mon entreprise (moi exclu), ceux du planning du jour d'abord. */
+export async function agentsCada(): Promise<{ agents: AgentCada[] } | { erreur: string }> {
   const code = loadAccess()?.code;
   if (!code) return { erreur: 'Code d’accès introuvable.' };
   try {
-    const r = await rpc<{ ok: boolean; raison?: string; fiches?: { numero: number; annonceur: string }[] }>('asp_cada_envoyer', {
+    const r = await rpc<{ ok: boolean; raison?: string; agents?: AgentCada[] }>('asp_cada_agents', { p_code: code });
+    return r.ok ? { agents: r.agents ?? [] } : { erreur: refus(r) };
+  } catch {
+    return { erreur: 'Pas de réseau : la liste des agents n’a pas pu être lue.' };
+  }
+}
+
+/** À qui va la fiche. */
+export interface DestinatairesCada {
+  /** Membres de mon équipe (avec un code) : ils signent sur leur téléphone. */
+  membres: string[];
+  /** Agents de l'entreprise, par leur code : ils signent sur leur téléphone. */
+  agents: string[];
+  /** Annonceurs sans code d'accès, déjà signés sur mon téléphone. */
+  surPlace: { nom: string; signature: string }[];
+}
+export interface FicheFaite {
+  numero: number;
+  annonceur: string;
+  sur_place: boolean;
+}
+
+/** L'ASP remplit la fiche (avec ou sans équipe) : une fiche par annonceur. Renvoie les numéros, ou un message d'erreur. */
+export async function remplirCada(equipe: string | null, fiche: EnvoiCada, pour: DestinatairesCada): Promise<{ fiches: FicheFaite[] } | { erreur: string }> {
+  const code = loadAccess()?.code;
+  if (!code) return { erreur: 'Code d’accès introuvable.' };
+  try {
+    const r = await rpc<{ ok: boolean; raison?: string; fiches?: FicheFaite[] }>('asp_cada_remplir', {
       p_code: code,
       p_equipe: equipe,
       p_fiche: fiche,
-      p_membres: membres,
+      p_membres: pour.membres,
+      p_agents: pour.agents,
+      p_sur_place: pour.surPlace,
     });
     if (!r.ok) return { erreur: refus(r) };
     await rafraichirCada();
@@ -199,6 +240,18 @@ export async function envoyerCada(equipe: string, fiche: EnvoiCada, membres: str
   } catch {
     return { erreur: 'Pas de réseau : la fiche n’est pas partie. Réessaie quand le téléphone capte.' };
   }
+}
+
+/** Le message après l'envoi : à signer sur leur téléphone, ou déjà signées sur le mien. */
+export function texteFichesFaites(fiches: FicheFaite[]): string {
+  const nums = fiches.map((f) => f.numero);
+  const n = (k: number, un: string, plusieurs: string) => (k > 1 ? `${k} ${plusieurs}` : `${k} ${un}`);
+  const titre = nums.length > 1 ? `Fiches CADA n° ${nums[0]} à ${nums[nums.length - 1]}` : `Fiche CADA n° ${nums[0]}`;
+  const ici = fiches.filter((f) => f.sur_place).length;
+  const loin = fiches.length - ici;
+  if (!ici) return `${titre} ${loin > 1 ? 'envoyées' : 'envoyée'} : chaque annonceur la signe sur son téléphone.`;
+  if (!loin) return `${titre} ${ici > 1 ? 'signées et enregistrées' : 'signée et enregistrée'}.`;
+  return `${titre} : ${n(ici, 'signée', 'signées')} sur ton téléphone, ${n(loin, 'à signer', 'à signer')} sur le téléphone de l’annonceur.`;
 }
 
 /** L'annonceur signe sa fiche. Renvoie un message d'erreur, ou null si c'est fait. */

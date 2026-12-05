@@ -72,16 +72,21 @@ const COLONNES =
 
 const hm = (iso: string) => new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 
-/** Fiche CADA d'une équipe, sans les signatures (lues seulement pour le PDF). */
+/** Fiche CADA (d'une équipe ou sans équipe), sans les signatures (lues seulement pour le PDF). */
 interface CadaAdmin {
   id: string;
   numero: number;
   equipe_id: string | null;
+  chantier: string;
   annonceur_nom: string;
   asp_nom: string;
   signe_le: string | null;
+  sur_place: boolean;
 }
-const COLONNES_CADA = 'id, numero, equipe_id, annonceur_nom, asp_nom, signe_le';
+const COLONNES_CADA = 'id, numero, equipe_id, chantier, annonceur_nom, asp_nom, signe_le, sur_place';
+
+const etatCada = (x: CadaAdmin) =>
+  x.signe_le ? `Signée ${x.sur_place ? 'sur le téléphone de l’ASP ' : ''}à ${hm(x.signe_le)}` : 'En attente de sa signature';
 
 const erreurImport = (r: { raison?: string; noms?: string[] } | null, err?: { message?: string } | null) => {
   if (err) return `Enregistrement impossible : ${err.message ?? 'réseau'}`;
@@ -330,7 +335,7 @@ export function EquipesOnglet(p: {
                                     n° {x.numero} · {x.annonceur_nom}
                                   </b>
                                   <small className={x.signe_le ? 'cada-ok' : 'cada-attente'}>
-                                    {x.signe_le ? `Signée à ${hm(x.signe_le)}` : 'En attente de sa signature'} · par {x.asp_nom}
+                                    {etatCada(x)} · par {x.asp_nom}
                                   </small>
                                 </span>
                                 <button className="ds-btn text" onClick={() => void pdfCada(x)} aria-label={`PDF de la fiche CADA ${x.numero}`}>
@@ -362,6 +367,40 @@ export function EquipesOnglet(p: {
           );
         })
       )}
+
+      {(() => {
+        // Fiches CADA faites sans équipe d'annonce importée (ou dont l'équipe a été supprimée).
+        const equipesDuJour = new Set((fiches ?? []).flatMap((f) => f.equipes.map((e) => e.id)));
+        const libres = cada.filter((x) => !x.equipe_id || !equipesDuJour.has(x.equipe_id));
+        if (!libres.length) return null;
+        return (
+          <section className="eq-fiche cada-suivi" aria-label="Fiches CADA sans équipe">
+            <header>
+              <h2>Fiches CADA sans équipe</h2>
+              <small>
+                {libres.filter((x) => x.signe_le).length} signée(s) sur {libres.length} · remplies par les ASP sans équipe d’annonce importée
+              </small>
+            </header>
+            <ul>
+              {libres.map((x) => (
+                <li key={x.id}>
+                  <span>
+                    <b>
+                      n° {x.numero} · {x.annonceur_nom}
+                    </b>
+                    <small className={x.signe_le ? 'cada-ok' : 'cada-attente'}>
+                      {etatCada(x)} · {x.chantier} · par {x.asp_nom}
+                    </small>
+                  </span>
+                  <button className="ds-btn text" onClick={() => void pdfCada(x)} aria-label={`PDF de la fiche CADA ${x.numero}`}>
+                    PDF
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        );
+      })()}
 
       {importFiche && (
         <ImportFiche

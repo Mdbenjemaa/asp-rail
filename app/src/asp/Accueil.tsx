@@ -38,7 +38,7 @@ import { BandeauDemo } from '../demo/Bandeau';
 import { RecupererMissions } from '../sauvegarde/Recuperer';
 import { MonMateriel, RappelMateriel } from '../materiel/MonMateriel';
 import { MonEquipeAnnonce } from '../equipes/MonEquipe';
-import { RappelCada } from '../cada/Cada';
+import { CadaAccueil, RappelCada } from '../cada/Cada';
 
 interface AccueilProps {
   ctx: Ctx;
@@ -245,6 +245,7 @@ function AccueilMission(p: AccueilProps) {
         </div>
       )}
       {activite === 'asp' && <MonEquipeAnnonce onToast={p.ctx.onToast} cada={c && r ? { c, r } : null} />}
+      {activite === 'asp' && !chaine && <CadaAccueil onToast={p.ctx.onToast} cada={c && r ? { c, r } : null} />}
       {sessionPartage && (
         <section className="ds-card pt-carte" aria-label="Chantier partagé">
           <PanneauPartage ctx={p.ctx} activite={chaine ? 'chaine' : activite} onVoir={p.ctx.onVoirPoint} />

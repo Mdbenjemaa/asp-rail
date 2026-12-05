@@ -655,6 +655,16 @@ body:has(.modal-back) .ds-snack { pointer-events: none; }
 .cada-suivi ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .cada-suivi li { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); }
 .cada-suivi li > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.cada-pour { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 2px; }
+.cada-pour li { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); }
+.cada-pour li > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.cada-pour small { color: var(--muted); }
+.cada-sur-place { border: 1.5px solid var(--line); border-radius: 14px; padding: 8px 12px 12px; margin: 0 0 10px; display: grid; gap: 8px; }
+.cada-sur-place-tete { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.cada-sur-place .ds-hint { margin: 0; }
+.cada-sans-code, .cada-ajouts { display: grid; gap: 8px; margin: 0 0 12px; }
+.cada-accueil .ds-card { display: grid; gap: 10px; }
+.cada-accueil .ds-hint { margin: 0; }
 .cada-ok { color: var(--ok-ink, #15803d); font-weight: 700; }
 .cada-attente { color: var(--warn-ink, #92400e); font-weight: 700; }
 

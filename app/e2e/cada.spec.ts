@@ -53,8 +53,11 @@ test('fiche CADA (démo) : l’agent signe la fiche reçue ; l’ASP envoie une 
   const pour = envoi.getByRole('group', { name: 'Annonceurs qui reçoivent la fiche' });
   await expect(pour.getByLabel('Sam Diallo · Annonceur')).toBeChecked();
   await expect(pour.getByLabel('Nora Haddad · Doublon')).toBeChecked();
-  // Sans code d'accès : pas dans la liste.
+  // Sans code d'accès : pas dans la liste, mais elle peut signer sur le téléphone de l'ASP.
   await expect(pour).not.toContainText('Inès Morel');
+  await expect(envoi.getByRole('button', { name: 'Inès Morel : pas de code, signe sur ton téléphone' })).toBeVisible();
+  // Avec une équipe, pas de seconde carte « Fiche CADA » sur l'accueil.
+  await expect(page.getByRole('region', { name: 'Fiche CADA', exact: true })).toHaveCount(0);
   await expect(envoi.getByRole('button', { name: /^Envoyer à 3 annonceurs/ })).toBeDisabled();
   await signer(page, envoi.getByLabel('Cadre de signature'));
   await shot(page, '96-cada-envoyer');

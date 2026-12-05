@@ -146,7 +146,9 @@ export function ficheCadaPdf(f: FicheCada, entreprise?: { nom: string; logo: str
   // Pied : d'où vient la fiche.
   const pied = [
     `Fiche n° ${f.numero} remplie par l’ASP sur ASP Rail le ${quand(f.cree_le)}`,
-    f.signe_le ? `signée par l’annonceur sur son téléphone le ${quand(f.signe_le)}.` : 'en attente de la signature de l’annonceur.',
+    f.signe_le
+      ? `signée par l’annonceur sur ${f.sur_place ? 'le téléphone de l’ASP' : 'son téléphone'} le ${quand(f.signe_le)}.`
+      : 'en attente de la signature de l’annonceur.',
   ].join(', ');
   texte(pied, W / 2, 278, { taille: 7.5, align: 'center', couleur: MUTED, max: W - 28 });
   texte('Aide à l’annonce : le carnet CADA, l’AAn et les consignes locales priment.', W / 2, 283, { taille: 7.5, align: 'center', couleur: MUTED });

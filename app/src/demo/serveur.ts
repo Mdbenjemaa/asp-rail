@@ -218,7 +218,7 @@ const SIGNATURE_DEMO = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAPAAAABICA
 type FicheCadaDemo = {
   id: string; numero: number; equipe_id: string | null; membre_id: string | null; date: string; heure: string | null; chantier: string;
   ligne_de: string | null; ligne_a: string | null; colonnes: unknown[]; asp_nom: string; asp_signature: string; annonceur_nom: string;
-  annonceur_signature: string | null; signe_le: string | null; cree_le: string;
+  annonceur_signature: string | null; signe_le: string | null; sur_place?: boolean; cree_le: string;
 };
 const cadaEnvoyees: (FicheCadaDemo & { creeA: number; delai: number })[] = [];
 let cadaRecue: FicheCadaDemo | null = null;
@@ -327,24 +327,41 @@ export async function demoRpc(nom: string, corps: Record<string, unknown>, now =
       ch.retraits.set(id, { retire_le: iso(now), retire_motif: motif, retire_commentaire: com || null, retire_par: 'Agent démo' });
       return { ok: true };
     }
-    case 'asp_cada_envoyer': {
-      const e = equipesDemo(now).find((x) => x.id === corps.p_equipe);
+    case 'asp_cada_agents':
+      return { ok: true, agents: CANDIDATS_DEMO.map((c) => ({ id: c.id, nom: c.nom, planning: c.planning })) };
+    case 'asp_cada_remplir': {
+      const e = corps.p_equipe ? equipesDemo(now).find((x) => x.id === corps.p_equipe) : null;
+      if (corps.p_equipe && !e) return { ok: false, raison: 'acces' };
       const f = (corps.p_fiche ?? {}) as Record<string, unknown>;
-      const ids = Array.isArray(corps.p_membres) ? (corps.p_membres as string[]) : [];
-      if (!e) return { ok: false, raison: 'acces' };
-      const membres = ids.map((id) => e.membres.find((m) => m.id === id && !m.retire_le && m.code && !m.moi));
-      if (!ids.length || membres.some((m) => !m)) return { ok: false, raison: 'destinataire' };
-      const fiches = membres.map((m, k) => {
+      const liste = (v: unknown) => (Array.isArray(v) ? (v as string[]) : []);
+      const ids = liste(corps.p_membres);
+      const agents = liste(corps.p_agents).map((id) => CANDIDATS_DEMO.find((c) => c.id === id));
+      const surPlace = Array.isArray(corps.p_sur_place) ? (corps.p_sur_place as { nom?: string; signature?: string }[]) : [];
+      const membres = ids.map((id) => e?.membres.find((m) => m.id === id && !m.retire_le && m.code && !m.moi));
+      if (membres.some((m) => !m) || agents.some((a) => !a)) return { ok: false, raison: 'destinataire' };
+      if (!ids.length && !agents.length && !surPlace.length) return { ok: false, raison: 'donnees' };
+      if (surPlace.some((x) => !String(x.nom ?? '').trim() || !String(x.signature ?? '').startsWith('data:image/png;base64,'))) return { ok: false, raison: 'donnees' };
+      const date = e?.date ?? jourDemo(now, 0);
+      const base = (nomA: string, membre: string | null) => {
         numeroCada += 1;
-        const x = {
-          id: `demo-cada-${numeroCada}`, numero: numeroCada, equipe_id: e.id, membre_id: m!.id, date: e.date, heure: String(f.heure ?? '') || null,
-          chantier: String(f.chantier ?? e.chantier), ligne_de: (f.ligne_de as string) || null, ligne_a: (f.ligne_a as string) || null,
+        return {
+          id: `demo-cada-${numeroCada}`, numero: numeroCada, equipe_id: e?.id ?? null, membre_id: membre, date, heure: String(f.heure ?? '') || null,
+          chantier: String(f.chantier ?? e?.chantier ?? ''), ligne_de: (f.ligne_de as string) || null, ligne_a: (f.ligne_a as string) || null,
           colonnes: (f.colonnes as unknown[]) ?? [], asp_nom: 'Agent démo', asp_signature: String(f.asp_signature ?? SIGNATURE_DEMO),
-          annonceur_nom: m!.nom, annonceur_signature: null, signe_le: null, cree_le: iso(now), creeA: now, delai: 5_000 + k * 4_000,
+          annonceur_nom: nomA, annonceur_signature: null as string | null, signe_le: null as string | null, sur_place: false, cree_le: iso(now), creeA: now, delai: 0,
         };
+      };
+      const loin = [...membres.map((m) => ({ nom: m!.nom, membre: m!.id })), ...agents.map((a) => ({ nom: a!.nom, membre: null }))];
+      const fiches = loin.map((d, k) => {
+        const x = { ...base(d.nom, d.membre), delai: 5_000 + k * 4_000 };
         cadaEnvoyees.push(x);
-        return { numero: x.numero, annonceur: x.annonceur_nom };
+        return { numero: x.numero, annonceur: x.annonceur_nom, sur_place: false };
       });
+      for (const sp of surPlace) {
+        const x = { ...base(String(sp.nom).trim(), null), annonceur_signature: String(sp.signature), signe_le: iso(now), sur_place: true };
+        cadaEnvoyees.push(x);
+        fiches.push({ numero: x.numero, annonceur: x.annonceur_nom, sur_place: true });
+      }
       return { ok: true, fiches };
     }
     case 'asp_cada_mes_fiches': {

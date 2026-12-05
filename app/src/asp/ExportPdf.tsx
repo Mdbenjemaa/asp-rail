@@ -240,7 +240,7 @@ function versPng(c: HTMLCanvasElement): string {
 }
 
 /** Cadre où signer au doigt (ou à la souris). Rend l'image PNG du trait, ou null si le cadre est vide. */
-export function PadSignature({ onChange }: { onChange: (png: string | null) => void }) {
+export function PadSignature({ onChange, label = 'Cadre de signature' }: { onChange: (png: string | null) => void; label?: string }) {
   const ref = useRef<HTMLCanvasElement | null>(null);
   const dessin = useRef(false);
   const [vide, setVide] = useState(true);
@@ -270,7 +270,7 @@ export function PadSignature({ onChange }: { onChange: (png: string | null) => v
     <div className="ds-sig">
       <canvas
         ref={ref}
-        aria-label="Cadre de signature"
+        aria-label={label}
         onPointerDown={(e) => {
           const ctx = g();
           if (!ctx) return;
