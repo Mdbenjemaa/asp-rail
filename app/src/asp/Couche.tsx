@@ -31,6 +31,7 @@ import { PlanningScreen } from '../planning/Planning';
 import { GestesScreen, PosteEdit, PosteScreen } from '../chaine/PosteScreen';
 import { ArchiveEcran, ArchivesScreen, FeuilleCloture } from '../archive/Cloture';
 import { PhotosEcran } from '../archive/Photos';
+import { ChantierDocsEcran, DocumentsEcran, MonDossierEcran } from '../documents/Ecrans';
 import { useArchivees } from '../archive/missions';
 
 /** Écrans dont le contenu dépend de ce que l'entreprise a dans l'appli. */
@@ -68,7 +69,7 @@ export function Couche(p: {
         const hidden = k < top;
         const key = `${k}-${v.k}-${'id' in v ? v.id : ''}`;
         // Mission clôturée : son archive (lecture seule) s'ouvre à la place de l'écran de saisie.
-        const idVue = v.k !== 'cloture' && v.k !== 'archive' && 'id' in v && typeof v.id === 'string' ? v.id : null;
+        const idVue = v.k !== 'cloture' && v.k !== 'archive' && v.k !== 'doc-chantier' && 'id' in v && typeof v.id === 'string' ? v.id : null;
         const archivee = idVue ? archivees.get(idVue) : undefined;
         if (idVue && archivee) return <ArchiveEcran key={key} type={archivee} id={idVue} ctx={ctx} hidden={hidden} />;
         if (!permis(v, modules))
@@ -138,6 +139,12 @@ export function Couche(p: {
             return <ArchivesScreen key={key} ctx={ctx} hidden={hidden} />;
           case 'photos':
             return <PhotosEcran key={key} type={v.type} id={v.id} ctx={ctx} hidden={hidden} />;
+          case 'documents':
+            return <DocumentsEcran key={key} ctx={ctx} hidden={hidden} />;
+          case 'doc-chantier':
+            return <ChantierDocsEcran key={key} id={v.id} ctx={ctx} hidden={hidden} />;
+          case 'mon-dossier':
+            return <MonDossierEcran key={key} ctx={ctx} hidden={hidden} />;
           case 'cas':
             return (
               <CasScreen

@@ -690,6 +690,8 @@ export function MenuSheet(p: {
   onSignalerErreur: () => void;
   /** Message bref en haut de l'écran. */
   onToast: (t: string) => void;
+  /** Sac à documents des chantiers et dossier personnel. */
+  onDocuments: () => void;
   onClose: () => void;
 }) {
   const [taille, setTaille] = useState<Taille>(lireTaille);
@@ -743,6 +745,11 @@ export function MenuSheet(p: {
       <button className="menu-row" onClick={p.onSignaler}>
         <Icon name="alert" size={20} />
         <span>Signaler une anomalie</span>
+        <Icon name="right" size={18} />
+      </button>
+      <button className="menu-row" onClick={p.onDocuments}>
+        <Icon name="file" size={20} />
+        <span>Documents (chantiers, mon dossier)</span>
         <Icon name="right" size={18} />
       </button>
       <button className="menu-row" onClick={() => setMateriel(true)}>

@@ -16,6 +16,8 @@ import { SESSION_DEMO } from './serveur';
 import { oublierMateriel } from '../materiel/materiel';
 import { oublierCada } from '../cada/cada';
 import { oublierEquipe } from '../equipes/monEquipe';
+import { oublierDocuments } from '../documents/stock';
+import { remettreDocsDemo } from './documents';
 
 const INSTALLEE = 'asp-demo-installee';
 export const ID_DEMO = { chantier: 'demo-chantier', pn: 'demo-pn', lam: 'demo-lam' } as const;
@@ -89,6 +91,8 @@ export async function quitterDemo(): Promise<void> {
   oublierMateriel();
   oublierCada();
   oublierEquipe();
+  oublierDocuments();
+  remettreDocsDemo();
   try {
     localStorage.removeItem(INSTALLEE);
   } catch {

@@ -165,3 +165,26 @@ p.adm-gros-code { text-align: center; padding: 14px; border-radius: 16px; backgr
   .eq-membres li { grid-template-columns: auto minmax(0, 1fr); }
   .eq-membres li .eq-code { grid-column: 1 / -1; }
 }
+
+/* ---------- Documents : sacs des chantiers, dossiers des agents ---------- */
+.adm-docs { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 8px; }
+.adm-doc { border-radius: 14px; background: var(--surface-2); overflow: hidden; }
+.adm-doc.ouvert { outline: 2px solid var(--line-strong, rgba(0, 0, 0, 0.12)); }
+.adm-doc-tete { width: 100%; display: flex; align-items: center; gap: 10px; padding: 12px; background: none; border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.adm-doc-txt { flex: 1; min-width: 0; display: grid; gap: 3px; }
+.adm-doc-txt b { font-size: 15px; }
+.adm-doc-txt small { color: var(--muted); font-size: 13px; line-height: 1.35; }
+.adm-doc-tete .adm-pastille { flex: none; white-space: nowrap; }
+.adm-doc-detail { display: grid; gap: 10px; padding: 0 12px 12px; }
+.adm-doc-detail h4 { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
+.adm-doc-detail .adm-lignes li { background: var(--surface); }
+.adm-doc-detail .ds-btn.text { justify-self: start; }
+.adm-pas-lu { font-size: 14.5px; line-height: 1.45; }
+small.adm-rouge, .adm-lignes small.adm-rouge { color: #b91c1c; font-weight: 700; }
+small.adm-orange, .adm-lignes small.adm-orange { color: #b45309; font-weight: 700; }
+.adm-deux { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.adm-deux > span { display: grid; gap: 6px; min-width: 0; }
+.adm-lignes li .adm-lien { min-width: 0; overflow-wrap: anywhere; }
+.adm-doc .adm-pastille.gris { background: var(--surface); }
+.adm-dossier li { flex-direction: column; gap: 3px; }
+.adm-dossier small { white-space: normal; }

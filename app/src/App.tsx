@@ -1045,6 +1045,10 @@ onToast={showToast}
             setTab('carte');
             openSignaler('appli');
           }}
+          onDocuments={() => {
+            setPanel('none');
+            setPile((x) => [...x, { k: 'documents' }]);
+          }}
           onClose={() => setPanel('none')}
         />
       )}

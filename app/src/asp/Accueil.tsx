@@ -24,6 +24,7 @@ import { AccueilPn } from '../pn/AccueilPn';
 import { CartePlanning, type ActivitePlanning } from '../planning/Planning';
 import { Annonce, Bascule, Etat } from './kit';
 import { CaseCalcul, CaseMemo, CaseOu, CaseQuiz, QuestionDuJour } from './Widgets';
+import { LigneDocuments } from '../documents/Ecrans';
 import { enregistrer, useActif, useChantiers } from './store';
 import { InterventionRapide } from './Deroule';
 import { PanneauPartage } from '../partage/Panneau';
@@ -202,6 +203,7 @@ function AccueilGeneral(p: AccueilProps) {
         })}
       </div>
       {modules.planning && <CartePlanning ctx={p.ctx} activite={derniere} onPreparer={preparer} />}
+      <LigneDocuments ctx={p.ctx} />
       <LienArchives ctx={p.ctx} />
       <p className="ds-foot">Aide à la préparation, jamais une référence de sécurité : le carnet CADA, l’AAn, les dépêches et les consignes locales priment.</p>
     </main>
@@ -352,6 +354,7 @@ function AccueilMission(p: AccueilProps) {
         </>
       )}
       <MonMateriel metier={chaine ? 'chaine' : activite} onToast={p.ctx.onToast} />
+      <LigneDocuments ctx={p.ctx} />
     </main>
   );
 }

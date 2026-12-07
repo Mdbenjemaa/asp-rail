@@ -12,6 +12,8 @@ import { initiales, jourHeure, partagerCode, quand, type Teinte } from './commun
 import { Pastille } from './Pastille';
 import { codeActif, depuis, enLigne, statutAgent, termine, type Code, type DonneesAdmin, type Statut } from './donnees';
 import { sb } from './client';
+import { effacerDossierAgent, type DocumentAdmin } from './docs';
+import { DossierAgent } from './Documents';
 import { ExportHeures } from './Export';
 
 const DUREES: [number | null, string][] = [
@@ -44,6 +46,9 @@ interface Props {
   setCreer: (v: boolean) => void;
   /** Ouvre le matériel : une fiche, ou l'attribution à un agent. */
   onMateriel: (o: { id?: string; agent?: string }) => void;
+  /** Dossier personnel : qui dépose (adresse de l'admin), et mise à jour des documents affichés. */
+  par: string;
+  majDocuments: (f: (x: DocumentAdmin[]) => DocumentAdmin[]) => void;
 }
 
 export function Agents(p: Props) {
@@ -135,6 +140,7 @@ export function Agents(p: Props) {
           onClose={() => setFiche(null)}
           onMsg={p.onMsg}
           onMateriel={p.onMateriel}
+          dossier={<DossierAgent c={ouverte} d={d} now={p.now} par={p.par} entreprise={p.entreprise.id} onMsg={p.onMsg} majDocuments={p.majDocuments} />}
           onMaj={maj}
           onSupprime={() => {
             p.majCodes((cur) => cur.filter((x) => x.id !== ouverte.id));
@@ -241,7 +247,17 @@ function NouvelAgent(p: { entreprise: { id: string }; onClose: () => void; onMsg
   );
 }
 
-function FicheAgent(p: { c: Code; d: DonneesAdmin; now: number; onClose: () => void; onMsg: (m: string) => void; onMateriel: Props['onMateriel']; onMaj: (c: Code) => void; onSupprime: () => void }) {
+function FicheAgent(p: {
+  c: Code;
+  d: DonneesAdmin;
+  now: number;
+  onClose: () => void;
+  onMsg: (m: string) => void;
+  onMateriel: Props['onMateriel'];
+  dossier: React.ReactNode;
+  onMaj: (c: Code) => void;
+  onSupprime: () => void;
+}) {
   const { c, d, now } = p;
   const s = statutAgent(c, d, now);
   const actif = codeActif(c, now);
@@ -273,7 +289,9 @@ function FicheAgent(p: { c: Code; d: DonneesAdmin; now: number; onClose: () => v
     );
   };
   const supprimer = async () => {
-    if (!window.confirm(`Supprimer le code de ${c.nom} ? Il ne pourra plus servir.`)) return;
+    if (!window.confirm(`Supprimer le code de ${c.nom} ? Il ne pourra plus servir, et son dossier personnel sera effacé.`)) return;
+    // Les fichiers du dossier d'abord (les lignes partent avec le code).
+    await effacerDossierAgent(c.id);
     const { error } = await sb().from('asp_codes').delete().eq('id', c.id);
     if (error) return p.onMsg('Suppression impossible.');
     p.onMsg(`Code de ${c.nom} supprimé.`);
@@ -334,6 +352,8 @@ function FicheAgent(p: { c: Code; d: DonneesAdmin; now: number; onClose: () => v
         <button className="ds-btn wide" onClick={() => p.onMateriel({ agent: c.id })}>
           <Icon name="tool" size={18} /> Attribuer du matériel
         </button>
+
+        {p.dossier}
 
         <h3 className="adm-sous-titre">Téléphones ({tel.length})</h3>
         {!tel.length ? (

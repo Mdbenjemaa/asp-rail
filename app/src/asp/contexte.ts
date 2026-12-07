@@ -46,7 +46,10 @@ export type Vue =
   | { k: 'cloture'; type: TypeMission; id: string }
   | { k: 'archive'; type: TypeMission; id: string }
   | { k: 'archives' }
-  | { k: 'photos'; type: TypeMission; id: string };
+  | { k: 'photos'; type: TypeMission; id: string }
+  | { k: 'documents' }
+  | { k: 'doc-chantier'; id: string }
+  | { k: 'mon-dossier' };
 
 export type EtapePn = 'role' | 'pn' | 'equipement' | 'chantier';
 export type EtapeLam = 'type' | 'lieu' | 'detail' | 'chantier';

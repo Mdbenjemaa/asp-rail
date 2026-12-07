@@ -263,3 +263,26 @@
 .ph-carte figcaption { display: flex; flex-direction: column; gap: 8px; padding: 12px var(--pad-card) 6px; }
 .ph-titre { font-size: 15px; }
 .ph-carte .ds-btn.text { align-self: flex-start; padding: 0 4px; }
+
+/* ---------- Documents : sacs des chantiers, mon dossier, lecteur ---------- */
+.doc-pastille { flex: none; padding: 3px 9px; border-radius: 999px; background: var(--warn-bg, #fef3c7); color: var(--warn-ink, #92400e); font-size: 13px; white-space: nowrap; }
+.doc-pastille.rouge { background: var(--err-bg, #fee2e2); color: var(--err-ink, #b91c1c); }
+.doc-alerte { display: flex; gap: 10px; align-items: flex-start; margin: 12px 0 0; padding: 12px 14px; border-radius: 16px; background: var(--warn-bg, #fef3c7); color: var(--warn-ink, #92400e); font-size: 15px; font-weight: 600; line-height: 1.4; }
+.doc-alerte > svg { flex: none; margin-top: 1px; }
+.doc-etat { margin-top: 0; }
+.doc-etat .ds-btn.text, .doc-intro .ds-btn.text { min-height: 32px; padding: 0 4px; }
+.doc-intro { margin-top: 0; }
+.doc-vide { padding: 4px var(--pad-card) 12px; }
+.doc-suivre { margin: 12px 0 4px; }
+.doc-suivre .asp-toggle { padding: 12px var(--pad-card); }
+.doc-accueil { margin-top: 14px; }
+.doc-fichier { margin: 16px 0 12px; display: flex; flex-direction: column; gap: 10px; }
+.doc-fichier-btns { display: grid; grid-template-columns: 1fr; gap: 8px; }
+.doc-choisi { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 600; word-break: break-all; }
+.lect-pdf { display: contents; }
+.lect-page { width: 100%; max-width: 900px; background: #fff; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35); flex: none; }
+.lect-page canvas { display: block; width: 100%; height: auto; }
+.apercu-pages.grand .lect-page { width: 200%; max-width: none; }
+.lect-image { display: block; width: 100%; max-width: 900px; height: auto; background: #fff; }
+.apercu-pages.grand .lect-image { width: 200%; max-width: none; flex: none; }
+.lect-lu { display: inline-flex; align-items: center; justify-content: center; gap: 6px; color: #b8f0c8 !important; font-weight: 600; }

@@ -7,6 +7,7 @@ import type { Activite } from '../partage/session';
 import { sb } from './client';
 import { dateLocale, echeanceDe, fmtDate, retourEnRetard, texteEcheance, type Materiel } from '../materiel/materiel';
 import { NOM_MOTIF, titreDate, type Motif } from '../equipes/equipes';
+import { alertesDocuments, toutesLignes, type DocChantierAdmin, type DocumentAdmin } from './docs';
 
 export interface Code {
   id: string;
@@ -119,15 +120,25 @@ export interface DonneesAdmin {
   journal: JournalAdmin[];
   appels: AppelAdmin[];
   partages: PartageAdmin[];
+  /** Sacs à documents des chantiers, et documents en place (chantiers et dossiers des agents). */
+  docChantiers: DocChantierAdmin[];
+  documents: DocumentAdmin[];
   lu: number;
 }
 
-export const VIDE: DonneesAdmin = { codes: [], materiel: [], eqJournal: [], appareils: [], sessions: [], presences: [], journal: [], appels: [], partages: [], lu: 0 };
+export const VIDE: DonneesAdmin = { codes: [], materiel: [], eqJournal: [], appareils: [], sessions: [], presences: [], journal: [], appels: [], partages: [], docChantiers: [], documents: [], lu: 0 };
 
 /** Tout ce que montre l'espace administrateur pour une entreprise. Lève une erreur si les codes sont illisibles. */
 export async function chargerDonnees(entreprise: string): Promise<DonneesAdmin> {
   const s = sb();
   const quinze = new Date(Date.now() - 14 * 86_400_000).toISOString();
+  // Documents : tables absentes tant que la migration n'est pas passée, d'où les listes vides en cas d'erreur.
+  const docs = Promise.all([
+    s.from('asp_doc_chantiers').select('*').eq('entreprise_id', entreprise).order('cree_le', { ascending: false }).limit(500),
+    toutesLignes<DocumentAdmin>((de, a) => s.from('asp_documents').select('*').eq('entreprise_id', entreprise).is('retire_le', null).order('cree_le', { ascending: false }).range(de, a)).catch(
+      () => [] as DocumentAdmin[],
+    ),
+  ]);
   const [c, a, se, mat, eqj] = await Promise.all([
     s.from('asp_codes').select('*').eq('entreprise_id', entreprise).order('cree_le', { ascending: false }),
     s.from('asp_appareils').select('*').order('dernier', { ascending: false }),
@@ -155,6 +166,7 @@ export async function chargerDonnees(entreprise: string): Promise<DonneesAdmin> 
         s.from('asp_partages').select('id, session_id, activite, nom, entreprise, maj, donnees').in('session_id', sid).order('maj', { ascending: false }),
       ])
     : [vide, vide, vide, vide];
+  const [dc, documents] = await docs;
   return {
     codes,
     materiel: mat.error ? [] : ((mat.data ?? []) as unknown as MaterielAdmin[]),
@@ -165,6 +177,8 @@ export async function chargerDonnees(entreprise: string): Promise<DonneesAdmin> 
     journal: j.error ? [] : ((j.data ?? []) as JournalAdmin[]),
     appels: ap.error ? [] : ((ap.data ?? []) as AppelAdmin[]).map((x) => ({ ...x, reponses: x.reponses ?? [] })),
     partages: pa.error ? [] : ((pa.data ?? []) as PartageAdmin[]),
+    docChantiers: dc.error ? [] : ((dc.data ?? []) as DocChantierAdmin[]),
+    documents,
     lu: Date.now(),
   };
 }
@@ -250,6 +264,8 @@ export interface Alerte {
   materiel?: string;
   /** Changement d'équipe : le jour à ouvrir (AAAA-MM-JJ). */
   equipe?: string;
+  /** Document de chantier : le sac à ouvrir. */
+  docChantier?: string;
 }
 
 export interface Resume {
@@ -299,6 +315,8 @@ export function resumer(d: DonneesAdmin, now: number): Resume {
     if (j.vu_le) continue;
     alertes.push({ niveau: 2, texte: texteJournal(j), equipe: j.date });
   }
+  // Documents : habilitations et accès aux emprises périmés ou à renouveler, documents de chantier périmés.
+  alertes.push(...alertesDocuments(d.docChantiers, d.documents, d.codes, now));
   alertes.sort((a, b) => a.niveau - b.niveau);
   return {
     enPoste: new Set(pres.filter((p) => p.niveau === 'en-place').map((p) => p.code_id ?? p.appareil)).size,

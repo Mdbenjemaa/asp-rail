@@ -9,7 +9,7 @@ import { heure, jourHeure, TEINTE_NIVEAU } from './commun';
 import { Pastille } from './Pastille';
 import { bilan, ouverte, presencesActuelles, resumer, type DonneesAdmin } from './donnees';
 
-export type Aller = (o: { onglet: 'agents' | 'chantiers' | 'materiel'; id?: string; creer?: boolean; agent?: string; equipes?: string }) => void;
+export type Aller = (o: { onglet: 'agents' | 'chantiers' | 'materiel'; id?: string; creer?: boolean; agent?: string; equipes?: string; docs?: string }) => void;
 
 export function Tableau({ d, now, aller }: { d: DonneesAdmin; now: number; aller: Aller }) {
   const [tout, setTout] = useState(false);
@@ -47,7 +47,7 @@ export function Tableau({ d, now, aller }: { d: DonneesAdmin; now: number; aller
           <ul className="adm-alertes">
             {r.alertes.map((a, i) => (
               <li key={i} className={a.niveau === 1 ? 'urgent' : ''}>
-                <button onClick={() => (a.session ? aller({ onglet: 'chantiers', id: a.session }) : a.code ? aller({ onglet: 'agents', id: a.code }) : a.materiel ? aller({ onglet: 'materiel', id: a.materiel }) : a.equipe ? aller({ onglet: 'agents', equipes: a.equipe }) : undefined)}>
+                <button onClick={() => (a.session ? aller({ onglet: 'chantiers', id: a.session }) : a.code ? aller({ onglet: 'agents', id: a.code }) : a.materiel ? aller({ onglet: 'materiel', id: a.materiel }) : a.equipe ? aller({ onglet: 'agents', equipes: a.equipe }) : a.docChantier ? aller({ onglet: 'chantiers', docs: a.docChantier }) : undefined)}>
                   <Icon name={a.niveau === 1 ? 'alert' : 'clock'} size={20} />
                   <span>{a.texte}</span>
                 </button>

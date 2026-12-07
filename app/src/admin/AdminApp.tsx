@@ -16,6 +16,7 @@ import { entrepriseChoisie, type Role } from './client';
 import { chargerDonnees, VIDE, type DonneesAdmin } from './donnees';
 import { EntrepriseOnglet } from './Entreprise';
 import { Tableau, type Aller } from './Tableau';
+import { DocumentsChantiers } from './Documents';
 import './admin.css';
 
 /** Dernière entreprise choisie dans l'espace administrateur. */
@@ -46,6 +47,9 @@ export function AdminApp(p: { role: Role; msg: string | null; setMsg: (m: string
   const [chantierCreer, setChantierCreer] = useState(false);
   const [materielFiche, setMaterielFiche] = useState<string | null>(null);
   const [materielCreer, setMaterielCreer] = useState<string | true | null>(null);
+  /** Onglet Chantiers : les chantiers partagés, ou les sacs à documents. */
+  const [vueChantiers, setVueChantiers] = useState<'partages' | 'documents'>('partages');
+  const [sacFiche, setSacFiche] = useState<string | null>(null);
   /** Onglet Agents : la liste des agents, ou les équipes d'annonce (fiches importées) d'un jour. */
   const [vueAgents, setVueAgents] = useState<'agents' | 'equipes'>('agents');
   const [jourEquipes, setJourEquipes] = useState(() => {
@@ -101,12 +105,17 @@ export function AdminApp(p: { role: Role; msg: string | null; setMsg: (m: string
     } else if (o.onglet === 'materiel') {
       setMaterielFiche(o.id ?? null);
       setMaterielCreer(o.creer ? (o.agent ?? true) : null);
+    } else if (o.docs) {
+      setVueChantiers('documents');
+      setSacFiche(o.docs);
     } else {
+      setVueChantiers('partages');
       setChantierFiche(o.id ?? null);
       setChantierCreer(!!o.creer);
     }
   };
-  const titre = ONGLETS.find((o) => o[0] === onglet)![3];
+  const majDocuments = (f: (x: DonneesAdmin['documents']) => DonneesAdmin['documents']) => setD((x) => ({ ...x, documents: f(x.documents) }));
+  const titre = onglet === 'chantiers' && vueChantiers === 'documents' ? 'Documents des chantiers' : ONGLETS.find((o) => o[0] === onglet)![3];
 
   return (
     <div className="adm">
@@ -158,10 +167,35 @@ export function AdminApp(p: { role: Role; msg: string | null; setMsg: (m: string
             creer={agentCreer}
             setCreer={setAgentCreer}
             onMateriel={(o) => aller({ onglet: 'materiel', id: o.id, creer: !o.id, agent: o.agent })}
+            par={p.role.email}
+            majDocuments={majDocuments}
           />
           )}
           </>
         ) : onglet === 'chantiers' ? (
+          <>
+          <div className="ds-seg adm-vue" role="radiogroup" aria-label="Chantiers partagés ou documents">
+            <button role="radio" aria-checked={vueChantiers === 'partages'} onClick={() => setVueChantiers('partages')}>
+              Chantiers partagés
+            </button>
+            <button role="radio" aria-checked={vueChantiers === 'documents'} onClick={() => setVueChantiers('documents')}>
+              Documents
+            </button>
+          </div>
+          {vueChantiers === 'documents' ? (
+            <DocumentsChantiers
+              key={ent.id}
+              entreprise={ent}
+              d={d}
+              now={now}
+              par={p.role.email}
+              onMsg={setMsg}
+              majChantiers={(f) => setD((x) => ({ ...x, docChantiers: f(x.docChantiers) }))}
+              majDocuments={majDocuments}
+              fiche={sacFiche}
+              setFiche={setSacFiche}
+            />
+          ) : (
           <Chantiers
             key={ent.id}
             entreprise={ent}
@@ -175,6 +209,8 @@ export function AdminApp(p: { role: Role; msg: string | null; setMsg: (m: string
             creer={chantierCreer}
             setCreer={setChantierCreer}
           />
+          )}
+          </>
         ) : onglet === 'materiel' ? (
           <MaterielOnglet
             key={ent.id}
@@ -226,6 +262,7 @@ export function AdminApp(p: { role: Role; msg: string | null; setMsg: (m: string
               setOnglet(v);
               setAgentFiche(null);
               setChantierFiche(null);
+              setSacFiche(null);
               setAgentCreer(false);
               setChantierCreer(false);
             }}
