@@ -644,8 +644,11 @@ export default function App() {
   useEffect(() => setUpdateGate({ busy: updateBusy, idle: updateIdle }), [updateBusy, updateIdle]);
 
   const here = useMemo<Here | null>(
-    () => (chosen && herePk !== null ? { code: chosen.code, pk: herePk, ligneNom: manifest?.lines[chosen.code]?.n ?? null } : null),
-    [chosen, herePk, manifest],
+    () =>
+      chosen && herePk !== null && res
+        ? { code: chosen.code, pk: herePk, ligneNom: manifest?.lines[chosen.code]?.n ?? null, at: res.fix.time, manuel: res.mode === 'manuel' }
+        : null,
+    [chosen, herePk, manifest, res],
   );
   const ctx: Ctx = {
     manifest,

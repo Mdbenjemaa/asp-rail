@@ -19,6 +19,12 @@ const PATHS: Record<string, ReactNode> = {
   ),
   book: <path d="M5 5a2 2 0 0 1 2-2h12v15H7a2 2 0 0 0-2 2zM5 20a2 2 0 0 0 2 2h12v-4M9 7.5h6" {...STROKE} />,
   plus: <path d="M12 5v14M5 12h14" {...STROKE} strokeWidth={2.6} />,
+  camera: (
+    <>
+      <path d="M3.5 8.5a2 2 0 0 1 2-2h2.4l1.6-2.2h5l1.6 2.2h2.4a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z" {...STROKE} />
+      <circle cx="12" cy="13" r="3.6" {...STROKE} />
+    </>
+  ),
   share: <path d="M12 3.5v11M7.8 7.7 12 3.5l4.2 4.2M5.5 12.5v6a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-6" {...STROKE} />,
   check: <path d="M5 12.6 9.6 17 19 7.5" {...STROKE} strokeWidth={2.6} />,
   edit: <path d="M4.5 19.5h3.8L19 8.8 15.2 5 4.5 15.7zM13.4 6.8l3.8 3.8" {...STROKE} />,

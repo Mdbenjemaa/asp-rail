@@ -30,6 +30,7 @@ import { OrdreScreen } from '../pn/OrdreScreen';
 import { PlanningScreen } from '../planning/Planning';
 import { GestesScreen, PosteEdit, PosteScreen } from '../chaine/PosteScreen';
 import { ArchiveEcran, ArchivesScreen, FeuilleCloture } from '../archive/Cloture';
+import { PhotosEcran } from '../archive/Photos';
 import { useArchivees } from '../archive/missions';
 
 /** Écrans dont le contenu dépend de ce que l'entreprise a dans l'appli. */
@@ -135,6 +136,8 @@ export function Couche(p: {
             return <ArchiveEcran key={key} type={v.type} id={v.id} ctx={ctx} hidden={hidden} />;
           case 'archives':
             return <ArchivesScreen key={key} ctx={ctx} hidden={hidden} />;
+          case 'photos':
+            return <PhotosEcran key={key} type={v.type} id={v.id} ctx={ctx} hidden={hidden} />;
           case 'cas':
             return (
               <CasScreen

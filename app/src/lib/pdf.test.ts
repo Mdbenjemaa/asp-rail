@@ -17,6 +17,11 @@ import { planSituation, rayonPour } from './plan';
 const doc = JSON.parse(readFileSync(new URL('../../public/data/lines/830000.json', import.meta.url), 'utf8')) as LineDoc;
 /** Signature de test : PNG 1 × 1. */
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+/** Photos de test : JPEG 64 × 48 (paysage) et 36 × 48 (portrait). */
+const JPEG_PAYSAGE =
+  '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAoHBwgHBgoICAgLCgoLDhgQDg0NDh0VFhEYIx8lJCIfIiEmKzcvJik0KSEiMEExNDk7Pj4+JS5ESUM8SDc9Pjv/2wBDAQoLCw4NDhwQEBw7KCIoOzs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozv/wAARCAAwAEADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDm6KK9NrbOM4/s3k9zm5r9bbW8n3ObBYL61ze9a1ul9zzKivTaK8L/AFv/AOnH/k3/ANqd/wDYv/Tz8P8AgnmVFem0Uf63/wDTj/yb/wC1D+xf+nn4f8E8yor02vPNT/5Ct3/13f8A9CNezlGd/wBpTlD2fLZX3v8AojixmB+rRT5r38v+CVa9NrzKvTa8bi//AJcf9vf+2nbkv/Lz5fqFFFFfCn0AUUUUAFeean/yFbv/AK7v/wChGvQ6881P/kK3f/Xd/wD0I19nwj/Hq+i/M8POf4cfUq1u/wDCXah/zxtv++W/xrCor7bE4LD4q3toKVtr+Z4VKvUpX5Ha5u/8JdqH/PG2/wC+W/xo/wCEu1D/AJ423/fLf41hUVyf2Ll//PpG317E/wA7N3/hLtQ/5423/fLf40f8JdqH/PG2/wC+W/xrCoo/sXL/APn0g+vYn+dm7/wl2of88bb/AL5b/GsaeZri4kncANI5cgdMk5qOiunDYDDYVt0YKLfYyq4irVVpyuf/2Q==';
+const JPEG_PORTRAIT =
+  '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAoHBwgHBgoICAgLCgoLDhgQDg0NDh0VFhEYIx8lJCIfIiEmKzcvJik0KSEiMEExNDk7Pj4+JS5ESUM8SDc9Pjv/2wBDAQoLCw4NDhwQEBw7KCIoOzs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozv/wAARCAAwACQDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDm6KK9NrbOM4/s3k9zm5r9bbW8n3ObBYL61ze9a1ul9zzKivTawvF3/IKi/wCu4/8AQWrzcFxP9axEKPsrcztfmv8AodVfKvZU3Pnvby/4Jx9FFFfXHihXpteZV6bXw3F//Lj/ALe/9tPfyX/l58v1CsLxd/yCov8AruP/AEFq3awvF3/IKi/67j/0Fq+byX/kYUvU9THf7tP0OPooor9dPjArd/4S7UP+eNt/3y3+NYVFcuJwWHxVvbQUrbX8zalXqUr8jtc3f+Eu1D/njbf98t/jVTUddutTt1gnjiVVfeCgIOcEdz71m0VhSyrBUpqpTppNbM0ni684uMpNphRRRXonKf/Z';
 const info: InfoExport = { agent: 'Moo Test', signature: PNG, signeA: new Date(2026, 10, 25, 10, 20).getTime(), cree: new Date(2026, 10, 25, 10, 25) };
 
 async function contenu(f: File) {
@@ -181,6 +186,23 @@ describe('PDF', () => {
     const txt = await contenu(f);
     for (const x of ['Dossier de fin de mission', 'Dossier de fin de mission', 'cl', 'Horaires', 'Trains annonc', 'Plateforme', 'Check-lists', 'Plan de situation', 'Responsable du chantier', 'Dossier de cl']) expect(txt, x).toContain(x);
     expect(txt).toContain('25/11/2026 ');
+  });
+
+  it('dossier de fin de mission avec photos : une partie Photos avant les signatures, légende et commentaire sous chacune', async () => {
+    const t = (h: number, m: number) => new Date(2026, 10, 25, h, m).getTime();
+    const c = { ...nouveauChantier(), nom: 'Traverses', date: '2026-11-25', ligne: '830000', pkDebut: 47.4, pkFin: 47.5, responsable: 'M. Durand' };
+    const photos = [
+      { jpeg: new Uint8Array(Buffer.from(JPEG_PAYSAGE, 'base64')), w: 64, h: 48, titre: 'Photo 1 · 22:15 · Ligne 830 000 · PK 47+450', commentaire: 'Traverses posees voie 1' },
+      { jpeg: new Uint8Array(Buffer.from(JPEG_PORTRAIT, 'base64')), w: 36, h: 48, titre: 'Photo 2 · 23:02', commentaire: '' },
+    ];
+    const sans = await contenu(dossierChantierPdf(c, calculChantier(c), { ...info, cloture: t(5, 20) }, doc));
+    expect(sans).not.toContain('(Photos \\(');
+    const avec = await contenu(dossierChantierPdf(c, calculChantier(c), { ...info, cloture: t(5, 20), photos }, doc));
+    const images = (x: string) => x.match(/\/Subtype \/Image/g)?.length ?? 0;
+    expect(images(avec)).toBe(images(sans) + 2);
+    expect(avec.match(/\/DCTDecode/g)?.length).toBe(2); // les photos gardées en JPEG, sans être recompressées
+    for (const x of ['Photos \\(2\\)', 'Photo 1', 'PK 47+450', 'Traverses posees voie 1', 'Photo 2', '23:02']) expect(avec, x).toContain(x);
+    expect(avec.indexOf('Photos \\(2\\)')).toBeLessThan(avec.lastIndexOf('Responsable du chantier'));
   });
 
   it('journal PN en dossier de clôture : bandeau « clôturé le »', async () => {

@@ -14,6 +14,7 @@ import { TYPE_MISSION_LABEL, type TypeMission } from './cloture';
 import { fichierDossier, useDossiers, type Dossier } from './dossiers';
 import { envoyerDossier } from './envoi';
 import { cloturer, preparation, trouver, useACloturer } from './missions';
+import { cleMission, MAX_PHOTOS_DOSSIER, usePhotos } from '../lib/photos';
 
 const ICONE: Record<TypeMission, 'vest' | 'tracks' | 'train' | 'flag'> = { asp: 'vest', pn: 'tracks', lam: 'train', chaine: 'flag' };
 const quand = (t: number) => `${new Date(t).toLocaleDateString('fr-FR')} à ${new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`;
@@ -27,6 +28,8 @@ function etatEnvoi(d: Dossier, entreprise: string | null): { texte: string; clas
 /** Feuille de clôture : le dossier PDF complet, signé, téléchargé ; puis la mission est archivée. */
 export function FeuilleCloture(p: { type: TypeMission; id: string; ctx: Ctx; onClose: () => void }) {
   const ent = useEntreprise();
+  const photos = usePhotos(cleMission(p.type, p.id));
+  const nPhotos = Math.min(photos?.length ?? 0, MAX_PHOTOS_DOSSIER);
   const prep = useMemo(() => {
     const u = trouver(p.type, p.id);
     return u && !u.x.cloture ? preparation(u) : null;
@@ -39,7 +42,7 @@ export function FeuilleCloture(p: { type: TypeMission; id: string; ctx: Ctx; onC
       docId={prep.docId}
       defautNom={prep.defautNom}
       second={prep.second}
-      intro={`${prep.intro} Après le téléchargement, la mission est archivée et verrouillée${ent ? ` ; une copie part à ${ent.nom}` : ''}.`}
+      intro={`${prep.intro}${nPhotos ? ` ${nPhotos > 1 ? `Tes ${nPhotos} photos sont ajoutées` : 'Ta photo est ajoutée'} avant les signatures.` : ''} Après le téléchargement, la mission est archivée et verrouillée${ent ? ` ; une copie part à ${ent.nom}` : ''}.`}
       bouton="Clôturer et télécharger"
       cloture
       preparer={prep.preparer}

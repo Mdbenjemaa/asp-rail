@@ -248,3 +248,18 @@
 .asp-code.role-asp { background: #13305c; font-size: 13px; }
 .asp-code.role-sentinelle { background: #7c3aed; }
 .asp-code.role-repetiteur { background: #14b8a6; }
+
+/* ---------- Photos pour le dossier de fin de mission ---------- */
+.ph-compte { min-width: 26px; height: 26px; padding: 0 8px; border-radius: 999px; background: var(--brand); color: var(--brand-ink); display: inline-flex; align-items: center; justify-content: center; font-size: 14px; }
+.ph-intro { margin-top: 0; }
+.ph-gps { display: flex; gap: 10px; align-items: flex-start; margin: 14px 0 0; padding: 12px 14px; border-radius: 16px; background: var(--surface-2); color: var(--muted); font-size: 14.5px; line-height: 1.45; }
+.ph-gps > svg { flex: none; margin-top: 1px; }
+.ph-gps.ok { color: var(--ink); background: var(--brand-soft); }
+.ph-gps .ds-btn.text { min-height: 32px; padding: 0 4px; font-size: 14.5px; }
+.ph-actions { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
+.ph-liste { display: flex; flex-direction: column; gap: 14px; }
+.ph-carte { margin: 0; background: var(--bg); border-radius: 20px; overflow: hidden; box-shadow: var(--elev); }
+.ph-img { display: block; width: 100%; max-height: 62vh; object-fit: contain; background: var(--surface-2); }
+.ph-carte figcaption { display: flex; flex-direction: column; gap: 8px; padding: 12px var(--pad-card) 6px; }
+.ph-titre { font-size: 15px; }
+.ph-carte .ds-btn.text { align-self: flex-start; padding: 0 4px; }

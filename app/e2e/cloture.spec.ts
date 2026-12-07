@@ -1,5 +1,5 @@
 import type { Page, Route } from '@playwright/test';
-import { exporterPdf, expect, fakeShare, openApp, shot, test, validerApercu } from './helpers';
+import { exporterPdf, expect, fakeShare, locate, openApp, shot, test, toCarte, validerApercu } from './helpers';
 
 test.describe.configure({ mode: 'parallel' });
 
@@ -114,4 +114,61 @@ test('clôture depuis l’écran d’une mission PN : elle devient une archive e
   await archive.getByRole('button', { name: 'Retour' }).click();
   await expect(page.getByRole('button', { name: 'Voir la mission' })).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'Missions à clôturer' })).toHaveCount(0);
+});
+
+test('photos prises pendant une mission PN : ligne, PK et commentaire dans le dossier de clôture, puis effacées du téléphone', async ({ page }) => {
+  await fakeShare(page);
+  await fakeArchives(page);
+  const mission = { id: 'm-photos', created: Date.now(), updated: Date.now(), role: 'travaux', date: jourIso(0), pn: { numero: '26', ligne: '830000', pk: 28.75 }, fin: Date.now() - 60_000 };
+  await openApp(page, { home: true, storage: { 'asp-missions-pn-v1': [mission], 'asp-activite': 'pn' } });
+  // Une position GPS récente : elle sera écrite sous la photo.
+  await toCarte(page);
+  await locate(page);
+  await page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('button', { name: 'Accueil' }).click();
+  await page.getByRole('button', { name: 'Voir la mission' }).click();
+  const ecran = page.getByRole('dialog', { name: /^Mission PN/ });
+  await ecran.getByRole('button', { name: /^Photos pour le dossier/ }).click();
+
+  const photos = page.getByRole('dialog', { name: 'Photos pour le dossier' });
+  await expect(photos).toContainText('Position GPS : ligne 830 000, PK 28+7');
+  await expect(photos).toContainText('Aucune photo pour l’instant.');
+  // « Prendre une photo » : l'appareil photo rend son image.
+  await photos.locator('input[capture]').setInputFiles('e2e/fixtures/photo-vegetation.jpg');
+  await expect(photos.getByRole('img', { name: 'Photo 1' })).toBeVisible();
+  await expect(photos).toContainText(/Photo 1 · \d\d:\d\d · Ligne 830 000 · PK 28\+7\d\d/);
+  await expect(photos).toContainText('Photos · 1 sur 10');
+  await photos.getByLabel('Commentaire de la photo 1').fill('Barrière du PN fermée');
+  await photos.getByLabel('Commentaire de la photo 1').blur();
+  await shot(page, '70-photos-dossier');
+  await photos.getByRole('button', { name: 'Retour' }).click();
+  await expect(ecran.getByRole('button', { name: /^Photos pour le dossier/ })).toContainText('1 sur 10');
+
+  // Le commentaire est gardé : on rouvre l'écran.
+  await ecran.getByRole('button', { name: /^Photos pour le dossier/ }).click();
+  await expect(photos.getByLabel('Commentaire de la photo 1')).toHaveValue('Barrière du PN fermée');
+  await photos.getByRole('button', { name: 'Retour' }).click();
+
+  await ecran.getByRole('button', { name: /^Clôturer la mission/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Clôturer la mission' })).toContainText('Ta photo est ajoutée avant les signatures.');
+  const pdf = await exporterPdf(page, { nom: 'Lou Test', bouton: 'Clôturer et télécharger' });
+  for (const x of ['Photos (1)', 'Photo 1', 'PK 28+7', 'Barrière du PN fermée', 'Signatures']) expect(pdf.plat, x).toContain(x);
+  expect(pdf.plat.indexOf('Photos (1)')).toBeLessThan(pdf.plat.lastIndexOf('Signatures'));
+
+  // Les photos sont dans le dossier archivé : plus sur le téléphone.
+  const restantes = () =>
+    page.evaluate(
+      () =>
+        new Promise<number>((resolve) => {
+          const r = indexedDB.open('asp-photos');
+          r.onsuccess = () => {
+            const db = r.result;
+            const c = db.transaction('p').objectStore('p').count();
+            c.onsuccess = () => {
+              resolve(c.result);
+              db.close();
+            };
+          };
+        }),
+    );
+  await expect.poll(restantes).toBe(0);
 });

@@ -9,6 +9,10 @@ export interface Here {
   code: string;
   pk: number;
   ligneNom: string | null;
+  /** Heure de la mesure GPS (ms). */
+  at?: number;
+  /** Position placée à la main sur la carte (pas le GPS). */
+  manuel?: boolean;
 }
 
 export type EtapeId = 'lieu' | 'type' | 'voies' | 'vitesses' | 'outillage' | 'degagement' | 'cas' | 'resultat';
@@ -41,7 +45,8 @@ export type Vue =
   | { k: 'gestes'; role?: RoleChaine }
   | { k: 'cloture'; type: TypeMission; id: string }
   | { k: 'archive'; type: TypeMission; id: string }
-  | { k: 'archives' };
+  | { k: 'archives' }
+  | { k: 'photos'; type: TypeMission; id: string };
 
 export type EtapePn = 'role' | 'pn' | 'equipement' | 'chantier';
 export type EtapeLam = 'type' | 'lieu' | 'detail' | 'chantier';

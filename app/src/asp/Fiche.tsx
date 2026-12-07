@@ -30,6 +30,7 @@ import { derouleVide } from './deroule';
 import { compteRenduTexte, messageEnvoi, partagerTexte, resumeTexte, type Envoi } from './partage';
 import { FeuilleFinie, SectionIntervention } from './Deroule';
 import { LigneCloturer } from '../archive/Cloture';
+import { LignePhotos } from '../archive/Photos';
 import { useMaillonsLies } from '../chaine/lien';
 import { loadLine } from '../lib/data';
 import type { Resultat } from './rules';
@@ -179,7 +180,8 @@ export function Fiche(p: { id: string; hidden?: boolean; ctx: Ctx; ouvrir?: 'com
         onCompteRendu={() => setFeuille({ k: 'cr' })}
       />
 
-      <Section title="Fin de mission">
+      <Section title="Photos et fin de mission">
+        <LignePhotos ctx={p.ctx} type="asp" id={c.id} />
         <LigneCloturer ctx={p.ctx} type="asp" id={c.id} />
       </Section>
 

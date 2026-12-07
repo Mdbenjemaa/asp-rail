@@ -6,6 +6,7 @@
 import { jsPDF } from 'jspdf';
 import { autoTable, type RowInput } from 'jspdf-autotable';
 import { fmtPk } from './format';
+import { ajuster, type PhotoPdf } from './photos';
 import { coordonnees, lienCarte, type PlanSituation } from './plan';
 
 export interface InfoExport {
@@ -28,6 +29,8 @@ export interface InfoExport {
   police?: string | null;
   /** Matériel utilisé pour la mission (véhicule, équipements), écrit avant les signatures. */
   materiel?: { nom: string; numero: string; precision: string }[];
+  /** Photos prises pendant la mission (dossier de clôture), mises avant les signatures. */
+  photos?: PhotoPdf[];
 }
 
 type Rgb = [number, number, number];
@@ -258,12 +261,62 @@ export function creerPdf(e: { titre: string; sousTitre: string; ligne3?: string;
     kit.table(['Matériel', 'N° ou immatriculation', 'Précisions'], e.info.materiel.map((m) => [m.nom, m.numero || '—', m.precision]), { widths: { 0: 60, 1: 50 } });
   };
 
+  // Photos de la mission : une partie après le matériel, juste avant les signatures (deux photos par page).
+  let photosFaites = false;
+  const photos = () => {
+    const l = e.info.photos;
+    if (photosFaites || !l?.length) return;
+    photosFaites = true;
+    const larg = W - 2 * M;
+    const bloc = (p: PhotoPdf) => {
+      const t = ajuster(p.w, p.h, larg, 100);
+      doc.setFontSize(8.5);
+      const lignes = p.commentaire ? (doc.splitTextToSize(ecrit(p.commentaire), larg) as string[]) : [];
+      return { t, lignes, h: t.h + 8.5 + lignes.length * 3.8 + 6 };
+    };
+    kit.titre(`Photos (${l.length})`, bloc(l[0]).h + 8);
+    l.forEach((p, i) => {
+      const b = bloc(p);
+      saut(b.h);
+      const x = M + (larg - b.t.w) / 2;
+      try {
+        doc.addImage(p.jpeg, 'JPEG', x, y, b.t.w, b.t.h, `photo-${i}`, 'FAST');
+        doc.setDrawColor(...LINE);
+        doc.setLineWidth(0.2);
+        doc.rect(x, y, b.t.w, b.t.h, 'S');
+      } catch {
+        doc.setFillColor(...SOFT);
+        doc.rect(x, y, b.t.w, b.t.h, 'F');
+        doc.setFontSize(9);
+        doc.setTextColor(...MUTED);
+        doc.text(pdfText('Photo illisible'), x + b.t.w / 2, y + b.t.h / 2, { align: 'center' });
+      }
+      y += b.t.h + 4.5;
+      doc.setFontSize(9);
+      doc.setTextColor(...NAVY);
+      doc.text(ecrit(p.titre, true), M, y);
+      y += 4;
+      if (b.lignes.length) {
+        doc.setFontSize(8.5);
+        doc.setTextColor(...INK);
+        ecrit(p.commentaire); // choisit la police des lignes déjà découpées
+        doc.text(b.lignes, M, y);
+        y += b.lignes.length * 3.8;
+      }
+      doc.setTextColor(...INK);
+      y += 6;
+    });
+  };
+
   const kit: Kit = {
     doc,
     W,
     M,
     titre(t, place = 30) {
-      if (/^Signature/.test(t)) materiel();
+      if (/^Signature/.test(t)) {
+        materiel();
+        photos();
+      }
       saut(place);
       doc.setFontSize(12.5);
       doc.setTextColor(...NAVY);
@@ -361,6 +414,7 @@ export function creerPdf(e: { titre: string; sousTitre: string; ligne3?: string;
     },
     fichier(nom) {
       materiel();
+      photos();
       const pages = doc.getNumberOfPages();
       for (let i = 1; i <= pages; i++) {
         doc.setPage(i);

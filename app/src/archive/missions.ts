@@ -11,6 +11,7 @@ import { chantierActifId, chantierParId, definirActif, enregistrer, useTousLesCh
 import { enregistrerPoste, posteParId, titrePoste, useTousLesPostes, type Poste } from '../chaine/poste';
 import { enregistrerMissionLam, missionLamParId, titreMissionLam, useToutesMissionsLam, type MissionLam } from '../lam/mission';
 import { loadLine } from '../lib/data';
+import { cleMission, photosPourPdf, supprimerPhotosDe, type PhotoPdf } from '../lib/photos';
 import { newId } from '../lib/collection';
 import { enregistrerMission, missionParId, titreMission, useToutesMissions, type Mission } from '../pn/mission';
 import { aCloturer, nomDossier, type Cloture, type TypeMission } from './cloture';
@@ -52,10 +53,11 @@ export interface Preparation {
   preparer: () => Promise<Constructeur>;
 }
 
+/** Le PDF de la mission en dossier de clôture : son nom, et les photos prises pendant la mission avant les signatures. */
 const enDossier =
-  (f: Constructeur): Constructeur =>
+  (f: Constructeur, photos: PhotoPdf[]): Constructeur =>
   (info) => {
-    const fichier = f(info);
+    const fichier = f(photos.length ? { ...info, photos } : info);
     return new File([fichier], nomDossier(fichier.name), { type: 'application/pdf' });
   };
 
@@ -72,11 +74,15 @@ export function preparation(u: Une): Preparation {
         ? 'La levée du dispositif n’est pas notée : les heures manquantes resteront « non noté ». Le dossier regroupe le compte rendu et la fiche CADA.'
         : 'Le dossier regroupe le compte rendu de l’intervention et la fiche CADA. Le responsable du chantier peut signer ici aussi.',
       preparer: async () => {
-        const [{ dossierChantierPdf }, ligne] = await Promise.all([import('../asp/pdf'), c.ligne ? loadLine(c.ligne).catch(() => null) : Promise.resolve(null)]);
+        const [{ dossierChantierPdf }, ligne, photos] = await Promise.all([
+          import('../asp/pdf'),
+          c.ligne ? loadLine(c.ligne).catch(() => null) : Promise.resolve(null),
+          photosPourPdf(cleMission('asp', c.id), c.date),
+        ]);
         return enDossier((info) => {
           const x = chantierParId(c.id) ?? c;
           return dossierChantierPdf(x, calculChantier(x), info, ligne);
-        });
+        }, photos);
       },
     };
   }
@@ -88,8 +94,12 @@ export function preparation(u: Une): Preparation {
       defautNom: '',
       intro: pasFinie ? 'La mission n’est pas terminée : les étapes non faites resteront à faire dans le dossier.' : 'Le dossier reprend tout le journal de la mission, avec le plan et les dépêches.',
       preparer: async () => {
-        const [{ journalPnPdf }, ligne] = await Promise.all([import('../pn/pdf'), m.pn.ligne ? loadLine(m.pn.ligne).catch(() => null) : Promise.resolve(null)]);
-        return enDossier((info) => journalPnPdf(missionParId(m.id) ?? m, info, ligne));
+        const [{ journalPnPdf }, ligne, photos] = await Promise.all([
+          import('../pn/pdf'),
+          m.pn.ligne ? loadLine(m.pn.ligne).catch(() => null) : Promise.resolve(null),
+          photosPourPdf(cleMission('pn', m.id), m.date),
+        ]);
+        return enDossier((info) => journalPnPdf(missionParId(m.id) ?? m, info, ligne), photos);
       },
     };
   }
@@ -101,8 +111,12 @@ export function preparation(u: Une): Preparation {
       defautNom: '',
       intro: pasFinie ? 'La mission n’est pas terminée : les étapes non faites resteront à faire dans le dossier.' : 'Le dossier reprend tout le journal de la mission, avec le plan et le carnet de dépêches.',
       preparer: async () => {
-        const [{ journalLamPdf }, ligne] = await Promise.all([import('../lam/pdf'), m.lieu.ligne ? loadLine(m.lieu.ligne).catch(() => null) : Promise.resolve(null)]);
-        return enDossier((info) => journalLamPdf(missionLamParId(m.id) ?? m, info, ligne));
+        const [{ journalLamPdf }, ligne, photos] = await Promise.all([
+          import('../lam/pdf'),
+          m.lieu.ligne ? loadLine(m.lieu.ligne).catch(() => null) : Promise.resolve(null),
+          photosPourPdf(cleMission('lam', m.id), m.date),
+        ]);
+        return enDossier((info) => journalLamPdf(missionLamParId(m.id) ?? m, info, ligne), photos);
       },
     };
   }
@@ -114,8 +128,8 @@ export function preparation(u: Une): Preparation {
     second: { titre: 'ASP', defautNom: p.asp },
     intro: pasFinie ? 'La fin de poste n’est pas notée : elle restera « non notée » dans le dossier.' : 'Le dossier reprend ton poste, tes horaires, les trains annoncés et les incidents. Ton ASP peut signer ici aussi.',
     preparer: async () => {
-      const { compteRenduPostePdf } = await import('../chaine/pdf');
-      return enDossier((info) => compteRenduPostePdf(posteParId(p.id) ?? p, info));
+      const [{ compteRenduPostePdf }, photos] = await Promise.all([import('../chaine/pdf'), photosPourPdf(cleMission('chaine', p.id), p.date)]);
+      return enDossier((info) => compteRenduPostePdf(posteParId(p.id) ?? p, info), photos);
     },
   };
 }
@@ -154,6 +168,8 @@ export async function cloturer(type: TypeMission, id: string, file: File, x: { a
   };
   await ajouterDossier(d, await file.arrayBuffer());
   if (!marquer(u, { le: x.t, par: x.agent, archive: d.id })) throw new Error('Le téléphone a refusé d’enregistrer la clôture (stockage plein ?).');
+  // Les photos sont dans le dossier archivé : on libère la place sur le téléphone.
+  void supprimerPhotosDe(cleMission(type, id)).catch(() => undefined);
   void envoyerDossier(d).catch(() => undefined);
   return d;
 }

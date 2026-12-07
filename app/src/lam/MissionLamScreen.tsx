@@ -10,6 +10,7 @@ import type { Ctx } from '../asp/contexte';
 import { Feuille } from '../asp/Fiche';
 import { Ecran, Ligne, Section } from '../asp/kit';
 import { LigneCloturer } from '../archive/Cloture';
+import { LignePhotos } from '../archive/Photos';
 import { FeuilleExportPdf } from '../asp/ExportPdf';
 import { confirmerAnnulation } from '../asp/confirmer';
 import { messageEnvoi, partagerTexte } from '../asp/partage';
@@ -223,11 +224,10 @@ export function MissionLamScreen(p: { id: string; hidden?: boolean; ctx: Ctx }) 
           </div>
         )}
       </section>
-      {m.fin && (
-        <div className="ds-list cl-fin">
-          <LigneCloturer ctx={p.ctx} type="lam" id={m.id} />
-        </div>
-      )}
+      <div className="ds-list cl-fin">
+        <LignePhotos ctx={p.ctx} type="lam" id={m.id} />
+        {m.fin && <LigneCloturer ctx={p.ctx} type="lam" id={m.id} />}
+      </div>
 
       {phasesLam(m).map((ph) => (
         <Section key={ph.id} title={`${ph.titre}${ph.lieu ? ` · ${ph.lieu}` : ''}`}>
