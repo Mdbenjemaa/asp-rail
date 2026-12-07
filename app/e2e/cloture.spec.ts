@@ -1,5 +1,5 @@
 import type { Page, Route } from '@playwright/test';
-import { exporterPdf, expect, fakeShare, locate, openApp, shot, test, toCarte, validerApercu } from './helpers';
+import { exporterPdf, expect, fakeShare, locate, openApp, shot, test, toCarte, validerApercu, ongletDocuments } from './helpers';
 
 test.describe.configure({ mode: 'parallel' });
 
@@ -44,10 +44,10 @@ test('clôture d’un chantier d’hier : rappel, dossier PDF complet, archivé,
   expect(recus[0]).toMatchObject({ code: 'TESTTEST', type: 'asp', titre: expect.stringContaining('Traverses'), date: hier, agent: 'Moo Test', nom_fichier: pdf.name });
   expect(String(recus[0].pdf).startsWith('JVBERi0')).toBe(true);
 
-  // Mes archives : le dossier, envoyé ; toujours là après un rechargement.
+  // Documents › Dossiers de fin de mission : le dossier, envoyé ; toujours là après un rechargement.
   await page.reload();
-  await page.getByRole('button', { name: /^Mes archives/ }).click();
-  const archives = page.getByRole('dialog', { name: 'Mes archives' });
+  await (await ongletDocuments(page)).getByRole('button', { name: /^Dossiers de fin de mission/ }).click();
+  const archives = page.getByRole('dialog', { name: 'Dossiers de fin de mission' });
   await archives.getByRole('button', { name: /Ouvrir le dossier Traverses/ }).click();
   const dossier = archives.getByRole('region', { name: /^Dossier : Traverses/ });
   await expect(dossier).toContainText('Copie reçue par Exemple Rail');
@@ -59,6 +59,7 @@ test('clôture d’un chantier d’hier : rappel, dossier PDF complet, archivé,
 
   // Le chantier n'est plus dans l'annonce.
   await archives.getByRole('button', { name: 'Retour' }).click();
+  await page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('button', { name: 'Accueil' }).click();
   await page.getByRole('main', { name: 'Accueil' }).getByRole('button', { name: /^Annonce :/ }).click();
   await expect(page.getByRole('main', { name: 'Accueil : Annonce' })).not.toContainText('Traverses');
 });
@@ -78,10 +79,10 @@ test('clôture d’un poste sans réseau : le dossier attend, puis part au renvo
   expect(pdf.plat).toContain('Dossier de fin de mission');
   await expect(rappel).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'Revenir à l’accueil (changer de mission)' }).click();
-  await expect(page.getByRole('button', { name: /^Mes archives/ })).toContainText('1 pas encore envoyé');
-  await page.getByRole('button', { name: /^Mes archives/ }).click();
-  const archives = page.getByRole('dialog', { name: 'Mes archives' });
+  const docs = await ongletDocuments(page);
+  await expect(docs.getByRole('button', { name: /^Dossiers de fin de mission/ })).toContainText('1 pas encore envoyé');
+  await docs.getByRole('button', { name: /^Dossiers de fin de mission/ }).click();
+  const archives = page.getByRole('dialog', { name: 'Dossiers de fin de mission' });
   await expect(archives.getByRole('button', { name: /Ouvrir le dossier Annonceur A1/ })).toContainText('En attente');
   await archives.getByRole('button', { name: /Ouvrir le dossier Annonceur A1/ }).click();
   await expect(archives.getByRole('status')).toContainText('en attente de réseau');

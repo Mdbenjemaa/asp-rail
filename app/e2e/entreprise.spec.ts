@@ -94,7 +94,7 @@ test('contenu selon l’entreprise : sans planning, mémo ni quiz, puis tout ; n
   expect(logos).toEqual(['ABCDEF23']);
   await expect(accueil.getByRole('region', { name: 'Mon planning ETF' })).toHaveCount(0);
   const nav = page.getByRole('navigation', { name: 'Navigation principale' });
-  await expect(nav.getByRole('button')).toHaveCount(3);
+  await expect(nav.getByRole('button')).toHaveCount(4);
   await expect(nav.getByRole('button', { name: 'Réviser' })).toHaveCount(0);
   await shot(page, '40-entreprise-sans-contenu');
   await choisirMission(page, 'asp');

@@ -5,15 +5,27 @@ const DEMO = { 'asp-acces': { code: 'DEMODOCS', nom: 'Agent démo', verifie: Dat
 test('documents (démo) : sac d’un chantier, lecture et « J’ai lu », sans réseau ensuite, dossier personnel avec ajout', async ({ page, context }) => {
   page.on('dialog', (d) => void d.accept());
   await openApp(page, { home: true, general: true, storage: DEMO });
+  // Sur l'accueil, seulement ce qui demande l'attention ; un point sur l'onglet Documents.
   const accueil = page.getByRole('main', { name: 'Accueil', exact: true });
   const ligne = accueil.getByRole('button', { name: /^Documents/ });
   await expect(ligne).toContainText('1 document personnel périmé · 1 à renouveler bientôt');
+  const nav = page.getByRole('navigation', { name: 'Navigation principale' });
+  await expect(nav.getByRole('button', { name: 'Documents' }).locator('.ds-nav-dot')).toHaveAttribute('aria-label', /document personnel périmé/);
+  await expect(accueil.getByRole('button', { name: /^Mes archives/ })).toHaveCount(0);
   await ligne.click();
 
-  const docs = page.getByRole('dialog', { name: 'Documents' });
+  const docs = page.getByRole('main', { name: 'Documents' });
   await expect(docs).toContainText('Chantiers en cours (2)');
   await expect(docs).toContainText('1 document personnel périmé');
+  // Ce que les missions ont produit : dossiers de fin de mission, fiches CADA, fiches de matériel.
+  const produit = docs;
+  await expect(produit.getByRole('button', { name: /^Dossiers de fin de mission/ })).toBeVisible();
+  await expect(produit.getByRole('button', { name: /^Fiches CADA/ })).toBeVisible();
+  await expect(produit.getByRole('button', { name: /^Fiches de matériel/ })).toBeVisible();
   await shot(page, '80-documents');
+  await produit.getByRole('button', { name: /^Fiches de matériel/ }).scrollIntoViewIfNeeded();
+  await shot(page, '80b-documents-missions');
+  await docs.getByRole('heading', { name: /^Chantiers en cours/ }).scrollIntoViewIfNeeded();
   await docs.getByRole('button', { name: /^RVB Démo · Lieusaint – Melun/ }).click();
 
   const sac = page.getByRole('dialog', { name: 'Documents · RVB Démo · Lieusaint – Melun' });
@@ -47,6 +59,7 @@ test('documents (démo) : sac d’un chantier, lecture et « J’ai lu », sans 
 
   // Mon dossier : un document ajouté par l'agent, avec sa fin de validité.
   await sac.getByRole('button', { name: 'Retour' }).click();
+  await expect(sac).toHaveCount(0);
   await docs.getByRole('button', { name: /^Habilitations et accès aux emprises/ }).click();
   const dossier = page.getByRole('dialog', { name: 'Mon dossier' });
   await expect(dossier.getByRole('button', { name: /^Autorisation d’accès aux emprises : Groupement démo · Périmé depuis le/ })).toBeVisible();

@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { choisirMission, expect, fakeShare, openApp, shot, test, validerApercu } from './helpers';
+import { choisirMission, expect, fakeShare, openApp, shot, test, validerApercu, ongletDocuments } from './helpers';
 
 async function signer(page: Page, cadre: Locator) {
   await cadre.scrollIntoViewIfNeeded();
@@ -80,9 +80,8 @@ test('fiche CADA (démo) : l’agent signe la fiche reçue ; l’ASP envoie une 
   await validerApercu(page);
   await expect.poll(() => partages(page)).toContain('Fiche-CADA-41228-Sam-Diallo.pdf');
 
-  // Menu : toutes mes fiches, reçues et envoyées.
-  await page.getByRole('button', { name: /^Réglages : affichage/ }).click();
-  await page.getByRole('button', { name: 'Fiches CADA' }).click();
+  // Documents : toutes mes fiches, reçues et envoyées.
+  await (await ongletDocuments(page)).getByRole('button', { name: /^Fiches CADA/ }).click();
   const mes = page.getByRole('dialog', { name: 'Fiches CADA' });
   await expect(mes.getByRole('list', { name: 'Fiches CADA reçues' })).toContainText('n° 41190 · de Hugo Petit');
   await expect(mes.getByRole('list', { name: 'Fiches CADA envoyées par moi' })).toContainText('n° 41230 · Nora Haddad');

@@ -47,7 +47,7 @@ export type Vue =
   | { k: 'archive'; type: TypeMission; id: string }
   | { k: 'archives' }
   | { k: 'photos'; type: TypeMission; id: string }
-  | { k: 'documents' }
+  | { k: 'doc-materiel' }
   | { k: 'doc-chantier'; id: string }
   | { k: 'mon-dossier' };
 

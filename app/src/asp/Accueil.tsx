@@ -33,7 +33,7 @@ import { choisirCote, useCote } from '../chaine/cote';
 import { useMaillonsLies } from '../chaine/lien';
 import { etatPoste, posteDuJour, titrePoste, usePostes } from '../chaine/poste';
 import { useSession } from '../partage/session';
-import { LienArchives, RappelCloture } from '../archive/Cloture';
+import { RappelCloture } from '../archive/Cloture';
 import { estDemo } from '../access/gate';
 import { BandeauDemo } from '../demo/Bandeau';
 import { RecupererMissions } from '../sauvegarde/Recuperer';
@@ -48,7 +48,7 @@ interface AccueilProps {
   onNew: () => void;
   onMenu: () => void;
   onWhere: () => void;
-  onTab: (t: 'calcul' | 'reviser') => void;
+  onTab: (t: 'calcul' | 'reviser' | 'documents') => void;
   onNewMission: () => void;
   onNewMissionLam: () => void;
 }
@@ -203,8 +203,7 @@ function AccueilGeneral(p: AccueilProps) {
         })}
       </div>
       {modules.planning && <CartePlanning ctx={p.ctx} activite={derniere} onPreparer={preparer} />}
-      <LigneDocuments ctx={p.ctx} />
-      <LienArchives ctx={p.ctx} />
+      <LigneDocuments onOuvrir={() => p.onTab('documents')} />
       <p className="ds-foot">Aide à la préparation, jamais une référence de sécurité : le carnet CADA, l’AAn, les dépêches et les consignes locales priment.</p>
     </main>
   );
@@ -354,7 +353,7 @@ function AccueilMission(p: AccueilProps) {
         </>
       )}
       <MonMateriel metier={chaine ? 'chaine' : activite} onToast={p.ctx.onToast} />
-      <LigneDocuments ctx={p.ctx} />
+      <LigneDocuments onOuvrir={() => p.onTab('documents')} />
     </main>
   );
 }

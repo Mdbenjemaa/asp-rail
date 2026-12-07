@@ -194,6 +194,14 @@ export async function locate(page: Page) {
   await expect(page.locator('.banner .banner-eyebrow')).toContainText('Ligne 830 000');
 }
 
+/** Onglet « Documents » de la barre du bas ; renvoie sa page. */
+export async function ongletDocuments(page: Page) {
+  await page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('button', { name: 'Documents' }).click();
+  const docs = page.getByRole('main', { name: 'Documents' });
+  await expect(docs).toBeVisible();
+  return docs;
+}
+
 /** Capture d'écran pour relecture (seulement avec SHOTS=1). */
 export async function shot(page: Page, name: string) {
   if (process.env.SHOTS) await page.screenshot({ path: `e2e-shots/${name}.png` });

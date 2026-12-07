@@ -31,7 +31,7 @@ import { PlanningScreen } from '../planning/Planning';
 import { GestesScreen, PosteEdit, PosteScreen } from '../chaine/PosteScreen';
 import { ArchiveEcran, ArchivesScreen, FeuilleCloture } from '../archive/Cloture';
 import { PhotosEcran } from '../archive/Photos';
-import { ChantierDocsEcran, DocumentsEcran, MonDossierEcran } from '../documents/Ecrans';
+import { ChantierDocsEcran, DocumentsOnglet, FichesMaterielEcran, MonDossierEcran } from '../documents/Ecrans';
 import { useArchivees } from '../archive/missions';
 
 /** Écrans dont le contenu dépend de ce que l'entreprise a dans l'appli. */
@@ -64,6 +64,7 @@ export function Couche(p: {
         <Accueil ctx={ctx} couvert={p.pile.length > 0} onNew={p.onNew} onNewMission={p.onNewMission} onNewMissionLam={p.onNewMissionLam} onMenu={p.onMenu} onWhere={p.onWhere} onTab={p.onTab} />
       )}
       {p.tab === 'calcul' && (activite === 'pn' ? <Diagnostic ctx={ctx} onglet /> : activite === 'lam' ? <Urgences ctx={ctx} onglet /> : <CalculRapide />)}
+      {p.tab === 'documents' && <DocumentsOnglet ctx={ctx} />}
       {p.tab === 'reviser' && <Reviser ctx={ctx} />}
       {p.pile.map((v, k) => {
         const hidden = k < top;
@@ -139,8 +140,8 @@ export function Couche(p: {
             return <ArchivesScreen key={key} ctx={ctx} hidden={hidden} />;
           case 'photos':
             return <PhotosEcran key={key} type={v.type} id={v.id} ctx={ctx} hidden={hidden} />;
-          case 'documents':
-            return <DocumentsEcran key={key} ctx={ctx} hidden={hidden} />;
+          case 'doc-materiel':
+            return <FichesMaterielEcran key={key} ctx={ctx} hidden={hidden} />;
           case 'doc-chantier':
             return <ChantierDocsEcran key={key} id={v.id} ctx={ctx} hidden={hidden} />;
           case 'mon-dossier':

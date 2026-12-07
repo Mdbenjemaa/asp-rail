@@ -10,6 +10,13 @@ import { Interrupteur } from '../asp/ui';
 import { Icon } from '../components/parts';
 import { Modal } from '../components/Sheets';
 import { fmtLine } from '../lib/format';
+import { useModules } from '../access/entreprise';
+import { useDossiers } from '../archive/dossiers';
+import { MesFichesCada } from '../cada/Cada';
+import { aSignerCada, useCada } from '../cada/cada';
+import { ListeMateriel } from '../materiel/MonMateriel';
+import { useMateriel } from '../materiel/materiel';
+import { useSemaines } from '../planning/store';
 import {
   alertes,
   aLire,
@@ -26,7 +33,7 @@ import {
   type DocAgent,
 } from './documents';
 import { Lecteur } from './Lecteur';
-import { deposer, rafraichirDocuments, retirerPerso, suit, suivre, useDocuments, useDocumentsVivants, useSuivis } from './stock';
+import { deposer, rafraichirDocuments, retirerPerso, suit, suivre, useAlerteDocuments, useDocuments, useDocumentsVivants, useSuivis } from './stock';
 
 const aujourdhui = () => {
   const d = new Date();
@@ -71,34 +78,38 @@ function EtatListe() {
   );
 }
 
-/** Écran « Documents » : les chantiers, puis mon dossier. */
-export function DocumentsEcran({ ctx, hidden }: { ctx: Ctx; hidden?: boolean }) {
+/** Onglet « Documents » : les sacs des chantiers, mon dossier, et ce que mes missions ont produit (dossiers de fin de
+ * mission, fiches CADA, fiches de matériel, mon planning). */
+export function DocumentsOnglet({ ctx }: { ctx: Ctx }) {
   const e = useDocumentsVivants();
   const suivis = useSuivis();
+  const modules = useModules();
+  const dossiers = useDossiers() ?? [];
+  const cada = useCada();
+  const materiel = useMateriel();
+  const semaines = useSemaines();
+  const [fichesCada, setFichesCada] = useState(false);
   const a = alertes(e.chantiers, e.perso, suivis, aujourdhui());
   const alerte = texteAlertes(a);
   const vPerso = e.perso.map((d) => validite(d.valide_au, aujourdhui())?.niveau);
+  const pasEnvoyes = dossiers.filter((x) => x.envoi !== 'envoye').length;
+  const nCada = cada.recues.length + cada.envoyees.length;
+  const cadaASigner = aSignerCada(cada).length;
+  const derniere = [...semaines].sort((x, y) => y.lundi.localeCompare(x.lundi))[0];
   return (
-    <Ecran label="Documents" title="Documents" onBack={ctx.back} hidden={hidden}>
+    <main className="ds-page doc-onglet" aria-label="Documents">
+      <header className="ds-page-head">
+        <div>
+          <h1>Documents</h1>
+          <p>Chantiers, mon dossier et ce que mes missions ont produit</p>
+        </div>
+      </header>
       <EtatListe />
       {alerte && (
         <p className="doc-alerte" role="status">
           <Icon name="alert" size={20} /> {alerte}
         </p>
       )}
-      <Section title="Mon dossier">
-        <Ligne
-          icon="people"
-          badgeClass={a.perimesPerso ? 'mat-ico-alerte' : a.bientotPerso ? 'mat-ico-proche' : 'navy'}
-          title="Habilitations et accès aux emprises"
-          sub={
-            e.perso.length
-              ? [pluriel(e.perso.length, 'document'), vPerso.includes('perime') ? 'un périmé' : null, vPerso.includes('bientot') ? 'à renouveler bientôt' : null].filter(Boolean).join(' · ')
-              : 'Ajoute ta carte d’habilitation, ton autorisation d’accès…'
-          }
-          onClick={() => ctx.open({ k: 'mon-dossier' })}
-        />
-      </Section>
       <Section title={`Chantiers en cours (${e.chantiers.length})`}>
         {!e.chantiers.length ? (
           <p className="ds-hint doc-vide">Aucun chantier en cours pour l’instant. L’administrateur de ton entreprise y dépose les ISF, CSF, PPSPS, plans de prévention…</p>
@@ -122,7 +133,71 @@ export function DocumentsEcran({ ctx, hidden }: { ctx: Ctx; hidden?: boolean }) 
           })
         )}
       </Section>
-      <p className="ds-foot">Les documents sont déposés par l’administrateur de ton entreprise. Ils ne remplacent pas les originaux remis au briefing.</p>
+      <Section title="Mon dossier">
+        <Ligne
+          icon="people"
+          badgeClass={a.perimesPerso ? 'mat-ico-alerte' : a.bientotPerso ? 'mat-ico-proche' : 'navy'}
+          title="Habilitations et accès aux emprises"
+          sub={
+            e.perso.length
+              ? [pluriel(e.perso.length, 'document'), vPerso.includes('perime') ? 'un périmé' : null, vPerso.includes('bientot') ? 'à renouveler bientôt' : null].filter(Boolean).join(' · ')
+              : 'Ajoute ta carte d’habilitation, ton autorisation d’accès…'
+          }
+          onClick={() => ctx.open({ k: 'mon-dossier' })}
+        />
+      </Section>
+      <Section title="Produit par mes missions">
+        <Ligne
+          icon="history"
+          title="Dossiers de fin de mission"
+          sub={
+            dossiers.length
+              ? `${pluriel(dossiers.length, 'dossier')} PDF${pasEnvoyes ? ` · ${pasEnvoyes} pas encore envoyé${pasEnvoyes > 1 ? 's' : ''}` : ''}`
+              : 'Aucun pour l’instant : le PDF signé arrive ici à la clôture d’une mission'
+          }
+          end={pasEnvoyes ? <b className="doc-pastille">{pasEnvoyes} à envoyer</b> : undefined}
+          onClick={() => ctx.open({ k: 'archives' })}
+        />
+        <Ligne
+          icon="file"
+          title="Fiches CADA"
+          sub={nCada ? `${pluriel(nCada, 'fiche')} ces 14 derniers jours, reçues et envoyées` : 'Aucune ces 14 derniers jours · en créer une'}
+          end={cadaASigner ? <b className="doc-pastille">{cadaASigner} à signer</b> : undefined}
+          onClick={() => setFichesCada(true)}
+        />
+        <Ligne
+          icon="tool"
+          title="Fiches de matériel"
+          sub={materiel.liste.length ? `Remise et retour en PDF · ${pluriel(materiel.liste.length, 'matériel')}` : 'Aucun matériel remis pour l’instant'}
+          onClick={() => ctx.open({ k: 'doc-materiel' })}
+        />
+        {modules.planning && (
+          <Ligne
+            icon="calendar"
+            title="Mon planning"
+            sub={
+              derniere
+                ? `${pluriel(semaines.length, 'semaine')} · dernière : semaine ${derniere.semaine}${derniere.statut === 'definitif' ? ' (définitif)' : derniere.statut === 'provisoire' ? ' (provisoire)' : ''}`
+                : 'Importe le PDF du planning : seule ta ligne est gardée'
+            }
+            onClick={() => ctx.open({ k: 'planning' })}
+          />
+        )}
+      </Section>
+      <p className="ds-foot">Les documents de chantier sont déposés par l’administrateur de ton entreprise. Ils ne remplacent pas les originaux remis au briefing.</p>
+      {fichesCada && <MesFichesCada onClose={() => setFichesCada(false)} onToast={ctx.onToast} />}
+    </main>
+  );
+}
+
+/** Fiches de matériel : chaque matériel remis, sa fiche de remise et de retour en PDF. */
+export function FichesMaterielEcran({ ctx, hidden }: { ctx: Ctx; hidden?: boolean }) {
+  const { liste, erreur } = useMateriel();
+  return (
+    <Ecran label="Fiches de matériel" title="Fiches de matériel" onBack={ctx.back} hidden={hidden}>
+      <p className="ds-hint doc-intro">Touche un matériel pour sa fiche de remise ou de retour en PDF.</p>
+      {liste.length ? <ListeMateriel liste={liste} onToast={ctx.onToast} /> : <p className="ds-hint">Aucun matériel remis pour l’instant. Ton entreprise l’ajoute depuis son espace administrateur.</p>}
+      {erreur && <p className="ds-hint">{erreur}</p>}
     </Ecran>
   );
 }
@@ -285,22 +360,13 @@ export function MonDossierEcran({ ctx, hidden }: { ctx: Ctx; hidden?: boolean })
   );
 }
 
-/** Sur l'accueil : la ligne « Documents », avec ce qui demande l'attention. */
-export function LigneDocuments({ ctx }: { ctx: Ctx }) {
-  const e = useDocumentsVivants();
-  const suivis = useSuivis();
-  const a = alertes(e.chantiers, e.perso, suivis, aujourdhui());
-  const t = texteAlertes(a);
-  const urgent = a.perimesPerso > 0 || a.perimesChantier > 0;
+/** Sur l'accueil : une ligne seulement quand un document demande l'attention ; elle mène à l'onglet Documents. */
+export function LigneDocuments({ onOuvrir }: { onOuvrir: () => void }) {
+  const { texte, urgent } = useAlerteDocuments();
+  if (!texte) return null;
   return (
     <div className="ds-list doc-accueil">
-      <Ligne
-        icon="file"
-        badgeClass={urgent ? 'mat-ico-alerte' : t ? 'mat-ico-proche' : 'navy'}
-        title="Documents"
-        sub={t ?? (e.chantiers.length ? `${pluriel(e.chantiers.length, 'chantier')} · ISF, CSF, PPSPS… et mon dossier` : 'ISF, CSF, PPSPS… et mon dossier')}
-        onClick={() => ctx.open({ k: 'documents' })}
-      />
+      <Ligne icon="file" badgeClass={urgent ? 'mat-ico-alerte' : 'mat-ico-proche'} title="Documents" sub={texte} onClick={onOuvrir} />
     </div>
   );
 }

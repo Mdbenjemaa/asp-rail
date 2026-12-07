@@ -52,7 +52,7 @@ export function FeuilleCloture(p: { type: TypeMission; id: string; ctx: Ctx; onC
       }}
       onFini={(e) => {
         p.onClose();
-        p.ctx.onToast(e === 'annule' ? 'Clôture annulée : rien n’a été archivé.' : 'Mission clôturée et archivée. Retrouve-la dans « Mes archives ».');
+        p.ctx.onToast(e === 'annule' ? 'Clôture annulée : rien n’a été archivé.' : 'Mission clôturée et archivée. Retrouve son dossier dans Documents.');
       }}
     />
   );
@@ -101,23 +101,6 @@ export function LigneCloturer({ ctx, type, id, sub }: { ctx: Ctx; type: TypeMiss
       sub={sub ?? 'Dossier PDF complet, signé, téléchargé, archivé et envoyé à ton entreprise'}
       onClick={() => ctx.open({ k: 'cloture', type, id })}
     />
-  );
-}
-
-/** Lien « Mes archives » de l'accueil (seulement s'il y a des dossiers). */
-export function LienArchives({ ctx }: { ctx: Ctx }) {
-  const d = useDossiers();
-  if (!d?.length) return null;
-  const attente = d.filter((x) => x.envoi !== 'envoye').length;
-  return (
-    <div className="ds-list" style={{ marginTop: 14 }}>
-      <Ligne
-        icon="history"
-        title="Mes archives"
-        sub={`${d.length} dossier${d.length > 1 ? 's' : ''} de fin de mission${attente ? ` · ${attente} pas encore envoyé${attente > 1 ? 's' : ''}` : ''}`}
-        onClick={() => ctx.open({ k: 'archives' })}
-      />
-    </div>
   );
 }
 
@@ -199,7 +182,7 @@ export function ArchivesScreen(p: { ctx: Ctx; hidden?: boolean }) {
     return [...m.entries()];
   }, [dossiers]);
   return (
-    <Ecran label="Mes archives" title="Mes archives" onBack={p.ctx.back} hidden={p.hidden}>
+    <Ecran label="Dossiers de fin de mission" title="Dossiers de fin de mission" onBack={p.ctx.back} hidden={p.hidden}>
       {dossiers === null ? (
         <p className="ds-hint">Lecture des archives…</p>
       ) : !dossiers.length ? (

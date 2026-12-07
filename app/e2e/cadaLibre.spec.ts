@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { expect, fakeShare, openApp, shot, test } from './helpers';
+import { expect, fakeShare, openApp, shot, test, ongletDocuments } from './helpers';
 
 const aujourdhui = () => {
   const d = new Date();
@@ -124,9 +124,8 @@ test('fiche CADA sans équipe importée : un agent de l’entreprise la reçoit,
   await carte.scrollIntoViewIfNeeded();
   await shot(page, '93b-cada-suivi-sans-equipe');
 
-  // Le menu : mes fiches, et une nouvelle fiche.
-  await page.getByRole('button', { name: /^Réglages : affichage/ }).click();
-  await page.getByRole('button', { name: 'Fiches CADA' }).click();
+  // Documents : mes fiches, et une nouvelle fiche.
+  await (await ongletDocuments(page)).getByRole('button', { name: /^Fiches CADA/ }).click();
   const mes = page.getByRole('dialog', { name: 'Fiches CADA' });
   await expect(mes.getByRole('list', { name: 'Fiches CADA envoyées par moi' })).toContainText('n° 13 · Paul Martin');
   await expect(mes.getByRole('list', { name: 'Fiches CADA envoyées par moi' })).toContainText('signée sur ton téléphone à');

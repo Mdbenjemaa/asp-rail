@@ -11,7 +11,7 @@ import { loadPref, savePref } from '../lib/me';
 import { magasin } from '../lib/magasin';
 import { reduirePhoto } from '../lib/photos';
 import { SB_KEY, SB_URL } from '../lib/server';
-import { aGarder, lireDoc, type CategoriePerso, type ChantierDocs, type DocAgent, type TypeFichier } from './documents';
+import { aGarder, alertes, jourLocal, lireDoc, texteAlertes, type CategoriePerso, type ChantierDocs, type DocAgent, type TypeFichier } from './documents';
 
 const CACHE = 'asp-documents-v1';
 const SUIVIS = 'asp-docs-suivis';
@@ -339,7 +339,7 @@ export function useDocumentsVivants(): EtatDocs {
   const e = useDocuments();
   useEffect(() => {
     if (!e.lu || Date.now() - e.lu > 120_000) void rafraichirDocuments();
-    const t = setInterval(() => void rafraichirDocuments(), 300_000);
+    const t = setInterval(() => document.visibilityState === 'visible' && void rafraichirDocuments(), 300_000);
     const reseau = () => void rafraichirDocuments();
     window.addEventListener('online', reseau);
     return () => {
@@ -348,4 +348,13 @@ export function useDocumentsVivants(): EtatDocs {
     };
   }, [e.lu]);
   return e;
+}
+
+/** Ce qui demande l'attention dans les documents (accueil, point sur l'onglet), ou null ; la liste est relue au plus
+ * toutes les 2 minutes, puis toutes les 5 minutes. */
+export function useAlerteDocuments(): { texte: string | null; urgent: boolean } {
+  const e = useDocumentsVivants();
+  const s = useSuivis();
+  const a = alertes(e.chantiers, e.perso, s, jourLocal());
+  return { texte: texteAlertes(a), urgent: a.perimesPerso > 0 || a.perimesChantier > 0 };
 }

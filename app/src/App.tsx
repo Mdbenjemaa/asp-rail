@@ -71,6 +71,7 @@ import { avecAgentA, codesAgents, infoDeplacement, nouveauxProblemes } from './a
 import type { Resultat } from './asp/rules';
 import type { LineDoc } from './lib/data';
 import { BottomNav, type Onglet } from './components/BottomNav';
+import { useAlerteDocuments } from './documents/stock';
 import { entreprise, reviserVisible, useModules } from './access/entreprise';
 import { useEnvoiDossiers } from './archive/envoi';
 import { useActivite, ouvrirMission } from './asp/activite';
@@ -682,6 +683,8 @@ export default function App() {
   const mapShown = tab === 'carte' && !pile.length;
   const jour = chantierDuJour(chantiers, actif);
   const jourARegler = jour ? aRegler(jour, calculChantier(jour)).length > 0 : false;
+  // Documents : à lire, périmés, à renouveler (relus toutes les 5 minutes) → point sur l'onglet.
+  const alerteDocs = useAlerteDocuments().texte;
 
   // Le bandeau du haut, et la fiche du bas selon la situation.
   const bannerShown = following || loc.phase === 'acquiring' || loc.phase === 'result';
@@ -934,7 +937,9 @@ export default function App() {
         }}
         onTab={setTab}
       />
-      {showNav && <BottomNav tab={tab} onTab={setTab} alerte={activite === 'asp' && jourARegler} activite={activite} sansReviser={!reviserVisible(modules)} />}
+      {showNav && (
+        <BottomNav tab={tab} onTab={setTab} alerte={activite === 'asp' && jourARegler} alerteDocs={alerteDocs} activite={activite} sansReviser={!reviserVisible(modules)} />
+      )}
 
       {panel === 'search' && (
         <SearchScreen
@@ -1044,10 +1049,6 @@ onToast={showToast}
                     onSignalerErreur={() => {
             setTab('carte');
             openSignaler('appli');
-          }}
-          onDocuments={() => {
-            setPanel('none');
-            setPile((x) => [...x, { k: 'documents' }]);
           }}
           onClose={() => setPanel('none')}
         />
