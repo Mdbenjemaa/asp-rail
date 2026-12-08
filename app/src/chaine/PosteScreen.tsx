@@ -13,6 +13,7 @@ import type { Ctx } from '../asp/contexte';
 import { usePositionDirecte } from '../asp/direct';
 import { FeuilleExportPdf } from '../asp/ExportPdf';
 import { Feuille } from '../asp/Fiche';
+import { FeuilleHeure } from '../asp/FeuilleHeure';
 import { Ecran, Ligne, Pastilles, Section } from '../asp/kit';
 import { LigneCloturer } from '../archive/Cloture';
 import { LignePhotos } from '../archive/Photos';
@@ -192,8 +193,10 @@ export function PosteScreen({ id, hidden, ctx }: { id: string; hidden?: boolean;
   const moi = useMonPartage();
   const session = useSession();
   const [pdf, setPdf] = useState(false);
+  const [heure, setHeure] = useState<null | 'prise' | 'fin'>(null);
   if (!p) return null;
   const e = etatPoste(p, now);
+  const h = (t: number) => heureDans(t, p.date);
   const parPa = trainsParPa(p);
   const partage = moi?.actif && moi.activite === 'chaine' && moi.id === p.id;
   return (
@@ -256,10 +259,22 @@ export function PosteScreen({ id, hidden, ctx }: { id: string; hidden?: boolean;
       </Section>
 
       <Section title="Mon service">
-        <Ligne icon="clock" title="Prise de poste" end={p.prise ? heureDans(p.prise, p.date) : '—'} chevron={false} />
-        <Ligne icon="flag" title="Fin de poste" end={p.fin ? heureDans(p.fin, p.date) : '—'} chevron={false} />
+        <Ligne
+          icon="clock"
+          title="Prise de poste"
+          end={p.prise ? h(p.prise) : '—'}
+          onClick={() => setHeure('prise')}
+          label={`Prise de poste : ${p.prise ? `notée à ${h(p.prise)}, modifier` : 'noter une heure'}`}
+        />
+        <Ligne
+          icon="flag"
+          title="Fin de poste"
+          end={p.fin ? h(p.fin) : '—'}
+          onClick={() => setHeure('fin')}
+          label={`Fin de poste : ${p.fin ? `notée à ${h(p.fin)}, modifier` : 'noter une heure'}`}
+        />
         <Ligne icon="train" title={`Trains annoncés : ${p.trains.length}`} sub={parPa.map((x) => `${x.nom} : ${x.heures.length}`).join(' · ') || undefined} chevron={false} />
-        <Ligne icon="file" title="Compte rendu de poste en PDF" sub="Poste, horaires, trains, incidents, signatures" onClick={() => setPdf(true)} />
+        <Ligne icon="file" title="Compte rendu de poste en PDF" sub="Poste, prise et fin de poste, trains, incidents, signatures" onClick={() => setPdf(true)} />
         <LignePhotos ctx={ctx} type="chaine" id={p.id} />
         <LigneCloturer ctx={ctx} type="chaine" id={p.id} />
       </Section>
@@ -280,6 +295,19 @@ export function PosteScreen({ id, hidden, ctx }: { id: string; hidden?: boolean;
       </Section>
       <p className="ds-foot">Aide sur place, jamais une référence de sécurité : les consignes de l’ASP, la fiche CADA et les consignes locales priment.</p>
 
+      {heure && (
+        <FeuilleHeure
+          titre={heure === 'prise' ? 'Prise de poste' : 'Fin de poste'}
+          t={heure === 'prise' ? p.prise : p.fin}
+          reference={heure === 'prise' ? p.fin : p.prise}
+          onClose={() => setHeure(null)}
+          onSave={(t) => {
+            // Effacer la prise efface aussi la fin ; une fin notée sans prise la prend aussi pour début.
+            enregistrerPoste(heure === 'prise' ? { ...p, prise: t, fin: t === null ? null : p.fin } : { ...p, prise: p.prise ?? t, fin: t });
+            setHeure(null);
+          }}
+        />
+      )}
       {pdf && (
         <FeuilleExportPdf
           metier="chaine"
