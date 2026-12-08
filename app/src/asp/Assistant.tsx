@@ -12,8 +12,8 @@ import { ETAPES, NB_QUESTIONS } from './etat';
 import { alertesVitesse, MODELES, modeleDe } from './voies';
 import { calculChantier, nouvelleVoie, SENS_FLECHE, type Chantier } from './chantier';
 import type { Ctx, EtapeId } from './contexte';
-import { annonceurParSens } from './dispositif';
-import { AlertesDs, Annonce, Bascule, CorrectionDfv, Ecran, Etat, Pastilles, Pourquoi, Tuiles } from './kit';
+import { ajouterAnnonceurs } from './dispositif';
+import { AlertesDs, Annonce, Bascule, Compteur, CorrectionDfv, Ecran, Etat, Pastilles, Pourquoi, Tuiles } from './kit';
 import { proposerVitesses, useLigne, vitesseLigne } from './lignes';
 import { SITUATION_LABEL, voiesAnnoncees, type Particularites, type Resultat, type Voie } from './rules';
 import { definirActif, enregistrer, supprimer, useChantiers } from './store';
@@ -48,6 +48,8 @@ export function Assistant(p: { id: string; etape?: EtapeId; seule?: boolean; hid
   const { doc } = useLigne(c?.ligne ?? null);
   const r = useMemo(() => (c ? calculChantier(c) : null), [c]);
   const scroller = useRef<HTMLDivElement | null>(null);
+  /** Nombre d'annonceurs choisi par l'ASP à la fin de la création : l'appli ne propose pas de nombre. */
+  const [nbAnnonceurs, setNbAnnonceurs] = useState(0);
 
   const fermer = () => {
     // Ouvert puis refermé sans rien toucher : on ne garde pas de chantier vide.
@@ -69,8 +71,8 @@ export function Assistant(p: { id: string; etape?: EtapeId; seule?: boolean; hid
   const etape = ETAPES[i];
   const ok = valide(etape.id, c);
   const sp: StepProps = { c, r, set, ctx: p.ctx, doc };
-  const terminer = (avecAnnonceurs: boolean) => {
-    enregistrer({ ...(avecAnnonceurs ? annonceurParSens(c, r) : c), brouillon: false });
+  const terminer = (annonceurs: number) => {
+    enregistrer({ ...ajouterAnnonceurs(c, annonceurs), brouillon: false });
     definirActif(c.id);
     p.ctx.replace({ k: 'fiche', id: c.id });
   };
@@ -87,16 +89,23 @@ export function Assistant(p: { id: string; etape?: EtapeId; seule?: boolean; hid
     actions =
       !autresAgents && r.voies.length > 0 ? (
         <>
-          <button className="ds-btn primary big" onClick={() => terminer(true)}>
-            <Icon name="flag" size={22} />
-            Placer un annonceur par sens
-          </button>
-          <button className="ds-btn text" onClick={() => terminer(false)}>
-            Terminer sans placer d’annonceur
+          <Compteur
+            libelle="Annonceurs à poser"
+            quoi="annonceur"
+            n={nbAnnonceurs}
+            max={30}
+            onMoins={() => setNbAnnonceurs((n) => Math.max(0, n - 1))}
+            onPlus={() => setNbAnnonceurs((n) => n + 1)}
+          />
+          <p className="ds-hint" style={{ margin: 0 }}>
+            C’est toi qui choisis. Tu places ensuite chacun dans la fiche : son PK et les voies qu’il surveille.
+          </p>
+          <button className="ds-btn primary big" onClick={() => terminer(nbAnnonceurs)}>
+            Voir ma fiche
           </button>
         </>
       ) : (
-        <button className="ds-btn primary big" onClick={() => terminer(false)}>
+        <button className="ds-btn primary big" onClick={() => terminer(0)}>
           Voir ma fiche
         </button>
       );

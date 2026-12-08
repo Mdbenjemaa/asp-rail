@@ -3,14 +3,15 @@ import { describe, expect, it } from 'vitest';
 import type { LineDoc } from '../lib/data';
 import { chantierFeatures } from './carte';
 import { calculChantier, nouveauChantier } from './chantier';
-import { annonceurParSens, avecAgentA, codesAgents } from './dispositif';
+import { avecAgentA, codesAgents } from './dispositif';
+import { unAnnonceurParSens } from './pourTests';
 
 const doc = JSON.parse(readFileSync('public/data/lines/830000.json', 'utf8')) as LineDoc;
 
 function chantier() {
   const c0 = nouveauChantier({ ligne: '830000', pkDebut: 28.718, pkFin: 28.768 });
   c0.voies = c0.voies.map((v) => ({ ...v, vitesse: 160 }));
-  const c = annonceurParSens(c0, calculChantier(c0));
+  const c = unAnnonceurParSens(c0, calculChantier(c0));
   return { c, r: calculChantier(c) };
 }
 

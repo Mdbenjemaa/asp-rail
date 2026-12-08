@@ -540,6 +540,9 @@ button:disabled { cursor: default; }
 .cr-trains .ds-btn { flex: 1 1 0; min-width: 0; padding: 0 10px; white-space: nowrap; }
 .cr-compte { flex: 1 0 100%; font-size: 14px; }
 .cr-compte b { font-size: 20px; margin-right: 4px; }
+/* Un nombre choisi par l'agent (annonceurs à poser) : toute la largeur. */
+.ds-compteur { width: 100%; }
+.ds-row-compteur { display: block; }
 .cr-noter { gap: 8px; }
 .cr-noter .ds-btn { flex: 1 1 0; min-width: 0; padding: 0 10px; gap: 6px; }
 @media (max-width: 360px) { .cr-noter .ds-btn .ico { display: none; } }

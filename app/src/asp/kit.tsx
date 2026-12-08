@@ -140,6 +140,23 @@ export function Ligne(p: {
   );
 }
 
+/** Un nombre choisi par l'agent : « Annonceurs : 3 », avec « − » et « + ». Ne propose jamais de valeur. */
+export function Compteur(p: { libelle: string; n: number; quoi: string; onMoins: () => void; onPlus: () => void; max?: number }) {
+  return (
+    <div className="cr-trains ds-compteur" role="group" aria-label={p.libelle}>
+      <span className="cr-compte">
+        {p.libelle} : <b>{p.n}</b>
+      </span>
+      <button className="ds-btn" disabled={p.n <= 0} onClick={p.onMoins} aria-label={`Un ${p.quoi} de moins`}>
+        −
+      </button>
+      <button className="ds-btn" disabled={p.max !== undefined && p.n >= p.max} onClick={p.onPlus} aria-label={`Un ${p.quoi} de plus`}>
+        +
+      </button>
+    </div>
+  );
+}
+
 export function Section(p: { title?: ReactNode; action?: ReactNode; children: ReactNode; flat?: boolean }) {
   return (
     <section>

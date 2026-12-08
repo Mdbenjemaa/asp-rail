@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { calculChantier, nouveauChantier } from '../asp/chantier';
-import { annonceurParSens, avecAgentA, codesAgents } from '../asp/dispositif';
+import { avecAgentA, codesAgents } from '../asp/dispositif';
+import { unAnnonceurParSens } from '../asp/pourTests';
 import type { LineDoc } from '../lib/data';
 import { donneesChantier, donneesPoste } from '../partage/donnees';
 import type { Partage } from '../partage/session';
@@ -16,7 +17,7 @@ const t = (h: number, m: number) => new Date(2026, 10, 27, h, m).getTime();
 function chantierAsp() {
   const c0 = nouveauChantier({ nom: 'Traverses', ligne: '830000', pkDebut: 28.718, pkFin: 28.768, date: '2026-11-27' });
   c0.voies = c0.voies.map((v) => ({ ...v, vitesse: 160 }));
-  const c = annonceurParSens(c0, calculChantier(c0));
+  const c = unAnnonceurParSens(c0, calculChantier(c0));
   return { c, r: calculChantier(c) };
 }
 const partageAsp = (donnees: ReturnType<typeof donneesChantier>): Partage => ({ appareil: 'asp-tel-1234', activite: 'asp', nom: 'Moo', tel: '06 12 34 56 78', donnees, maj: t(22, 0) });

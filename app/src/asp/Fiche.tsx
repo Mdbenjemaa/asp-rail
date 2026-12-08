@@ -22,8 +22,8 @@ import {
 import { CHECKLISTS, progression } from './checklists';
 import type { Ctx, EtapeId } from './contexte';
 import { AgentCard } from './Dispositif';
-import { annonceurParSens, codesAgents, controlesDispositif, surveilleTexteCourt } from './dispositif';
-import { AlertesDs, Annonce, CorrectionDfv, Ecran, Etat, Ligne, Section } from './kit';
+import { ajouterAnnonceurs, codesAgents, controlesDispositif, dernierAnnonceur, nombreAnnonceurs, retirerDernierAnnonceur, surveilleTexteCourt } from './dispositif';
+import { AlertesDs, Annonce, Compteur, CorrectionDfv, Ecran, Etat, Ligne, Section } from './kit';
 import { useLigne } from './lignes';
 import { FeuilleExportPdf } from './ExportPdf';
 import { derouleVide } from './deroule';
@@ -217,14 +217,21 @@ export function Fiche(p: { id: string; hidden?: boolean; ctx: Ctx; ouvrir?: 'com
             />
           );
         })}
-        {!autres.length && r.voies.length > 0 && (
-          <div className="ds-row">
-            <button className="ds-btn primary wide" onClick={() => enregistrer(annonceurParSens(c, r))}>
-              <Icon name="flag" size={20} />
-              Placer un annonceur par sens
-            </button>
-          </div>
-        )}
+        <div className="ds-row ds-row-compteur">
+          <Compteur
+            libelle="Annonceurs"
+            quoi="annonceur"
+            n={nombreAnnonceurs(c)}
+            max={30}
+            onPlus={() => set({ agents: ajouterAnnonceurs(c, 1).agents })}
+            onMoins={() => {
+              const d = dernierAnnonceur(c);
+              // Un annonceur déjà placé ou nommé : on demande avant de le retirer.
+              if (d && (d.pk !== null || d.nom.trim()) && !window.confirm(`Retirer ${codes.get(d.id)}${d.nom.trim() ? ` (${d.nom.trim()})` : ''} du dispositif ?`)) return;
+              set({ agents: retirerDernierAnnonceur(c).agents });
+            }}
+          />
+        </div>
       </Section>
 
       <Section title="Préparation">

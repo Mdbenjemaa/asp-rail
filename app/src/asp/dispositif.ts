@@ -147,19 +147,24 @@ export function controlesDispositif(c: Chantier, r: Resultat): Alerte[] {
 }
 
 /**
- * Un annonceur par sens de circulation, placé au point d'annonce et qui surveille toutes les voies de ce sens.
- * L'ASP est gardé (sans surveillance) ; les autres agents sont remplacés.
+ * Ajoute des annonceurs au dispositif, sans place ni voie surveillée : c'est l'ASP qui choisit combien il en pose,
+ * où il les place et ce que chacun surveille. L'appli ne propose pas de nombre.
  */
-export function annonceurParSens(c: Chantier, r: Resultat): Chantier {
-  const asp = c.agents.filter((a) => a.role === 'asp').map((a) => ({ ...a, surveille: [] }));
-  const sensPresents = (['croissant', 'decroissant'] as const).filter((s) => r.voies.some((v) => v.sens === s));
-  const annonceurs: Agent[] = sensPresents.map((s) => {
-    const vs = r.voies.filter((v) => v.sens === s);
-    const pa = vs.find((v) => v.pointAnnonce !== null)?.pointAnnonce ?? null;
-    return { id: newId(), role: 'annonceur', nom: '', entreprise: c.entreprise, pk: pa, surveille: vs.map((v) => cleSens(v.voieId, v.sens)) };
-  });
-  return { ...c, agents: [...asp, ...annonceurs], p: { ...c.p, annonceur2Sens: false } };
+export function ajouterAnnonceurs(c: Chantier, n: number): Chantier {
+  const nouveaux: Agent[] = Array.from({ length: Math.max(0, Math.floor(n)) }, () => ({ id: newId(), role: 'annonceur', nom: '', entreprise: c.entreprise, pk: null, surveille: [] }));
+  return { ...c, agents: [...c.agents, ...nouveaux] };
 }
+
+/** Le dernier annonceur de la liste (celui que « − » retire), ou null. */
+export const dernierAnnonceur = (c: Chantier): Agent | null => c.agents.filter((a) => a.role === 'annonceur').at(-1) ?? null;
+
+/** Retire le dernier annonceur de la liste. */
+export function retirerDernierAnnonceur(c: Chantier): Chantier {
+  const d = dernierAnnonceur(c);
+  return d ? { ...c, agents: c.agents.filter((a) => a.id !== d.id) } : c;
+}
+
+export const nombreAnnonceurs = (c: Chantier) => c.agents.filter((a) => a.role === 'annonceur').length;
 
 /** Ce qu'un agent surveille, en peu de mots : « surveille V1 ▲, V2 ▼ ». */
 export function surveilleTexteCourt(c: Chantier, a: Agent): string {

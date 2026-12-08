@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { choisirMission, expect, exporterPdf, fakeShare, fmtPkTest, openApp, pkValue, pointAtPk, shot, showPoint, test } from './helpers';
 
 test.describe.configure({ mode: 'parallel' });
@@ -265,6 +265,28 @@ test('espace administrateur : connexion, créer un agent (chef d’équipe), env
 });
 
 /** Les questions du nouveau chantier, en gardant les choix proposés sauf ceux indiqués. */
+/**
+ * Fin de création : l'ASP choisit lui-même deux annonceurs, puis les place dans la fiche (A1 au point d'annonce de V1 ▲,
+ * A2 à celui de V2 ▼). L'appli ne propose aucun nombre.
+ */
+async function deuxAnnonceursPlaces(page: Page, ecran: Locator) {
+  const compteur = ecran.getByRole('group', { name: 'Annonceurs à poser' });
+  await expect(compteur).toContainText('Annonceurs à poser : 0');
+  await compteur.getByRole('button', { name: 'Un annonceur de plus' }).click();
+  await compteur.getByRole('button', { name: 'Un annonceur de plus' }).click();
+  await expect(compteur).toContainText('Annonceurs à poser : 2');
+  await ecran.getByRole('button', { name: 'Voir ma fiche' }).click();
+  const fiche = page.getByRole('dialog', { name: /^Fiche chantier/ });
+  for (const [code, voie] of [['A1', 'V1 ▲'], ['A2', 'V2 ▼']]) {
+    await fiche.getByRole('button', { name: new RegExp(`^${code} : Annonceur`) }).click();
+    const agent = page.getByRole('dialog', { name: `${code} · Annonceur` });
+    await agent.getByRole('button', { name: voie, exact: true }).click();
+    await agent.getByRole('button', { name: `Au point d’annonce ${voie}` }).click();
+    await agent.getByRole('button', { name: 'OK' }).click();
+  }
+  return fiche;
+}
+
 async function creerChantier(page: Page, choix: { nuit?: boolean; outillage?: RegExp } = {}) {
   await page.getByRole('button', { name: 'Nouveau chantier' }).first().click();
   const ecran = page.getByRole('dialog', { name: 'Nouveau chantier' });
@@ -312,9 +334,9 @@ test('nouveau chantier pas à pas : position, vitesse de la ligne, résultat, an
   await expect(pa.nth(1)).toContainText(`PK ${fmtPkTest(fin + 0.45)}`);
   await expect(ecran.locator('.ds-status')).toHaveText('Prêt');
   await shot(page, '02-resultat');
-  await ecran.getByRole('button', { name: 'Placer un annonceur par sens' }).click();
+  await deuxAnnonceursPlaces(page, ecran);
 
-  // La fiche : prête, avec un annonceur par sens placé au point d'annonce.
+  // La fiche : prête, avec les deux annonceurs placés par l'ASP au point d'annonce.
   const fiche = page.getByRole('dialog', { name: /^Fiche chantier/ });
   await expect(fiche.locator('.ds-hero .ds-status')).toHaveText('Prêt');
   await expect(fiche.getByRole('button', { name: /^A1 : Annonceur/ })).toContainText(`PK ${fmtPkTest(debut - 0.45)}`);
@@ -396,12 +418,61 @@ test('nouveau chantier pas à pas : position, vitesse de la ligne, résultat, an
   await expect(page.locator('.ds-check input').first()).toBeChecked();
 });
 
+test('dispositif : l’ASP choisit lui-même le nombre d’annonceurs, à la fin de la création puis dans la fiche, et place chacun', async ({ page }) => {
+  await openApp(page, { home: true });
+  const { ecran, debut } = await creerChantier(page, { outillage: /^1re catégorie/ });
+  // Aucun nombre proposé : le compteur part de 0.
+  const compteur = ecran.getByRole('group', { name: 'Annonceurs à poser' });
+  await expect(compteur).toContainText('Annonceurs à poser : 0');
+  await expect(compteur.getByRole('button', { name: 'Un annonceur de moins' })).toBeDisabled();
+  for (let k = 0; k < 3; k++) await compteur.getByRole('button', { name: 'Un annonceur de plus' }).click();
+  await compteur.getByRole('button', { name: 'Un annonceur de moins' }).click();
+  await expect(compteur).toContainText('Annonceurs à poser : 2');
+  await shot(page, '05-annonceurs-choix');
+  await ecran.getByRole('button', { name: 'Voir ma fiche' }).click();
+
+  // Dans la fiche : A1 et A2, pas encore placés ; les contrôles de sécurité disent ce qui manque.
+  const fiche = page.getByRole('dialog', { name: /^Fiche chantier/ });
+  const nb = fiche.getByRole('group', { name: 'Annonceurs' });
+  await expect(nb).toContainText('Annonceurs : 2');
+  await expect(fiche.getByRole('button', { name: /^A1 : Annonceur/ })).toBeVisible();
+  await expect(fiche.getByRole('button', { name: /^A2 : Annonceur/ })).toBeVisible();
+  await expect(fiche.getByRole('button', { name: /^A3 : Annonceur/ })).toHaveCount(0);
+  await expect(fiche).toContainText('Personne ne surveille V1');
+
+  // Un de plus dans la fiche, placé par l'ASP au point d'annonce de V1 ▲.
+  await nb.getByRole('button', { name: 'Un annonceur de plus' }).click();
+  await expect(nb).toContainText('Annonceurs : 3');
+  await fiche.getByRole('button', { name: /^A3 : Annonceur/ }).click();
+  const a3 = page.getByRole('dialog', { name: 'A3 · Annonceur' });
+  await a3.getByRole('button', { name: 'V1 ▲', exact: true }).click();
+  await a3.getByRole('button', { name: 'Au point d’annonce V1 ▲' }).click();
+  await a3.getByRole('button', { name: 'OK' }).click();
+  await expect(fiche.getByRole('button', { name: /^A3 : Annonceur/ })).toContainText(`PK ${fmtPkTest(debut - 0.45)}`);
+  await shot(page, '06-annonceurs-fiche');
+
+  // « − » sur un annonceur déjà placé : on demande avant de le retirer.
+  page.once('dialog', (d) => void d.dismiss());
+  await nb.getByRole('button', { name: 'Un annonceur de moins' }).click();
+  await expect(nb).toContainText('Annonceurs : 3');
+  page.once('dialog', (d) => {
+    expect(d.message()).toBe('Retirer A3 du dispositif ?');
+    void d.accept();
+  });
+  await nb.getByRole('button', { name: 'Un annonceur de moins' }).click();
+  await expect(nb).toContainText('Annonceurs : 2');
+  // Pas encore placé : retiré sans question.
+  await nb.getByRole('button', { name: 'Un annonceur de moins' }).click();
+  await nb.getByRole('button', { name: 'Un annonceur de moins' }).click();
+  await expect(nb).toContainText('Annonceurs : 0');
+  await expect(fiche.getByRole('button', { name: /^A\d : Annonceur/ })).toHaveCount(0);
+});
+
 test('intervention : début et fin de mission d’un toucher, trains annoncés, incident, compte rendu PDF signé par l’ASP et le responsable', async ({ page }) => {
   await fakeShare(page);
   await openApp(page, { home: true });
   const { ecran } = await creerChantier(page, { outillage: /^1re catégorie/ });
-  await ecran.getByRole('button', { name: 'Placer un annonceur par sens' }).click();
-  const fiche = page.getByRole('dialog', { name: /^Fiche chantier/ });
+  const fiche = await deuxAnnonceursPlaces(page, ecran);
   const section = fiche.locator('section').filter({ has: page.getByRole('heading', { name: /^Intervention/ }) });
   await expect(section.locator('.ds-status')).toHaveText('Pas commencée');
 
@@ -471,8 +542,7 @@ test('intervention : début et fin de mission d’un toucher, trains annoncés, 
 test('carte du chantier : appui long sur un annonceur, on le glisse le long de la voie, son PK suit (et Annuler)', async ({ page, browserName }) => {
   await openApp(page, { home: true });
   const { ecran, debut } = await creerChantier(page, { outillage: /^1re catégorie/ });
-  await ecran.getByRole('button', { name: 'Placer un annonceur par sens' }).click();
-  const fiche = page.getByRole('dialog', { name: /^Fiche chantier/ });
+  const fiche = await deuxAnnonceursPlaces(page, ecran);
   await expect(fiche.getByRole('button', { name: /^A1 : Annonceur/ })).toContainText(`PK ${fmtPkTest(debut - 0.45)}`);
   await fiche.getByRole('button', { name: 'Voir le chantier sur la carte' }).click();
   await expect(page.locator('.toast')).toContainText('appui long sur un agent');
@@ -729,7 +799,10 @@ test('petit écran (320 × 568) : accueil, parcours, fiche et onglets ne débord
     await btn.click();
   }
   expect(await deborde(), 'résultat').toEqual({ sw: 320, bad: [] });
-  await ecran.getByRole('button', { name: 'Placer un annonceur par sens' }).click();
+  // Fin de création : le compteur d'annonceurs tient aussi sur 320 px.
+  await ecran.getByRole('group', { name: 'Annonceurs à poser' }).getByRole('button', { name: 'Un annonceur de plus' }).click();
+  expect(await deborde(), 'compteur d’annonceurs').toEqual({ sw: 320, bad: [] });
+  await ecran.getByRole('button', { name: 'Voir ma fiche' }).click();
   expect(await deborde(), 'fiche').toEqual({ sw: 320, bad: [] });
   await page.getByRole('dialog', { name: /^Fiche chantier/ }).getByRole('button', { name: 'Retour' }).click();
   for (const tab of ['Calcul', 'Réviser', 'Accueil']) {

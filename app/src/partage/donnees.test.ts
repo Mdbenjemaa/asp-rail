@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { calculChantier, nouveauChantier } from '../asp/chantier';
 import { noterJalon } from '../asp/deroule';
-import { annonceurParSens } from '../asp/dispositif';
+import { unAnnonceurParSens } from '../asp/pourTests';
 import { nouvelleMissionLam } from '../lam/mission';
 import type { LineDoc } from '../lib/data';
 import { nouvelleMission } from '../pn/mission';
@@ -15,7 +15,7 @@ const t = (h: number, m: number) => new Date(2026, 10, 27, h, m).getTime();
 function chantier() {
   const c0 = nouveauChantier({ nom: 'Traverses', ligne: '830000', pkDebut: 28.718, pkFin: 28.768, date: '2026-11-27' });
   c0.voies = c0.voies.map((v) => ({ ...v, vitesse: 160 }));
-  const c = annonceurParSens(c0, calculChantier(c0));
+  const c = unAnnonceurParSens(c0, calculChantier(c0));
   return { c, r: calculChantier(c) };
 }
 

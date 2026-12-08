@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { calculChantier, nouveauChantier } from './chantier';
-import { annonceurParSens, avecAgentA, codesAgents, infoDeplacement, nouveauxProblemes, pointsAnnonceAgent, sansPaTexte } from './dispositif';
+import { ajouterAnnonceurs, avecAgentA, codesAgents, controlesDispositif, dernierAnnonceur, infoDeplacement, nombreAnnonceurs, nouveauxProblemes, pointsAnnonceAgent, retirerDernierAnnonceur, sansPaTexte } from './dispositif';
+import { unAnnonceurParSens } from './pourTests';
 
 /** Chantier fixe double voie, PK 28+718 → 28+768, 160 km/h, 1re catégorie : un annonceur par sens au point d'annonce. */
 function chantier() {
   const c0 = nouveauChantier({ ligne: '830000', pkDebut: 28.718, pkFin: 28.768 });
   c0.voies = c0.voies.map((v) => ({ ...v, vitesse: 160 }));
   const r = calculChantier(c0);
-  const c = annonceurParSens(c0, r);
+  const c = unAnnonceurParSens(c0, r);
   return { c, r: calculChantier(c) };
 }
 
@@ -71,5 +72,29 @@ describe('point d’annonce de chaque annonceur', () => {
     expect(sansPaTexte({ ...a1, role: 'repetiteur' })).toMatch(/Répète l’annonce/);
     expect(sansPaTexte({ ...a1, surveille: [] })).toMatch(/Ne surveille encore aucune voie/);
     expect(pointsAnnonceAgent(c, r, 'inconnu')).toEqual([]);
+  });
+});
+
+describe('nombre d’annonceurs choisi par l’ASP', () => {
+  it('ajoutés sans place ni voie surveillée, retirés par le dernier ; aucun nombre proposé', () => {
+    const c0 = nouveauChantier({ ligne: '830000', pkDebut: 28.718, pkFin: 28.768 });
+    expect(nombreAnnonceurs(c0)).toBe(0);
+    let c = ajouterAnnonceurs(c0, 3);
+    expect(nombreAnnonceurs(c)).toBe(3);
+    expect(c.agents.filter((a) => a.role === 'annonceur').every((a) => a.pk === null && a.surveille.length === 0 && a.nom === '')).toBe(true);
+    expect([...codesAgents(c.agents).values()]).toEqual(['ASP', 'A1', 'A2', 'A3']);
+    const a3 = dernierAnnonceur(c)!;
+    c = retirerDernierAnnonceur(c);
+    expect(nombreAnnonceurs(c)).toBe(2);
+    expect(c.agents.some((a) => a.id === a3.id)).toBe(false);
+    expect(nombreAnnonceurs(retirerDernierAnnonceur(retirerDernierAnnonceur(retirerDernierAnnonceur(c))))).toBe(0);
+    expect(ajouterAnnonceurs(c0, 0)).toEqual(c0);
+  });
+
+  it('les contrôles de sécurité restent : une voie que personne ne surveille est signalée', () => {
+    const c0 = nouveauChantier({ ligne: '830000', pkDebut: 28.718, pkFin: 28.768 });
+    const c = ajouterAnnonceurs(c0, 2);
+    const textes = controlesDispositif(c, calculChantier(c)).map((x) => x.texte);
+    expect(textes.some((t) => /^Personne ne surveille V1/.test(t))).toBe(true);
   });
 });

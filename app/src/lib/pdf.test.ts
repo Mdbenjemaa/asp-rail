@@ -5,7 +5,7 @@ import { compteRenduPdf, dossierChantierPdf, fichePdf } from '../asp/pdf';
 import { compteRenduPostePdf } from '../chaine/pdf';
 import { ajouterEvenementPoste, ajouterTrainPoste, nouveauPoste } from '../chaine/poste';
 import { ajouterEvenementCr, ajouterTrain, noterJalon } from '../asp/deroule';
-import { annonceurParSens } from '../asp/dispositif';
+import { unAnnonceurParSens } from '../asp/pourTests';
 import { journalLamPdf } from '../lam/pdf';
 import { noterDepeche, noterHeureLam, nouvelleMissionLam } from '../lam/mission';
 import { journalPnPdf } from '../pn/pdf';
@@ -119,7 +119,7 @@ describe('PDF', () => {
   it('compte rendu d’intervention : début et fin de mission, trains, incidents, deux signatures', async () => {
     const c0 = { ...nouveauChantier(), nom: 'Remplacement traverses', ligne: '830000', pkDebut: 47.1, pkFin: 47.3, date: '2026-11-25', horaire: 'nuit' as const, asp: 'Moo' };
     c0.voies = c0.voies.map((v) => ({ ...v, vitesse: 160 }));
-    const c1 = annonceurParSens(c0, calculChantier(c0));
+    const c1 = unAnnonceurParSens(c0, calculChantier(c0));
     const r = calculChantier(c1);
     const t = (h: number, m: number, j = 25) => new Date(2026, 10, j, h, m).getTime();
     let d = c1.deroule;
