@@ -7,9 +7,9 @@ import { ajouterEvenementPoste, ajouterTrainPoste, nouveauPoste } from '../chain
 import { ajouterEvenementCr, ajouterTrain, noterJalon } from '../asp/deroule';
 import { annonceurParSens } from '../asp/dispositif';
 import { journalLamPdf } from '../lam/pdf';
-import { cocherLam, noterDepeche, nouvelleMissionLam, toutesEtapesLam } from '../lam/mission';
+import { noterDepeche, noterHeureLam, nouvelleMissionLam } from '../lam/mission';
 import { journalPnPdf } from '../pn/pdf';
-import { cocher, nouvelleMission, toutesEtapes } from '../pn/mission';
+import { ajouterNote, noterHeure, nouvelleMission } from '../pn/mission';
 import type { LineDoc } from './data';
 import { nomPdf, pdfText, type InfoExport } from './pdfKit';
 import { planSituation, rayonPour } from './plan';
@@ -60,28 +60,30 @@ describe('PDF', () => {
     expect(pdfText('Rouge → fermé, ≥ 3')).toBe('Rouge -> fermé, >= 3');
   });
 
-  it('journal de mission PN : créé le, agent, plan, étapes, signatures', async () => {
+  it('journal de mission PN : créé le, agent, plan, début et fin, notes, signatures ; pas d’étapes', async () => {
     let m = nouvelleMission({ date: '2026-11-25', cch: 'M. Durand' });
     m = { ...m, pn: { ...m.pn, numero: '26', ligne: '830000', ligneNom: 'Paris-Lyon à Marseille', pk: 47.403, lieu: 'VC · La Rochette' } };
-    for (const e of toutesEtapes(m).slice(0, 6)) m = cocher(m, e, true, e.depeche ? '12' : undefined);
+    m = noterHeure(noterHeure(m, 'debut', new Date(2026, 10, 25, 21, 40).getTime()), 'fin', new Date(2026, 10, 26, 5, 5).getTime());
+    m = ajouterNote(m, 'Barriere lente cote route');
     const f = journalPnPdf(m, info, doc);
     expect(f.name).toBe('Journal-PN-PN26-2026-11-25-1025.pdf');
     expect(f.type).toBe('application/pdf');
     const t = await contenu(f);
     expect(t.startsWith('%PDF-')).toBe(true);
-    for (const x of ['Journal de mission PN', 'Plan de situation', 'Les ', 'Signatures', 'Moo Test', '25/11/2026', 'M. Durand', 'Ouvrir dans une carte', '/Subtype /Image'])
+    for (const x of ['Journal de mission PN', 'Plan de situation', 'but de mission', 'Fin de mission', '21:40', '05:05', '7 h 25', 'Barriere lente', 'Signatures', 'Moo Test', '25/11/2026', 'M. Durand', 'Ouvrir dans une carte', '/Subtype /Image'])
       expect(t, x).toContain(x);
+    expect(t).not.toContain('(Les ');
   });
 
-  it('journal AP S9 : carnet de dépêches avec les numéros', async () => {
+  it('journal AP S9 : début et fin, carnet de dépêches avec les numéros ; pas d’étapes', async () => {
     let m = nouvelleMissionLam({ type: 's9', bouclage: 'A3', outils: ['dsh', 'sam'], date: '2026-11-25', lieu: { ligne: '830000', ligneNom: null, pk: 47.05, voie: '1', lieu: '' } });
-    const et = toutesEtapesLam(m);
-    for (const e of et.slice(0, 3)) m = cocherLam(m, e, true);
-    m = noterDepeche(m, { avec: 'RPTx', objet: 'Ordre de pose A3', recu: '93', donne: '24' }, et[3]);
+    m = noterHeureLam(m, 'debut', new Date(2026, 10, 25, 21, 40).getTime());
+    m = noterDepeche(m, { avec: 'RPTx', objet: 'Ordre de pose A3', recu: '93', donne: '24' });
     const f = journalLamPdf(m, { ...info, signature: null, signeA: null }, doc);
     expect(f.name).toBe('Journal-AP-S9-A3-2026-11-25-1025.pdf');
     const t = await contenu(f);
-    for (const x of ['Journal de mission AP S9', 'Carnet de d', 'Ordre de pose A3', '(93)', '(24)', 'Plan de situation']) expect(t, x).toContain(x);
+    for (const x of ['Journal de mission AP S9', 'but de mission', '21:40', 'Non not', 'Carnet de d', 'Ordre de pose A3', '(93)', '(24)', 'Plan de situation']) expect(t, x).toContain(x);
+    expect(t).not.toContain('(Les ');
     expect(t).not.toContain('/Subtype /Image');
   });
 
@@ -114,7 +116,7 @@ describe('PDF', () => {
     for (const x of ['Fiche CADA', 'Plan de situation', 'Signatures', 'Responsable du chantier']) expect(t, x).toContain(x);
   });
 
-  it('compte rendu d’intervention : horaires, trains, incidents, deux signatures', async () => {
+  it('compte rendu d’intervention : début et fin de mission, trains, incidents, deux signatures', async () => {
     const c0 = { ...nouveauChantier(), nom: 'Remplacement traverses', ligne: '830000', pkDebut: 47.1, pkFin: 47.3, date: '2026-11-25', horaire: 'nuit' as const, asp: 'Moo' };
     c0.voies = c0.voies.map((v) => ({ ...v, vitesse: 160 }));
     const c1 = annonceurParSens(c0, calculChantier(c0));
@@ -122,19 +124,17 @@ describe('PDF', () => {
     const t = (h: number, m: number, j = 25) => new Date(2026, 10, j, h, m).getTime();
     let d = c1.deroule;
     d = noterJalon(d, 'arrivee', t(21, 40));
-    d = noterJalon(d, 'enPlace', t(22, 5));
-    d = noterJalon(d, 'debut', t(22, 10));
     d = ajouterTrain(d, `${r.voies[0].voieId}:${r.voies[0].sens}`, t(22, 31));
     d = ajouterTrain(d, `${r.voies[1].voieId}:${r.voies[1].sens}`, t(23, 2));
     d = ajouterEvenementCr(d, 'incident', 'Annonce mal perçue sur V2, travaux arrêtés 5 min', t(23, 15));
-    d = noterJalon(d, 'fin', t(4, 50, 26));
     d = noterJalon(d, 'leve', t(5, 5, 26));
     const f = compteRenduPdf({ ...c1, deroule: d }, r, { ...info, second: { nom: 'M. Durand', signature: PNG, signeA: t(5, 10, 26) } }, doc);
     expect(f.name).toBe('Compte-rendu-Remplacement-traverses-2026-11-25-1025.pdf');
     const txt = await contenu(f);
     for (const x of [
       'Compte rendu d',
-      'Arriv',
+      'but de mission',
+      'Fin de mission',
       '21:40',
       '05:05 \\(26/11\\)', // parenthèses échappées dans le PDF
       '7 h 25',
@@ -146,6 +146,7 @@ describe('PDF', () => {
       'Responsable du chantier',
     ])
       expect(txt, x).toContain(x);
+    for (const x of ['Fin des travaux', 'Sous annonce', 'Arriv']) expect(txt, x).not.toContain(x);
     // Deux signatures au doigt : deux images.
     expect(txt.match(/\/Subtype \/Image/g)?.length).toBe(2);
   });

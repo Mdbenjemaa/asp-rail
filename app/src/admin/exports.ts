@@ -1,12 +1,12 @@
 /**
  * Exports Excel de l'espace administrateur, à partir du journal des présences :
  * - heures du mois par agent (pour la paie) : chaque poste tenu, son début, sa fin, ses heures et ses heures de nuit ;
- * - présences d'un chantier partagé (pour le client) : qui est venu, en poste de quand à quand, et les appels.
+ * - présences d'un chantier partagé (pour le client) : qui est venu, en poste de quand à quand.
  * Les calculs sont des fonctions pures (testées) ; le chargement lit le serveur avec les droits de l'administrateur.
  */
 import type { Feuille } from '../lib/xlsx';
 import { sb } from './client';
-import type { AppelAdmin, Code, JournalAdmin, PresenceAdmin, SessionAdmin } from './donnees';
+import type { Code, JournalAdmin, PresenceAdmin, SessionAdmin } from './donnees';
 
 /** Un poste tenu : de « en poste » jusqu'au changement suivant (mission finie, en attente, quitté). */
 export interface Poste {
@@ -138,8 +138,8 @@ export function feuillesHeures(mois: string, postes: Poste[], codes: Code[], ses
   return [total, detail, note];
 }
 
-/** Présences d'un chantier partagé : les postes tenus, ceux venus sans prendre de poste, et les appels. */
-export function feuillesChantier(s: SessionAdmin, postes: Poste[], journal: JournalAdmin[], appels: AppelAdmin[], codes: Code[]): Feuille[] {
+/** Présences d'un chantier partagé : les postes tenus, et ceux venus sans prendre de poste. */
+export function feuillesChantier(s: SessionAdmin, postes: Poste[], journal: JournalAdmin[], codes: Code[]): Feuille[] {
   const ici = postes.filter((p) => p.session_id === s.id);
   const pres: Feuille = {
     nom: 'Présences',
@@ -154,15 +154,7 @@ export function feuillesChantier(s: SessionAdmin, postes: Poste[], journal: Jour
   for (const j of journal) if (j.session_id === s.id && j.niveau === 'rejoint' && !enPoste.has(j.code_id ?? j.nom) && !venus.has(j.code_id ?? j.nom)) venus.set(j.code_id ?? j.nom, j);
   for (const j of venus.values()) pres.lignes.push([codes.find((c) => c.id === j.code_id)?.nom || j.nom || 'Sans nom', 'A rejoint le chantier, sans prendre de poste', `rejoint ${dateHeure(Date.parse(j.t))}`, null, null]);
 
-  const ap: Feuille = {
-    nom: 'Appels',
-    lignes: [['Appel', 'Lancé par', 'Présents', 'Ont répondu']],
-    largeurs: [17, 22, 10, 80],
-  };
-  for (const a of appels.filter((x) => x.session_id === s.id).sort((x, y) => Date.parse(x.lance_le) - Date.parse(y.lance_le))) {
-    ap.lignes.push([dateHeure(Date.parse(a.lance_le)), a.par_nom || 'Chef d’équipe', a.reponses.length, a.reponses.map((r) => `${r.nom || 'sans nom'} (${heure(Date.parse(r.repondu_le))})`).join(', ')]);
-  }
-  return [pres, ap];
+  return [pres];
 }
 
 /** « heures-2026-12.xlsx », « presences-traverses-lieusaint.xlsx ». */
@@ -190,8 +182,8 @@ export async function chargerPeriode(entreprise: string, debut: number, fin: num
   if (se.error) throw se.error;
   const sessions = (se.data ?? []) as SessionAdmin[];
   const ids = sessions.map((x) => x.id);
-  if (!ids.length) return { sessions, journal: [] as JournalAdmin[], presences: [] as PresenceAdmin[], appels: [] as AppelAdmin[] };
-  const [j, p, a] = await Promise.all([
+  if (!ids.length) return { sessions, journal: [] as JournalAdmin[], presences: [] as PresenceAdmin[] };
+  const [j, p] = await Promise.all([
     s
       .from('asp_presence_journal')
       .select('*')
@@ -201,29 +193,25 @@ export async function chargerPeriode(entreprise: string, debut: number, fin: num
       .order('t', { ascending: true })
       .limit(10_000),
     s.from('asp_presences').select('*').in('session_id', ids),
-    s.from('asp_appels').select('id, session_id, par_nom, lance_le, fin_le, reponses:asp_appel_reponses(appareil, nom, repondu_le)').in('session_id', ids).limit(1000),
   ]);
   if (j.error) throw j.error;
   return {
     sessions,
     journal: (j.data ?? []) as JournalAdmin[],
     presences: p.error ? [] : ((p.data ?? []) as PresenceAdmin[]),
-    appels: a.error ? [] : ((a.data ?? []) as AppelAdmin[]).map((x) => ({ ...x, reponses: x.reponses ?? [] })),
   };
 }
 
 /** Tout le journal d'un chantier partagé. */
 export async function chargerChantier(sessionId: string) {
   const s = sb();
-  const [j, p, a] = await Promise.all([
+  const [j, p] = await Promise.all([
     s.from('asp_presence_journal').select('*').eq('session_id', sessionId).order('t', { ascending: true }).limit(10_000),
     s.from('asp_presences').select('*').eq('session_id', sessionId),
-    s.from('asp_appels').select('id, session_id, par_nom, lance_le, fin_le, reponses:asp_appel_reponses(appareil, nom, repondu_le)').eq('session_id', sessionId).limit(500),
   ]);
   if (j.error) throw j.error;
   return {
     journal: (j.data ?? []) as JournalAdmin[],
     presences: p.error ? [] : ((p.data ?? []) as PresenceAdmin[]),
-    appels: a.error ? [] : ((a.data ?? []) as AppelAdmin[]).map((x) => ({ ...x, reponses: x.reponses ?? [] })),
   };
 }

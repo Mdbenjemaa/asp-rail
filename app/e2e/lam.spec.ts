@@ -1,4 +1,4 @@
-import type { Locator, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { EXERCICES_LAM } from '../src/lam/ordre';
 import { changerMission, exporterPdf, expect, fakeShare, openApp, pointAtPk, shot, test } from './helpers';
 
@@ -8,9 +8,10 @@ test.describe.configure({ mode: 'parallel' });
 const PRES_SEMAPHORE = pointAtPk('830000', 47.05);
 const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation principale' });
 
-/** Note la dépêche ouverte : n° reçu, et renvoie le numéro proposé par l'appli. */
-async function noterDepeche(page: Page, recu: string): Promise<string> {
+/** Note la dépêche ouverte : objet, n° reçu, et renvoie le numéro proposé par l'appli. */
+async function noterDepeche(page: Page, recu: string, objet?: string): Promise<string> {
   const feuille = page.getByRole('dialog', { name: 'Dépêche' });
+  if (objet) await feuille.getByLabel('Objet').fill(objet);
   await feuille.getByLabel('N° reçu').fill(recu);
   const donne = await feuille.getByLabel('N° que tu donnes').inputValue();
   expect(donne).toMatch(/^\d{2}$/);
@@ -19,22 +20,7 @@ async function noterDepeche(page: Page, recu: string): Promise<string> {
   return donne;
 }
 
-/** Fait les étapes une à une (« Fait à » ou dépêche) jusqu'à ce que `stop` soit visible. */
-async function avancer(page: Page, ecran: Locator, stop: Locator, numeros: string[]) {
-  for (let k = 0; k < 40 && !(await stop.isVisible()); k++) {
-    const dep = ecran.getByRole('button', { name: 'Noter la dépêche', exact: true });
-    if (await dep.isVisible()) {
-      await dep.click();
-      const recu = String(50 + numeros.length * 7);
-      numeros.push(recu, await noterDepeche(page, recu));
-    } else {
-      await ecran.getByRole('button', { name: /^Fait à \d{2}:\d{2}$/ }).click();
-    }
-  }
-  await expect(stop).toBeVisible();
-}
-
-test('AP S9 : contrôle DSh en direct, bouclage par dépêches, passage d’un train travaux, aléa et journal', async ({ page }) => {
+test('AP S9 : contrôle DSh en direct, début et fin de mission, dépêches, trains travaux comptés, aléa et journal', async ({ page }) => {
   await fakeShare(page);
   await openApp(page, { home: true, gps: PRES_SEMAPHORE });
   await changerMission(page, 'lam');
@@ -69,33 +55,31 @@ test('AP S9 : contrôle DSh en direct, bouclage par dépêches, passage d’un t
   await assistant.getByLabel('RPTx').fill('M. Jean');
   await assistant.getByRole('button', { name: 'Commencer la mission' }).click();
 
+  // Pas d'étapes à cocher : le début de mission d'un toucher.
   const mission = page.getByRole('dialog', { name: 'Mission · AP S9 · A3 · ligne 830 000' });
-  await expect(mission.getByRole('heading', { name: /briefing/ })).toBeVisible();
+  await expect(mission.locator('.ds-check')).toHaveCount(0);
+  await expect(mission.getByRole('button', { name: /^Fait à/ })).toHaveCount(0);
+  await mission.getByRole('button', { name: 'Début de mission', exact: true }).click();
+  await expect(mission.locator('.ds-hero .ds-tag')).toHaveText(/^En cours depuis/);
+
+  // Le carnet de dépêches : numéros pris au hasard, sans suite avec le numéro reçu ni ceux déjà échangés.
   const numeros: string[] = [];
-  await avancer(page, mission, mission.getByRole('button', { name: 'Un train travaux doit passer' }), numeros);
-  expect(numeros.length).toBe(4);
-  // Numéros pris au hasard, sans suite avec le numéro reçu ni ceux déjà échangés.
+  for (const [objet, recu] of [
+    ['Ordre de mise en place du bouclage A3', '50'],
+    ['Confirmation de la mise en place', '57'],
+  ]) {
+    await mission.getByRole('button', { name: 'Noter une dépêche' }).click();
+    numeros.push(recu, await noterDepeche(page, recu, objet));
+  }
   for (let k = 1; k < numeros.length; k += 2)
     for (let j = 0; j < k; j++) expect(Math.abs(Number(numeros[k]) - Number(numeros[j])), `${numeros[k]} / ${numeros[j]}`).toBeGreaterThan(2);
   await expect(mission.getByText('Carnet de dépêches · 2')).toBeVisible();
-  await expect(mission.getByText(/^Bouclage en place depuis \d{2}:\d{2}$/)).toBeVisible();
-  await shot(page, '32-mission-s9-pendant');
 
-  // Passage d'un TTx : retrait puis remise, avec les dépêches.
-  await mission.getByRole('button', { name: 'Un train travaux doit passer' }).click();
-  const ttx = page.getByRole('dialog', { name: 'Passage d’un train travaux' });
-  const gestes = ttx.locator('label.ds-step');
-  const n = await gestes.count();
-  expect(n).toBe(10);
-  for (let k = 0; k < n; k++) {
-    await gestes.nth(k).click();
-    if (await page.getByRole('dialog', { name: 'Dépêche' }).isVisible()) numeros.push(await noterDepeche(page, String(11 + k)));
-  }
-  await shot(page, '33-ttx');
-  await ttx.getByRole('button', { name: 'Terminé : noter au journal' }).click();
-  await expect(page.getByText(/Passage du train travaux n° 1 \(de \d{2}:\d{2} à \d{2}:\d{2}\) : noté au journal\./)).toBeVisible();
-  await expect(mission.getByText(/· 1 TTx$/)).toBeVisible();
-  await expect(mission.getByText('Carnet de dépêches · 5')).toBeVisible();
+  // Un train travaux passé : compté d'un toucher.
+  const ttx = mission.getByRole('group', { name: 'Trains travaux passés' });
+  await ttx.getByRole('button', { name: 'Un train travaux de plus' }).click();
+  await expect(ttx.locator('.cr-compte')).toHaveText('Trains travaux passés : 1');
+  await shot(page, '32-mission-s9-pendant');
 
   // Aléa : la fiche réflexe, notée au journal.
   await mission.getByRole('button', { name: 'Urgence' }).click();
@@ -107,19 +91,21 @@ test('AP S9 : contrôle DSh en direct, bouclage par dépêches, passage d’un t
   await urg.getByRole('button', { name: 'Retour' }).click();
   await urg.getByRole('button', { name: 'Retour' }).click();
 
-  // Retrait jusqu'à la fin, puis le journal partagé.
-  await avancer(page, mission, mission.getByRole('heading', { name: 'Mission terminée' }), numeros);
+  // Fin de mission d'un toucher, puis le journal partagé.
+  await mission.getByRole('button', { name: 'Fin de mission', exact: true }).click();
+  await expect(mission.getByRole('heading', { name: 'Mission terminée' })).toBeVisible();
   await mission.getByRole('button', { name: 'Journal', exact: true }).click();
   const pdf = await exporterPdf(page, { nom: 'Moo Test' });
   expect(pdf.name).toMatch(/^Journal-AP-S9-A3-\d{4}-\d{2}-\d{2}-\d{4}\.pdf$/);
-  for (const x of ['Journal de mission AP S9', 'AP S9 · A3 · ligne 830 000', 'Agent : Moo Test', 'Plan de situation', 'Carnet de dépêches', 'M. Jean', 'Passage du train travaux n° 1', 'Aléa : aléa ou doute pendant une mission S9'])
+  for (const x of ['Journal de mission AP S9', 'AP S9 · A3 · ligne 830 000', 'Agent : Moo Test', 'Plan de situation', 'Début de mission', 'Fin de mission', 'Carnet de dépêches', 'M. Jean', '1 train(s) travaux passé(s)', 'Aléa : aléa ou doute pendant une mission S9'])
     expect(pdf.plat, x).toContain(x);
+  expect(pdf.plat).not.toContain('Les étapes');
   for (const x of numeros) expect(pdf.plat).toMatch(new RegExp(`\\b${x}\\b`));
   expect(pdf.images).toBe(0);
   await shot(page, '34-mission-s9-fin');
 });
 
-test('AP LAM : vérifications, mise en voie au PN, situations du déplacement, mise hors voie', async ({ page }) => {
+test('AP LAM : début de mission, situations du déplacement, fin de mission', async ({ page }) => {
   await openApp(page, { home: true, storage: { 'asp-activite': 'lam' } });
   await page.getByRole('button', { name: 'Nouvelle mission LAM / S9' }).first().click();
   const assistant = page.getByRole('dialog', { name: 'Nouvelle mission LAM / S9' });
@@ -133,19 +119,19 @@ test('AP LAM : vérifications, mise en voie au PN, situations du déplacement, m
   await assistant.getByRole('button', { name: 'Commencer la mission' }).click();
 
   const mission = page.getByRole('dialog', { name: 'Mission · AP LAM · PN 26' });
-  await expect(mission.getByText('Au PN : signalisation présentée, véhicules arrêtés, barrières relevées')).toBeVisible();
-  await expect(mission.getByText('Vérifier l’agrément des LAM : numéro indiqué et date de validité')).toBeVisible();
-  const numeros: string[] = [];
-  await avancer(page, mission, mission.getByRole('button', { name: 'Un SAM à franchir' }), numeros);
-  await expect(mission.getByText(/^LAM en voie depuis \d{2}:\d{2}$/)).toBeVisible();
+  await expect(mission.getByText('Vérifier l’agrément des LAM : numéro indiqué et date de validité')).toHaveCount(0);
+  await expect(mission.getByRole('button', { name: 'Un SAM à franchir' })).toHaveCount(0);
+  await mission.getByRole('button', { name: 'Début de mission', exact: true }).click();
+  await expect(mission.getByText(/Mode chantier : 30 km\/h au plus/)).toBeVisible();
   await shot(page, '35-mission-lam-pendant');
   await mission.getByRole('button', { name: 'Un SAM à franchir' }).click();
   const feuille = page.getByRole('dialog', { name: 'Un SAM à franchir' });
   await expect(feuille).toContainText('Jamais de ta propre initiative');
   await feuille.getByRole('button', { name: /^Noter au journal à/ }).click();
   await expect(mission.locator('.ds-journal').getByText('SAM à franchir : LAM arrêté, CCh appelé')).toBeVisible();
-  await avancer(page, mission, mission.getByRole('heading', { name: 'Mission terminée' }), numeros);
-  expect(numeros.length).toBe(6);
+  await mission.getByRole('button', { name: 'Fin de mission', exact: true }).click();
+  await expect(mission.getByRole('heading', { name: 'Mission terminée' })).toBeVisible();
+  await expect(mission.getByRole('button', { name: /^Fin de mission : notée à \d{2}:\d{2}/ })).toBeVisible();
 });
 
 test('activité LAM / S9 : onglets Urgences et Réviser (mémo, quiz, cas pratique dans l’ordre)', async ({ page }) => {
@@ -208,14 +194,14 @@ test('activité LAM / S9 sur petit écran (320 × 568) : rien ne déborde', asyn
   expect(await deborde(), 'étape 4').toEqual({ sw: 320, bad: [] });
   await assistant.getByRole('button', { name: 'Commencer la mission' }).click();
   const mission = page.getByRole('dialog', { name: /^Mission · AP S9/ });
-  await mission.getByRole('button', { name: /^Fait à/ }).click();
-  await mission.getByRole('button', { name: /^Fait à/ }).click();
-  await mission.getByRole('button', { name: /^Fait à/ }).click();
-  await mission.getByRole('button', { name: 'Noter la dépêche', exact: true }).click();
+  expect(await deborde(), 'mission').toEqual({ sw: 320, bad: [] });
+  await mission.getByRole('button', { name: 'Début de mission', exact: true }).click();
+  expect(await deborde(), 'mission en cours').toEqual({ sw: 320, bad: [] });
+  await mission.getByRole('button', { name: 'Noter une dépêche' }).click();
   await expect(page.getByRole('dialog', { name: 'Dépêche' })).toBeVisible();
   expect(await deborde(), 'dépêche').toEqual({ sw: 320, bad: [] });
   await shot(page, '37-depeche-320');
-  await noterDepeche(page, '93');
+  await noterDepeche(page, '93', 'Ordre de mise en place');
   expect(await deborde(), 'mission').toEqual({ sw: 320, bad: [] });
   await mission.getByRole('button', { name: 'Retour' }).click();
   for (const tab of ['Urgences', 'Réviser', 'Accueil']) {

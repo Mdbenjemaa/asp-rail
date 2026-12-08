@@ -59,6 +59,12 @@ test('chaîne, à la main : je saisis mon poste de sentinelle, le GPS me guide, 
   expect(pdf.name).toMatch(/^Compte-rendu-poste-Sentinelle-S1-Traverses-.+\.pdf$/);
   for (const x of ['Compte rendu de poste', 'Sentinelle S1', 'Trains annoncés : 1', 'Perdu la vue de A1', 'ASP']) expect(pdf.plat, x).toContain(x);
   await expect(hero.locator('.ds-status')).toContainText(/^Fin de poste à/);
+  // Seulement deux heures notées : la prise et la fin de poste, corrigeables à la main.
+  await poste.getByRole('button', { name: /^Prise de poste : notée à \d{2}:\d{2}/ }).click();
+  const prise = page.getByRole('dialog', { name: 'Prise de poste' });
+  await prise.getByLabel('Heure').fill('21:55');
+  await prise.getByRole('button', { name: 'Enregistrer 21:55' }).click();
+  await expect(poste.getByRole('button', { name: /^Prise de poste : notée à 21:55/ })).toBeVisible();
 
   // Ma fiche réflexe.
   await poste.getByRole('button', { name: /^Mes gestes et signaux/ }).click();
@@ -89,7 +95,7 @@ async function fakeChaine(page: Page) {
             donnees: {
               v: 1,
               titre: 'Traverses',
-              etat: 'Chaîne d’annonce en place depuis 22:05',
+              etat: 'En mission depuis 22:05',
               niveau: 'en-place',
               ligne: '830000',
               details: [],

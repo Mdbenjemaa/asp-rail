@@ -1,30 +1,29 @@
 /**
- * Déroulé d'une intervention d'ASP, noté sur place d'un toucher : les grands moments (arrivée, dispositif en
- * place, début et fin des travaux, dispositif levé), les trains annoncés et les incidents ou observations.
- * Il sert au compte rendu de fin (PDF ou message).
+ * Déroulé d'une intervention d'ASP, noté sur place d'un toucher : le début et la fin de la mission (les seules
+ * heures notées), les trains annoncés et les incidents ou observations. Il sert au compte rendu de fin (PDF ou message).
  */
 import { newId } from '../lib/collection';
 import { duree, heureDans } from '../lib/temps';
 import type { Chantier } from './chantier';
 import type { Resultat } from './rules';
 
-export type JalonId = 'arrivee' | 'enPlace' | 'debut' | 'fin' | 'leve';
+/** Début (« arrivee », nom gardé pour les chantiers déjà notés) et fin (« leve ») de la mission. */
+export type JalonId = 'arrivee' | 'leve';
 
 export interface Jalon {
   id: JalonId;
-  /** Dans le compte rendu : « Dispositif d'annonce en place ». */
+  /** Dans le compte rendu : « Début de mission ». */
   titre: string;
   /** Sur le bouton, au moment de le noter. */
   bouton: string;
+  /** Dans le compte rendu, tant que l'heure manque. */
+  manque: string;
   aide?: string;
 }
 
 export const JALONS: Jalon[] = [
-  { id: 'arrivee', titre: 'Arrivée sur le chantier', bouton: 'Je suis arrivé sur le chantier' },
-  { id: 'enPlace', titre: 'Dispositif d’annonce en place', bouton: 'Dispositif en place', aide: 'Essais faits, AAn remise : les voies peuvent être engagées.' },
-  { id: 'debut', titre: 'Début des travaux', bouton: 'Les travaux commencent' },
-  { id: 'fin', titre: 'Fin des travaux', bouton: 'Travaux finis, voies dégagées' },
-  { id: 'leve', titre: 'Dispositif levé', bouton: 'Dispositif levé : fin de l’intervention', aide: 'Quand le dispositif est levé : le compte rendu sera prêt à envoyer.' },
+  { id: 'arrivee', titre: 'Début de mission', bouton: 'Début de mission', manque: 'non noté' },
+  { id: 'leve', titre: 'Fin de mission', bouton: 'Fin de mission', manque: 'non notée', aide: 'Une fois la fin notée, le compte rendu est prêt à envoyer.' },
 ];
 
 interface TrainAnnonce {
@@ -41,7 +40,7 @@ export interface EvenementCr {
 }
 
 export interface Deroule {
-  /** Heure de chaque moment noté. */
+  /** Heure du début et de la fin de la mission. */
   jalons: Partial<Record<JalonId, number>>;
   trains: TrainAnnonce[];
   evenements: EvenementCr[];
@@ -49,14 +48,20 @@ export interface Deroule {
 
 export const derouleVide = (): Deroule => ({ jalons: {}, trains: [], evenements: [] });
 
-/** Relit un déroulé gardé (champ absent d'un chantier plus ancien, valeurs abîmées). */
+const heureValide = (t: unknown): t is number => typeof t === 'number' && Number.isFinite(t);
+
+/**
+ * Relit un déroulé gardé (champ absent d'un chantier plus ancien, valeurs abîmées). Un chantier noté avec l'ancien
+ * déroulé (arrivée, dispositif en place, début et fin des travaux, dispositif levé) garde son début : l'arrivée,
+ * sinon la mise en place, sinon le début des travaux.
+ */
 export function lireDeroule(d: unknown): Deroule {
   const o = d && typeof d === 'object' ? (d as Partial<Deroule>) : {};
+  const brut = (o.jalons ?? {}) as Record<string, unknown>;
   const jalons: Deroule['jalons'] = {};
-  for (const j of JALONS) {
-    const t = o.jalons?.[j.id];
-    if (typeof t === 'number' && Number.isFinite(t)) jalons[j.id] = t;
-  }
+  const debut = [brut.arrivee, brut.enPlace, brut.debut].find(heureValide);
+  if (debut !== undefined) jalons.arrivee = debut;
+  if (heureValide(brut.leve)) jalons.leve = brut.leve;
   return {
     jalons,
     trains: Array.isArray(o.trains) ? o.trains.filter((x) => typeof x?.t === 'number').map((x) => ({ t: x.t, cle: typeof x.cle === 'string' ? x.cle : null })) : [],
@@ -66,7 +71,7 @@ export function lireDeroule(d: unknown): Deroule {
   };
 }
 
-/** Le prochain moment à noter, dans l'ordre (null quand le dispositif est levé). */
+/** Le prochain moment à noter : le début, puis la fin (null quand la fin est notée). */
 export function prochainJalon(d: Deroule): Jalon | null {
   if (d.jalons.leve) return null;
   const dernier = JALONS.reduce((n, j, i) => (d.jalons[j.id] ? i : n), -1);
@@ -124,15 +129,10 @@ export function retirerEvenementCr(d: Deroule, id: string): Deroule {
   return { ...d, evenements: d.evenements.filter((e) => e.id !== id) };
 }
 
-/** Durées de l'intervention, quand les deux bouts sont notés. */
+/** Durée de la mission, quand le début et la fin sont notés. */
 export function durees(d: Deroule): { titre: string; ms: number }[] {
   const j = d.jalons;
-  const out: { titre: string; ms: number }[] = [];
-  const debutInter = j.arrivee ?? j.enPlace;
-  if (debutInter && j.leve) out.push({ titre: 'Intervention', ms: j.leve - debutInter });
-  if (j.enPlace && j.leve) out.push({ titre: 'Sous annonce', ms: j.leve - j.enPlace });
-  if (j.debut && j.fin) out.push({ titre: 'Travaux', ms: j.fin - j.debut });
-  return out.filter((x) => x.ms >= 0);
+  return j.arrivee && j.leve && j.leve >= j.arrivee ? [{ titre: 'Mission', ms: j.leve - j.arrivee }] : [];
 }
 
 /** Nom d'une voie et d'un sens : « V1 ▲ ». */

@@ -359,7 +359,7 @@ export function Fiche(p: { id: string; hidden?: boolean; ctx: Ctx; ouvrir?: 'com
           intro={
             c.deroule.jalons.leve
               ? 'Compte rendu de l’intervention, créé sur le téléphone. Le responsable du chantier peut signer ici aussi.'
-              : 'Le dispositif n’est pas encore levé : les heures manquantes resteront « non noté ».'
+              : 'La fin de mission n’est pas encore notée : elle restera « non notée » dans le compte rendu.'
           }
           preparer={async () => {
             const [{ compteRenduPdf }, ligne] = await Promise.all([import('./pdf'), c.ligne ? loadLine(c.ligne).catch(() => null) : Promise.resolve(null)]);

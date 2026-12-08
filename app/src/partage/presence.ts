@@ -4,7 +4,7 @@
  * Le chef d'équipe et l'administrateur la voient ; l'agent en est prévenu dans le panneau du chantier partagé.
  */
 import type { Donnees } from './donnees';
-import type { Activite, Equipe, MembreEquipe, NiveauPresence, Presence } from './session';
+import type { Activite, MembreEquipe, NiveauPresence, Presence } from './session';
 
 /** Une mission (ou un poste) candidate, avec ce qu'elle partagerait. */
 export interface Candidate {
@@ -52,11 +52,3 @@ export function etatMembre(m: MembreEquipe): string {
   if (m.niveau === 'aucune') return `Sur le chantier depuis ${hm(m.rejointLe)}`;
   return NIVEAU_TEXTE[m.niveau];
 }
-
-/** Présents et manquants du dernier appel, parmi les agents du chantier. */
-export function bilanAppel(eq: Equipe): { presents: { nom: string; t: number; appareil: string }[]; manquants: MembreEquipe[] } {
-  if (!eq.appel) return { presents: [], manquants: [] };
-  const ont = new Set(eq.appel.reponses.map((r) => r.appareil));
-  return { presents: eq.appel.reponses, manquants: eq.membres.filter((m) => !ont.has(m.appareil)) };
-}
-

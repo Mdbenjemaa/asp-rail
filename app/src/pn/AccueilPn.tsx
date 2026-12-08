@@ -5,7 +5,7 @@ import type { Ctx } from '../asp/contexte';
 import type { Direct, EtatDirect } from '../asp/direct';
 import { CaseMemo, CaseOu, CasePn, CaseQuiz, QuestionDuJour } from '../asp/Widgets';
 import { REGLES_PN } from './memo';
-import { avancement, heure, missionDuJour, ROLE_PN, titreMission, TYPE_PN, useMissions } from './mission';
+import { heure, missionDuJour, ROLE_PN, titreMission, TYPE_PN, useMissions } from './mission';
 import { ListeMissions } from './MissionScreen';
 
 export function AccueilPn(p: { ctx: Ctx; direct: { etat: EtatDirect; pos: Direct | null }; onNew: () => void; onWhere: () => void }) {
@@ -13,16 +13,13 @@ export function AccueilPn(p: { ctx: Ctx; direct: { etat: EtatDirect; pos: Direct
   const list = useMissions();
   const m = missionDuJour(list);
   const autres = list.filter((x) => x.id !== m?.id);
-  const av = m ? avancement(m) : null;
   return (
     <>
-      {m && av ? (
+      {m ? (
         <section className="ds-hero" aria-label="Ma mission PN">
           <div className="ds-hero-top">
-            <span className="ds-tag">{m.fin ? `Mission terminée à ${heure(m.fin)}` : 'Mission en cours'}</span>
-            <span className={`ds-status ${m.fin ? 'ok' : 'todo'}`}>
-              {av.faites}/{av.total}
-            </span>
+            <span className="ds-tag">{m.fin ? `Mission terminée à ${heure(m.fin)}` : m.debut ? `En mission depuis ${heure(m.debut)}` : 'Mission prête'}</span>
+            <span className={`ds-status ${m.fin ? 'ok' : 'todo'}`}>{m.fin ? 'Terminée' : m.debut ? 'En cours' : 'À commencer'}</span>
           </div>
           <h2>{titreMission(m)}</h2>
           <div className="ds-hero-sub">
@@ -30,13 +27,12 @@ export function AccueilPn(p: { ctx: Ctx; direct: { etat: EtatDirect; pos: Direct
             {m.pn.type ? ` · ${TYPE_PN[m.pn.type]}` : ''}
             {m.pn.lieu ? ` · ${m.pn.lieu}` : ''}
           </div>
-          <div className="ds-meter" aria-hidden="true">
-            <i style={{ width: `${(av.faites / Math.max(1, av.total)) * 100}%` }} />
-          </div>
           {!m.fin && (
             <div className="ds-next compact">
-              <span className="ds-tag">{av.pendant ? 'PN repris en travaux' : 'À faire maintenant'}</span>
-              <b className="ds-next-texte">{av.pendant ? `${m.passages} mobile(s) travaux, ${m.lam} LAM passés` : av.prochaine?.texte}</b>
+              <span className="ds-tag">{m.debut ? 'Pendant la mission' : 'À faire maintenant'}</span>
+              <b className="ds-next-texte">
+                {!m.debut ? 'Noter le début de mission' : m.role === 'travaux' ? `${m.passages} mobile(s) travaux, ${m.lam} LAM passés` : 'Noter la fin de mission quand elle est finie'}
+              </b>
             </div>
           )}
           <div className="ds-hero-actions">
@@ -57,7 +53,7 @@ export function AccueilPn(p: { ctx: Ctx; direct: { etat: EtatDirect; pos: Direct
             <Icon name="tracks" size={48} />
           </div>
           <h2>Prépare ta mission PN</h2>
-          <p>Choisis ton PN (le GPS trouve les plus proches), puis l’appli te guide étape par étape et note l’heure de chaque geste.</p>
+          <p>Choisis ton PN (le GPS trouve les plus proches), puis note d’un toucher le début et la fin de ta mission.</p>
           <button className="ds-btn primary big wide" onClick={p.onNew}>
             <Icon name="plus" size={22} />
             Nouvelle mission PN

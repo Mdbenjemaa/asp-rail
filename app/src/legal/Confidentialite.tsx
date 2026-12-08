@@ -5,7 +5,7 @@
 import { CONTACT_APPLI } from '../lib/references';
 import { Modal } from '../components/Sheets';
 
-export const MAJ_CONFIDENTIALITE = '1er décembre 2026';
+export const MAJ_CONFIDENTIALITE = '8 décembre 2026';
 
 export function Confidentialite({ onClose }: { onClose: () => void }) {
   return (
@@ -41,7 +41,7 @@ export function Confidentialite({ onClose }: { onClose: () => void }) {
           </li>
           <li>
             <b>Le chantier partagé</b>, si tu le rejoins : ton nom et ton téléphone si tu les donnes, ta présence (mission, état, en poste
-            depuis quand), l’historique des prises de poste, tes réponses à l’appel, et ce que tu choisis de partager (ta mission et ses points
+            depuis quand), l’historique des prises de poste, et ce que tu choisis de partager (ta mission et ses points
             sur la carte).
           </li>
           <li>
@@ -64,15 +64,15 @@ export function Confidentialite({ onClose }: { onClose: () => void }) {
 
         <h3>Pourquoi</h3>
         <p>
-          Ouvrir l’appli aux seules personnes autorisées ; coordonner la sécurité sur un chantier (savoir qui est en poste, faire l’appel) ;
+          Ouvrir l’appli aux seules personnes autorisées ; coordonner la sécurité sur un chantier (savoir qui est en poste) ;
           garder la preuve de fin de mission ; ne pas perdre une mission en cours. L’administrateur de ton entreprise peut aussi exporter les
           heures en poste notées sur les chantiers partagés, par exemple pour la paie.
         </p>
 
         <h3>Qui les voit</h3>
         <ul>
-          <li>Les administrateurs de ton entreprise : codes, présences, historique, appels, dossiers et exports.</li>
-          <li>Le chef d’équipe d’un chantier partagé : l’équipe de ce chantier et l’appel.</li>
+          <li>Les administrateurs de ton entreprise : codes, présences, historique, dossiers et exports.</li>
+          <li>Le chef d’équipe d’un chantier partagé : l’équipe de ce chantier.</li>
           <li>Les intervenants du même chantier partagé : ce que tu partages.</li>
           <li>L’éditeur de l’appli, seulement pour la faire marcher et la réparer.</li>
         </ul>
@@ -85,7 +85,7 @@ export function Confidentialite({ onClose }: { onClose: () => void }) {
 
         <h3>Combien de temps</h3>
         <ul>
-          <li>Présences, historique et appels : tant que le chantier partagé existe ; l’administrateur peut le supprimer à tout moment.</li>
+          <li>Présences et historique : tant que le chantier partagé existe ; l’administrateur peut le supprimer à tout moment.</li>
           <li>Ton code et tes téléphones : jusqu’à la suppression du code, qui efface aussi ta sauvegarde.</li>
           <li>Dossiers de fin de mission : la durée fixée par ton entreprise pour ses archives.</li>
           <li>Sauvegarde des missions en cours : jusqu’à leur clôture.</li>

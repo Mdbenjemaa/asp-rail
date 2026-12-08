@@ -59,13 +59,13 @@ describe('exports : postes tenus et heures', () => {
     expect(detail.lignes.find((l) => l[5] === 'non notée')?.[0]).toBe('Nadia R.');
   });
 
-  it('présences d’un chantier : postes, venus sans poste, appels', () => {
+  it('présences d’un chantier : postes, venus sans poste', () => {
     const journal = [J('c1', 'rejoint', T(1, 21)), J('c1', 'en-place', T(1, 22), 'Annonceur A1 · En place depuis 22:00'), J('c1', 'fini', T(2, 6)), J('c2', 'rejoint', T(1, 21, 15))];
-    const appels = [{ id: 'a1', session_id: 's1', par_nom: 'Chef', lance_le: T(1, 23), fin_le: T(1, 23, 15), reponses: [{ appareil: 'x', nom: 'Karim B.', repondu_le: T(1, 23, 1) }] }];
-    const [pres, ap] = feuillesChantier(sessions[0], postesTenus(journal, []), journal, appels, codes);
+    const feuilles = feuillesChantier(sessions[0], postesTenus(journal, []), journal, codes);
+    expect(feuilles.map((f) => f.nom)).toEqual(['Présences']);
+    const [pres] = feuilles;
     expect(pres.lignes[1]).toEqual(['Karim B.', 'Annonceur A1', '01/12/2026 22:00', '02/12/2026 06:00', 8]);
     expect(pres.lignes[2][0]).toBe('Nadia R.');
-    expect(ap.lignes[1]).toEqual(['01/12/2026 23:00', 'Chef', 1, 'Karim B. (23:01)']);
   });
 
   it('nom de fichier sans accents ni espaces', () => {

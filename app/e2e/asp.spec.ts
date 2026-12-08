@@ -396,7 +396,7 @@ test('nouveau chantier pas à pas : position, vitesse de la ligne, résultat, an
   await expect(page.locator('.ds-check input').first()).toBeChecked();
 });
 
-test('intervention : heures notées d’un toucher, trains annoncés, incident, fin et compte rendu PDF signé par l’ASP et le responsable', async ({ page }) => {
+test('intervention : début et fin de mission d’un toucher, trains annoncés, incident, compte rendu PDF signé par l’ASP et le responsable', async ({ page }) => {
   await fakeShare(page);
   await openApp(page, { home: true });
   const { ecran } = await creerChantier(page, { outillage: /^1re catégorie/ });
@@ -405,11 +405,11 @@ test('intervention : heures notées d’un toucher, trains annoncés, incident, 
   const section = fiche.locator('section').filter({ has: page.getByRole('heading', { name: /^Intervention/ }) });
   await expect(section.locator('.ds-status')).toHaveText('Pas commencée');
 
-  // Un toucher par moment, dans l'ordre.
-  await section.getByRole('button', { name: 'Je suis arrivé sur le chantier' }).click();
+  // Seulement deux heures à noter : le début et la fin de la mission.
+  for (const x of ['Je suis arrivé sur le chantier', 'Dispositif en place', 'Les travaux commencent']) await expect(section.getByRole('button', { name: x })).toHaveCount(0);
+  await section.getByRole('button', { name: 'Début de mission', exact: true }).click();
   await expect(section.locator('.ds-status')).toHaveText(/^En cours depuis \d+ min$/);
-  await expect(section.getByRole('button', { name: /^Arrivée sur le chantier : noté à \d{2}:\d{2}/ })).toBeVisible();
-  await section.getByRole('button', { name: 'Dispositif en place' }).click();
+  await expect(section.getByRole('button', { name: /^Début de mission : noté à \d{2}:\d{2}/ })).toBeVisible();
   // Les boutons tiennent dans la largeur de l'écran.
   const largeur = await section.locator('.ds-list').evaluate((el) => el.getBoundingClientRect().right);
   for (const b of await section.locator('.cr-actions .ds-btn').all()) expect((await b.boundingBox())!.x + (await b.boundingBox())!.width).toBeLessThanOrEqual(largeur + 1);
@@ -430,17 +430,15 @@ test('intervention : heures notées d’un toucher, trains annoncés, incident, 
   await evt.getByRole('button', { name: /^Noter à \d{2}:\d{2}$/ }).click();
   await expect(section).toContainText('Annonce mal perçue sur V2');
 
-  await section.getByRole('button', { name: 'Les travaux commencent' }).click();
-  await section.getByRole('button', { name: 'Travaux finis, voies dégagées' }).click();
-  // Une heure corrigée à la main.
-  await section.getByRole('button', { name: /^Fin des travaux : noté à/ }).click();
-  const heure = page.getByRole('dialog', { name: 'Fin des travaux' });
+  // L'heure du début corrigée à la main.
+  await section.getByRole('button', { name: /^Début de mission : noté à/ }).click();
+  const heure = page.getByRole('dialog', { name: 'Début de mission' });
   await expect(heure.getByLabel('Heure')).toHaveValue(/^\d{2}:\d{2}$/);
   await heure.getByRole('button', { name: /^Enregistrer/ }).click();
   await shot(page, '06-intervention');
 
-  // Dispositif levé : l'intervention est finie, le compte rendu est proposé.
-  await section.getByRole('button', { name: 'Dispositif levé : fin de l’intervention' }).click();
+  // Fin de mission : l'intervention est finie, le compte rendu est proposé.
+  await section.getByRole('button', { name: 'Fin de mission', exact: true }).click();
   const finie = page.getByRole('dialog', { name: 'Intervention finie' });
   await expect(finie).toContainText('2 (V1 ▲ : 2)');
   await expect(finie).toContainText('Incidents1');
@@ -448,14 +446,15 @@ test('intervention : heures notées d’un toucher, trains annoncés, incident, 
   await finie.getByRole('button', { name: 'Compte rendu en PDF' }).click();
   const pdf = await exporterPdf(page, { nom: 'Moo Test', signer: true, responsable: 'M. Durand', signerResponsable: true });
   expect(pdf.name).toMatch(/^Compte-rendu-.+\.pdf$/);
-  for (const x of ['Compte rendu d’intervention', 'Horaires', 'Dispositif levé', 'Trains annoncés : 2', 'Annonce mal perçue sur V2', 'Plan de situation', 'Responsable du chantier', 'M. Durand'])
+  for (const x of ['Compte rendu d’intervention', 'Horaires', 'Début de mission', 'Fin de mission', 'Trains annoncés : 2', 'Annonce mal perçue sur V2', 'Plan de situation', 'Responsable du chantier', 'M. Durand'])
     expect(pdf.plat, x).toContain(x);
   expect(pdf.plat).not.toContain('Non noté');
+  for (const x of ['Dispositif levé', 'Fin des travaux', 'Arrivée sur le chantier']) expect(pdf.plat, x).not.toContain(x);
   expect(pdf.images).toBe(2);
   // Le nom du responsable est gardé dans la fiche.
   await expect(fiche.getByRole('button', { name: /^Équipe et notes/ })).toContainText('Resp. M. Durand');
 
-  await expect(section.getByRole('button', { name: /^Dispositif levé : noté à \d{2}:\d{2}/ })).toBeVisible();
+  await expect(section.getByRole('button', { name: /^Fin de mission : noté à \d{2}:\d{2}/ })).toBeVisible();
   await expect(section.locator('.ds-status')).toHaveText(/^Finie à \d{2}:\d{2}/);
 
   // À l'accueil : fini, compte rendu à un toucher.
@@ -758,7 +757,7 @@ test('accueil général : bonjour, choix de la mission avec ce qui est en cours,
   await expect(cartes.nth(0)).toContainText('Dernière');
   // Le chantier du jour et où en est l'annonce, sur la carte de l'annonce.
   await expect(cartes.nth(0)).toContainText('Aujourd’hui · Traverses');
-  await expect(cartes.nth(0)).toContainText('Chaîne d’annonce pas encore en place');
+  await expect(cartes.nth(0)).toContainText('Mission pas encore commencée');
   await expect(cartes.nth(1)).toContainText('Rien de prévu aujourd’hui');
   await shot(page, '00-accueil-general');
 

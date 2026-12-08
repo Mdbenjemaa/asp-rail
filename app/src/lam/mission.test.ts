@@ -3,27 +3,21 @@ import type { LinePoint } from '../lib/data';
 import { questionDuJour, questionsDe } from '../asp/quizStats';
 import { MEMO_LAM, REGLES_LAM } from './memo';
 import {
-  avancementLam,
-  cocherGesteTtx,
-  depecheDe,
-  cocherLam,
+  compterTtx,
   controleDsh,
-  demarrerTtx,
-  depecheTtx,
   enregistrerMissionLam,
+  etatMissionLam,
+  evenementsLam,
   journalTexteLam,
   missionLamParId,
   noterDepeche,
+  noterHeureLam,
   nouvelleMissionLam,
   numerosUtilises,
-  passageTtx,
-  phasesLam,
   proposerNumero,
   signalProche,
   supprimerMissionLam,
-  terminerTtx,
   titreMissionLam,
-  toutesEtapesLam,
   ttxPossible,
   type MissionLam,
   numeroLibre,
@@ -32,17 +26,7 @@ import { EXERCICES_LAM } from './ordre';
 import { QUESTIONS_LAM } from './quiz';
 import { URGENCES } from './urgences';
 
-const ids = (m: MissionLam) => toutesEtapesLam(m).map((e) => e.id);
-const etape = (m: MissionLam, id: string) => toutesEtapesLam(m).find((e) => e.id === id)!;
-/** Fait toutes les étapes jusqu'à `jusqua` exclu (les dépêches avec des numéros). */
-const avancer = (m: MissionLam, jusqua: string) => {
-  for (const e of toutesEtapesLam(m)) {
-    if (e.id === jusqua) break;
-    if (e.facultative) continue;
-    m = e.depeche ? noterDepeche(m, { avec: 'CCh', objet: e.texte, recu: '41', donne: proposerNumero(numerosUtilises(m)) }, e) : cocherLam(m, e, true);
-  }
-  return m;
-};
+const t = (h: number, min: number, j = 25) => new Date(2026, 10, j, h, min).getTime();
 
 beforeEach(() => {
   const store = new Map<string, string>();
@@ -54,77 +38,43 @@ beforeEach(() => {
   });
 });
 
-describe('mission AP LAM', () => {
-  it('vérifications de l’engin, puis mise en voie, puis mise hors voie jusqu’à la consigne rendue', () => {
-    const m = nouvelleMissionLam({ type: 'lam' });
-    expect(phasesLam(m).map((p) => p.id)).toEqual(['avant', 'verif', 'mev', 'mhv']);
-    const l = ids(m);
-    expect(l.indexOf('agres')).toBeLessThan(l.indexOf('mev-arf'));
-    expect(l.indexOf('mev-arf')).toBeLessThan(l.indexOf('mev'));
-    expect(l.indexOf('renseigner')).toBeLessThan(l.indexOf('mev'));
-    expect(l.at(-1)).toBe('restituer');
-    expect(l).not.toContain('pn-route');
+describe('missions AP LAM et AP S9 : début et fin seulement', () => {
+  it('pas commencée, en cours, terminée ; effacer le début efface la fin', () => {
+    let m = nouvelleMissionLam({ type: 'lam', date: '2026-11-25' });
+    expect(etatMissionLam(m, t(21, 0))).toBe('Pas commencée');
+    m = noterHeureLam(m, 'debut', t(21, 40));
+    expect(etatMissionLam(m, t(23, 45))).toBe('En cours depuis 2 h 05');
+    m = noterHeureLam(m, 'fin', t(5, 5, 26));
+    expect(etatMissionLam(m, t(6, 0, 26))).toBe('Terminée à 05:05 (26/11)');
+    expect(noterHeureLam(m, 'debut', null)).toMatchObject({ debut: null, fin: null });
+    expect(noterHeureLam(m, 'fin', null)).toMatchObject({ debut: t(21, 40), fin: null });
   });
 
-  it('mise en voie au PN : mesures vis-à-vis de la route, puis réouverture', () => {
-    const l = ids(nouvelleMissionLam({ type: 'lam', pn: true }));
-    expect(l.indexOf('pn-route')).toBeLessThan(l.indexOf('mev'));
-    expect(l.indexOf('mev')).toBeLessThan(l.indexOf('pn-ouvrir'));
-  });
-
-  it('rendre la consigne en premier ne termine pas la mission', () => {
-    let m = nouvelleMissionLam({ type: 'lam' });
-    m = cocherLam(m, etape(m, 'restituer'), true);
-    expect(m.fin).toBeNull();
-    m = nouvelleMissionLam({ type: 's9', outils: ['sam'] });
-    m = noterDepeche(m, { avec: 'RPTx', objet: 'Retrait', recu: '11', donne: '55' }, etape(m, 'confirme-retrait'));
-    expect(m.fin).toBeNull();
-  });
-
-  it('« pendant » après la mise en voie ; la consigne rendue termine la mission', () => {
-    let m = avancer(nouvelleMissionLam({ type: 'lam' }), 'mhv-duree');
-    expect(avancementLam(m).pendant).toBe(true);
-    expect(avancementLam(m).prochaine?.id).toBe('mhv-duree');
-    m = avancer(m, '__fin__');
-    expect(m.fin).toBeGreaterThan(0);
-    expect(avancementLam(m).pendant).toBe(false);
-    expect(avancementLam(m).prochaine).toBeNull();
-  });
-});
-
-describe('mission AP S9', () => {
-  it('les étapes suivent les outils de la fiche de travail', () => {
-    const dshSam = ids(nouvelleMissionLam({ type: 's9', outils: ['dsh', 'sam'] }));
-    expect(dshSam).toEqual(expect.arrayContaining(['epi', 'dsh-lieu', 'dsh-verif', 'dsh-pose', 'sam-pose', 'dsh-retrait', 'sam-retrait']));
-    expect(dshSam).not.toContain('cmb-ferme');
-    expect(dshSam.indexOf('ordre-pose')).toBeLessThan(dshSam.indexOf('dsh-pose'));
-    expect(dshSam.indexOf('dsh-pose')).toBeLessThan(dshSam.indexOf('confirme-pose'));
-    const cmb = ids(nouvelleMissionLam({ type: 's9', outils: ['cmb'] }));
-    expect(cmb).toEqual(expect.arrayContaining(['cmb-ferme', 'cmb-cadenas', 'cmb-ouvre']));
-    expect(cmb).not.toContain('epi');
-    expect(cmb.at(-1)).toBe('confirme-retrait');
-  });
-
-  it('passage d’un TTx : pinces, pétard, SAM, puis SAM, pétard, pinces', () => {
+  it('trains travaux comptés d’un toucher (S9 avec DSh ou SAM), jamais sous zéro', () => {
     const m = nouvelleMissionLam({ type: 's9', outils: ['dsh', 'sam'] });
-    expect(passageTtx(m).map((e) => e.id)).toEqual(['accord', 'pinces', 'petard', 'sam', 'cr-retrait', 'passe', 'sam-remis', 'petard-remis', 'pinces-remises', 'cr-remise']);
-    expect(passageTtx(nouvelleMissionLam({ type: 's9', outils: ['dsh'] })).map((e) => e.id)).not.toContain('sam');
     expect(ttxPossible(m)).toBe(true);
     expect(ttxPossible(nouvelleMissionLam({ type: 's9', outils: ['cmb', 'obs'] }))).toBe(false);
     expect(ttxPossible(nouvelleMissionLam({ type: 'lam' }))).toBe(false);
+    expect(compterTtx(compterTtx(m, 1), 1).ttx).toBe(2);
+    expect(compterTtx(m, -1).ttx).toBe(0);
   });
 
-  it('un passage de TTx : dépêches au carnet, compteur et journal', () => {
-    let m = demarrerTtx(nouvelleMissionLam({ type: 's9', outils: ['dsh', 'sam'] }));
-    m = depecheTtx(m, { avec: 'RPTx', objet: 'Accord TTx', recu: '26', donne: '39' }, 'accord');
-    m = cocherGesteTtx(m, 'pinces', true);
-    expect(m.depeches).toHaveLength(1);
-    expect(m.enCours?.faits.accord).toBeGreaterThan(0);
-    expect(m.enCours?.faits.pinces).toBeGreaterThan(0);
-    const r = terminerTtx(m);
-    expect(r.m.ttx).toBe(1);
-    expect(r.m.enCours).toBeNull();
-    expect(r.texte).toMatch(/^Passage du train travaux n° 1 \(de \d{2}:\d{2} à \d{2}:\d{2}\)$/);
+  it('mission notée étape par étape (avant) : relue avec son début, sans ses étapes', () => {
+    const ancienne = {
+      ...nouvelleMissionLam({ type: 's9', outils: ['sam'] }),
+      faits: { briefing: t(21, 30) },
+      enCours: null,
+      journal: [
+        { id: 'a', t: t(21, 30), texte: 'Participer au briefing', etape: 'briefing', type: 'etape' as const },
+        { id: 'b', t: t(21, 50), texte: 'Ordre de pose', note: 'RPTx · reçu 93 · donné 24', etape: 'ordre-pose', type: 'depeche' as const },
+      ],
+    } as unknown as MissionLam;
+    delete (ancienne as Partial<MissionLam>).debut;
+    enregistrerMissionLam(ancienne);
+    const m = missionLamParId(ancienne.id)!;
+    expect(m.debut).toBe(t(21, 30));
+    expect('faits' in m).toBe(false);
+    expect(evenementsLam(m).map((e) => e.texte)).toEqual(['Ordre de pose']);
   });
 
   it('titre court', () => {
@@ -148,32 +98,28 @@ describe('carnet de dépêches', () => {
     expect(proposerNumero(['93'], () => seq[i++ % seq.length])).toBe('60');
   });
 
-  it('une dépêche qui valide une étape la coche, et part au journal avec ses numéros', () => {
+  it('une dépêche part au carnet et au journal avec ses numéros', () => {
     let m = nouvelleMissionLam({ type: 's9', outils: ['sam'] });
-    m = noterDepeche(m, { avec: 'RPTx', objet: 'Ordre de mise en place du bouclage A3', recu: '93', donne: '24' }, etape(m, 'ordre-pose'));
-    expect(m.faits['ordre-pose']).toBeGreaterThan(0);
-    expect(m.depeches[0]).toMatchObject({ avec: 'RPTx', recu: '93', donne: '24', etape: 'ordre-pose' });
-    expect(m.journal.at(-1)?.note).toBe('RPTx · reçu 93 · donné 24');
+    m = noterDepeche(m, { avec: 'RPTx', objet: 'Ordre de mise en place du bouclage A3', recu: '93', donne: '24' });
+    expect(m.depeches[0]).toMatchObject({ avec: 'RPTx', recu: '93', donne: '24' });
+    expect(m.depeches[0].etape).toBeUndefined();
+    expect(m.journal.at(-1)).toMatchObject({ type: 'depeche', note: 'RPTx · reçu 93 · donné 24' });
     expect(numerosUtilises(m)).toEqual(['93', '24']);
-    // Décocher l'étape garde la dépêche et ses numéros, marqués annulés (les numéros restent pris).
-    m = cocherLam(m, etape(m, 'ordre-pose'), false);
-    expect(m.depeches).toHaveLength(1);
-    expect(m.depeches[0].annulee).toBeGreaterThan(0);
-    expect(m.faits['ordre-pose']).toBeUndefined();
-    expect(depecheDe(m, 'ordre-pose')).toBeNull();
-    expect(numerosUtilises(m)).toEqual(['93', '24']);
-    expect(m.journal.at(-1)).toMatchObject({ type: 'annulation' });
-    expect(journalTexteLam(m)).toMatch(/\[annulée à \d{2}:\d{2}\]/);
   });
 
-  it('journal partagé : la mission, le carnet puis le journal', () => {
-    let m = nouvelleMissionLam({ type: 's9', bouclage: 'A3', outils: ['dsh'], rptx: 'M. Jean' });
-    m = noterDepeche(m, { avec: 'RPTx', objet: 'Ordre de mise en place', recu: '93', donne: '24' }, etape(m, 'ordre-pose'));
-    const t = journalTexteLam(m);
-    expect(t).toContain('AP S9 · A3');
-    expect(t).toContain('Outils : Dispositif de shuntage (DSh)');
-    expect(t).toContain('RPTx : M. Jean');
-    expect(t).toMatch(/Dépêches\n\d{2}:\d{2} · Ordre de mise en place · RPTx · reçu 93 · donné 24/);
+  it('journal partagé : la mission, début et fin, le carnet puis le journal', () => {
+    let m = nouvelleMissionLam({ type: 's9', bouclage: 'A3', outils: ['dsh'], rptx: 'M. Jean', date: '2026-11-25' });
+    m = noterHeureLam(m, 'debut', t(21, 40));
+    m = noterDepeche(m, { avec: 'RPTx', objet: 'Ordre de mise en place', recu: '93', donne: '24' });
+    m = compterTtx(m, 1);
+    const x = journalTexteLam(m);
+    expect(x).toContain('AP S9 · A3');
+    expect(x).toContain('Outils : Dispositif de shuntage (DSh)');
+    expect(x).toContain('RPTx : M. Jean');
+    expect(x).toContain('Début de mission : 21:40');
+    expect(x).toContain('Fin de mission : non notée');
+    expect(x).toContain('Trains travaux passés : 1');
+    expect(x).toMatch(/Dépêches\n\d{2}:\d{2}( \(\d{2}\/\d{2}\))? · Ordre de mise en place · RPTx · reçu 93 · donné 24/);
   });
 
   it('enregistre, relit et supprime sur le téléphone', () => {

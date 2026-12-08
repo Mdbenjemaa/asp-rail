@@ -5,7 +5,7 @@ import { expect, openApp, shot, test } from './helpers';
 
 const iso = (minAgo: number) => new Date(Date.now() - minAgo * 60_000).toISOString();
 
-/** Serveur simulé : une entreprise, ses agents, un chantier ouvert avec trois agents et un appel en cours. */
+/** Serveur simulé : une entreprise, ses agents, un chantier ouvert avec trois agents. */
 async function fakeAdmin(page: Page) {
   const now = Math.floor(Date.now() / 1000);
   const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
@@ -47,21 +47,14 @@ async function fakeAdmin(page: Page) {
       ],
     }),
   );
-  await page.route('**/rest/v1/asp_appels**', (r) =>
-    r.fulfill({
-      json: [
-        {
-          id: 'a1', session_id: 's1', par_nom: 'Karim B.', lance_le: iso(3), fin_le: new Date(Date.now() + 12 * 60_000).toISOString(),
-          reponses: [{ appareil: 'tel-karim', nom: 'Karim B.', repondu_le: iso(3) }, { appareil: 'tel-nadia', nom: 'Nadia R.', repondu_le: iso(2) }],
-        },
-      ],
-    }),
-  );
+  // L'appel des présents est retiré : l'espace administrateur ne lit plus ses tables.
+  const lus: string[] = [];
+  await page.route('**/rest/v1/asp_appel**', (r) => (lus.push(r.request().url()), r.fulfill({ json: [] })));
   await page.route('**/rest/v1/asp_partages**', (r) => r.fulfill({ json: [] }));
-  return { session };
+  return { session, lus };
 }
 
-test('administrateur : tableau du jour (en poste, à surveiller), agents, chantier (présences, appel, appeler), arrêter le chantier', async ({ page }) => {
+test('administrateur : tableau du jour (en poste, à surveiller), agents, chantier (présences, appeler), arrêter le chantier', async ({ page }) => {
   page.on('dialog', (d) => void d.accept());
   const srv = await fakeAdmin(page);
   await openApp(page, { gate: true, path: './#admin' });
@@ -74,7 +67,7 @@ test('administrateur : tableau du jour (en poste, à surveiller), agents, chanti
   await expect(chiffres.getByRole('listitem').filter({ hasText: 'En poste' })).toContainText('1');
   await expect(chiffres.getByRole('listitem').filter({ hasText: 'Sur les chantiers' })).toContainText('3');
   await expect(page.locator('.adm-alertes')).toContainText('Sofiane M. : pas de nouvelles depuis 14 min (Traverses nuit du 29)');
-  await expect(page.locator('.adm-alertes')).toContainText('Appel en cours sur « Traverses nuit du 29 » : 1 sans réponse');
+  await expect(page.locator('.adm-alertes')).not.toContainText('Appel');
   await expect(page.locator('.adm-alertes')).toContainText('Le code de Nadia R. finit dans 5 h');
   await expect(page.locator('.adm-journal')).toContainText('Karim B. · Annonceur A1 · En poste au PK 28+300');
   await shot(page, '60-admin-aujourdhui');
@@ -99,12 +92,12 @@ test('administrateur : tableau du jour (en poste, à surveiller), agents, chanti
   expect(strFromU8(zh['xl/worksheets/sheet1.xml'])).toContain('Karim B.');
   await expect(heures).toBeHidden();
 
-  // Une alerte mène au chantier : présences, appel, appeler un agent.
+  // Une alerte mène au chantier : présences, appeler un agent.
   await page.getByRole('tab', { name: 'Aujourd’hui' }).click();
-  await page.locator('.adm-alertes').getByRole('button', { name: /Appel en cours/ }).click();
+  await page.locator('.adm-alertes').getByRole('button', { name: /Sofiane M\. : pas de nouvelles/ }).click();
   const fiche = page.getByRole('dialog', { name: 'Traverses nuit du 29' });
   await expect(fiche).toContainText('K7P-3QX');
-  await expect(fiche.getByRole('region', { name: 'Dernier appel' })).toContainText('Sans réponse : Sofiane M.');
+  await expect(fiche.getByRole('region', { name: 'Dernier appel' })).toHaveCount(0);
   await expect(fiche).toContainText('Sur place (3) · 1 en poste');
   const liste = fiche.getByRole('list', { name: 'Agents sur Traverses nuit du 29' });
   await expect(liste).toContainText('Nadia R. (Autre Société)');
@@ -122,7 +115,8 @@ test('administrateur : tableau du jour (en poste, à surveiller), agents, chanti
   expect(presences).toContain('Karim B.');
   expect(presences).toContain('Annonceur A1 · En poste au PK 28+300');
   expect(presences).toContain('A rejoint le chantier, sans prendre de poste');
-  expect(strFromU8(z['xl/workbook.xml'])).toContain('name="Appels"');
+  expect(strFromU8(z['xl/workbook.xml'])).not.toContain('name="Appels"');
+  expect(srv.lus).toEqual([]);
 
   await fiche.getByRole('button', { name: 'Arrêter le chantier' }).click();
   await expect(page.locator('.admin-msg')).toContainText('Chantier « Traverses nuit du 29 » arrêté');

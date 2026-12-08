@@ -69,7 +69,7 @@ export function AdminApp(p: { role: Role; msg: string | null; setMsg: (m: string
       setMsg('Le serveur ne répond pas. Vérifie le réseau.');
     }
   }, [id, setMsg]);
-  // Relu toutes les 30 secondes (qui est en ligne, en poste, appels) ; l'heure avance toutes les 15 secondes.
+  // Relu toutes les 30 secondes (qui est en ligne, en poste) ; l'heure avance toutes les 15 secondes.
   useEffect(() => {
     void Promise.resolve().then(charger);
     let tour = 0;

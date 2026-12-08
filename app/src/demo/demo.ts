@@ -46,7 +46,7 @@ export function chantierDemo(now = Date.now()): Chantier {
       { id: newId(), role: 'annonceur', nom: 'Léa Bernard', entreprise: 'Entreprise démo', pk: 29.218, surveille: [`${v2.id}:decroissant`] },
     ],
     deroule: {
-      jalons: { arrivee: min(80), enPlace: min(70), debut: min(62) },
+      jalons: { arrivee: min(80) },
       trains: [min(55), min(41), min(28), min(12)].map((t, i) => ({ t, cle: i % 2 ? `${v2.id}:decroissant` : `${v1.id}:croissant` })),
       evenements: [],
     },
@@ -66,7 +66,7 @@ export async function installerDemo(): Promise<void> {
       contrat: 'DEMO-001',
       cch: 'CCh démo',
       rptx: 'RPTx démo',
-      faits: { briefing: now - 50 * 60_000 },
+      debut: now - 50 * 60_000,
     }),
   );
   enregistrerMissionLam(

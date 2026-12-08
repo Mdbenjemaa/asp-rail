@@ -25,37 +25,33 @@ const CHANTIER = {
 
 interface Serveur {
   presences: { p_nom: string; p_tel: string; p_presence: { niveau: string; titre: string } | null }[];
-  reponses: { p_appel: string }[];
-  appels: number;
+  /** Fonctions du serveur appelées sans réponse prévue ici (les routes déclarées après passent avant). */
+  rpc: string[];
 }
 
-/** Chantier partagé K7P-3QX simulé, avec un appel en cours (ou non) et l'équipe vue par le chef. */
-async function fakeServeur(page: Page, opts: { appelOuvert: boolean; chef: boolean }) {
-  const srv: Serveur = { presences: [], reponses: [], appels: 0 };
+/** Chantier partagé K7P-3QX simulé, et l'équipe vue par le chef. */
+async function fakeServeur(page: Page, opts: { chef: boolean }) {
+  const srv: Serveur = { presences: [], rpc: [] };
   const session = { ok: true, code: 'K7P3QX', nom: 'Remplacement traverses', expire_le: new Date(Date.now() + 86_400_000).toISOString() };
-  let appel = opts.appelOuvert ? { id: 'appel-1', par: 'Chef Martin', lance_le: iso(1), fin_le: new Date(Date.now() + 14 * 60_000).toISOString(), repondu: false } : null;
+  await page.route('**/rest/v1/rpc/**', async (route) => {
+    srv.rpc.push(route.request().url().split('/rpc/')[1]);
+    await route.fallback();
+  });
   await page.route('**/rest/v1/rpc/asp_rejoindre_session', (route) => route.fulfill({ json: session }));
-  await page.route('**/rest/v1/rpc/asp_voir_session', (route) => route.fulfill({ json: { ...session, partages: [], appel } }));
+  await page.route('**/rest/v1/rpc/asp_voir_session', (route) => route.fulfill({ json: { ...session, partages: [] } }));
   await page.route('**/rest/v1/rpc/asp_presence', async (route) => {
     srv.presences.push(route.request().postDataJSON() as Serveur['presences'][number]);
     await route.fulfill({ json: { ok: true, chef: opts.chef } });
-  });
-  await page.route('**/rest/v1/rpc/asp_repondre_appel', async (route) => {
-    srv.reponses.push(route.request().postDataJSON() as Serveur['reponses'][number]);
-    if (appel) appel = { ...appel, repondu: true };
-    await route.fulfill({ json: { ok: true } });
   });
   const membres = [
     { appareil: 'tel-karim-0001', nom: 'Karim B.', tel: '06 11 22 33 44', entreprise: 'ETF', activite: 'chaine', titre: 'Annonceur A1', etat: 'En poste au PK 28+300', niveau: 'en-place', details: ['Annonceur A1 · PK 28+300'], rejoint_le: iso(50), en_poste_depuis: iso(40), maj: iso(1) },
     { appareil: 'tel-nadia-0002', nom: 'Nadia R.', tel: '06 55 66 77 88', entreprise: 'ETF', activite: 'pn', titre: 'PN 26', etat: 'Prise de poste en cours (2/5)', niveau: 'attente', details: ['PN 26 · VC · Lieusaint'], rejoint_le: iso(30), en_poste_depuis: null, maj: iso(12) },
   ];
-  let appelChef: { id: string; par: string; lance_le: string; fin_le: string; reponses: { appareil: string; nom: string; repondu_le: string }[] } | null = null;
   await page.route('**/rest/v1/rpc/asp_equipe', (route) =>
     route.fulfill({
       json: {
         ok: true,
         presences: membres,
-        appel: appelChef,
         journal: [
           { nom: 'Nadia R.', niveau: 'attente', etat: 'PN 26 · Prise de poste en cours (2/5)', t: iso(20) },
           { nom: 'Karim B.', niveau: 'en-place', etat: 'Annonceur A1 · En poste au PK 28+300', t: iso(40) },
@@ -63,16 +59,11 @@ async function fakeServeur(page: Page, opts: { appelOuvert: boolean; chef: boole
       },
     }),
   );
-  await page.route('**/rest/v1/rpc/asp_lancer_appel', async (route) => {
-    srv.appels++;
-    appelChef = { id: 'appel-2', par: 'Tests', lance_le: iso(0), fin_le: new Date(Date.now() + 15 * 60_000).toISOString(), reponses: [{ appareil: 'tel-karim-0001', nom: 'Karim B.', repondu_le: iso(0) }] };
-    await route.fulfill({ json: { ok: true, id: 'appel-2' } });
-  });
   return srv;
 }
 
-test('agent : présence envoyée d’office (mission du jour), il est prévenu, et répond « Présent » à l’appel', async ({ page }) => {
-  const srv = await fakeServeur(page, { appelOuvert: true, chef: false });
+test('agent : présence envoyée d’office (mission du jour), il est prévenu ; pas d’appel des présents', async ({ page }) => {
+  const srv = await fakeServeur(page, { chef: false });
   await openApp(page, { home: true, path: './#chantier=K7P-3QX', storage: { 'asp-chantiers-v1': [CHANTIER] } });
   const panneau = page.getByRole('region', { name: 'Chantier partagé' });
   await expect(panneau).toContainText('ton chef d’équipe et ton entreprise voient');
@@ -87,18 +78,14 @@ test('agent : présence envoyée d’office (mission du jour), il est prévenu, 
   await panneau.getByLabel('Mon téléphone').fill('06 12 34 56 78');
   await expect.poll(() => srv.presences[srv.presences.length - 1].p_tel, { timeout: 10_000 }).toBe('06 12 34 56 78');
 
-  // L'appel du chef : bandeau sur l'écran, « Présent ».
-  const bandeau = page.getByRole('alertdialog', { name: 'Appel des présents' });
-  await expect(bandeau).toContainText('Appel de Chef Martin');
-  await shot(page, '50-appel-agent');
-  await bandeau.getByRole('button', { name: 'Présent' }).click();
-  await expect(bandeau).toHaveCount(0);
-  expect(srv.reponses).toEqual([expect.objectContaining({ p_appel: 'appel-1' })]);
-  await expect(page.getByText('Présence envoyée à ton chef d’équipe.')).toBeVisible();
+  // L'appel des présents est retiré : ni bandeau « Présent », ni réponse envoyée.
+  await expect(page.getByRole('alertdialog', { name: 'Appel des présents' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Présent', exact: true })).toHaveCount(0);
+  expect(srv.rpc.filter((x) => /appel/.test(x))).toEqual([]);
 });
 
-test('chef d’équipe : son équipe (en poste depuis, sans nouvelles), faire l’appel, qui manque, l’appeler', async ({ page }) => {
-  const srv = await fakeServeur(page, { appelOuvert: false, chef: true });
+test('chef d’équipe : son équipe (en poste depuis, sans nouvelles), l’appeler ; plus de « Faire l’appel »', async ({ page }) => {
+  const srv = await fakeServeur(page, { chef: true });
   await openApp(page, {
     home: true,
     path: './#chantier=K7P-3QX',
@@ -115,13 +102,9 @@ test('chef d’équipe : son équipe (en poste depuis, sans nouvelles), faire l�
   await expect(nadia).toContainText('Pas de nouvelles depuis');
   await shot(page, '51-chef-equipe');
 
-  await equipe.getByRole('button', { name: 'Faire l’appel' }).click();
-  await expect.poll(() => srv.appels).toBe(1);
-  await expect(equipe).toContainText('1 présent sur 2');
-  const manque = equipe.getByRole('list', { name: 'Pas encore répondu' });
-  await expect(manque).toContainText('Nadia R. n’a pas répondu');
-  await expect(manque.getByRole('link', { name: 'Appeler Nadia R.' })).toHaveAttribute('href', 'tel:0655667788');
-  await shot(page, '52-chef-appel');
+  await expect(nadia.getByRole('link', { name: 'Appeler Nadia R.' })).toHaveAttribute('href', 'tel:0655667788');
+  await expect(equipe.getByRole('button', { name: /appel/i })).toHaveCount(0);
+  expect(srv.rpc.filter((x) => /appel/.test(x))).toEqual([]);
 
   await equipe.getByRole('button', { name: /Historique du chantier/ }).click();
   await expect(equipe.locator('.eq-journal')).toContainText('Karim B. · Annonceur A1 · En poste au PK 28+300');

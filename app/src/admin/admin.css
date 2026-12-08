@@ -98,8 +98,6 @@ p.adm-gros-code { text-align: center; padding: 14px; border-radius: 16px; backgr
 .adm-lignes small { color: var(--muted); white-space: nowrap; }
 .adm-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .adm-actions .ds-btn { padding: 0 10px; }
-.adm-appel { display: grid; gap: 4px; padding: 12px 14px; border-radius: 14px; background: #dcfce7; color: #14532d; font-size: 14.5px; }
-.adm-appel.urgent { background: var(--err-bg); color: var(--err-ink); }
 .adm-presences { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .adm-presences li { display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: 14px; background: var(--surface-2); }
 .adm-presences li > div { flex: 1; min-width: 0; display: grid; gap: 4px; }

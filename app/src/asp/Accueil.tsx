@@ -218,7 +218,7 @@ function AccueilMission(p: AccueilProps) {
   const actif = useActif();
   const c = chantierDuJour(list, actif);
   const r = useMemo(() => (c ? calculChantier(c) : null), [c]);
-  // Le jour du chantier, l'étape du moment (« Je suis arrivé »…) est la seule action en couleur.
+  // Le jour du chantier, le moment à noter (« Début de mission », puis « Fin de mission ») est la seule action en couleur.
   const surPlace = !!c && (c.date === today() || Object.keys(c.deroule.jalons).length > 0);
   const autres = list.filter((x) => x.id !== c?.id);
   const cote = useCote();

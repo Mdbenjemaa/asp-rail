@@ -83,18 +83,8 @@ interface Etat {
   /** Dernière lecture réussie (ms). */
   lu: number | null;
   erreur: string | null;
-  appel: AppelEnCours | null;
 }
-/** Appel des présents lancé par un chef d'équipe sur ce chantier. */
-export interface AppelEnCours {
-  id: string;
-  par: string;
-  lanceLe: number;
-  finLe: number;
-  /** Ce téléphone a déjà répondu « Présent ». */
-  repondu: boolean;
-}
-const etatStore = magasin<Etat>(() => ({ partages: [], lu: null, erreur: null, appel: null }));
+const etatStore = magasin<Etat>(() => ({ partages: [], lu: null, erreur: null }));
 
 /** Ce code d'accès est celui d'un chef d'équipe (coché par l'administrateur). */
 const chefStore = magasin<boolean>(() => !!(loadAccess()?.chef || loadAccess()?.demo));
@@ -129,7 +119,7 @@ async function rpc<T>(nom: string, corps: Record<string, unknown>): Promise<T> {
 
 const codeAcces = () => loadAccess()?.code ?? '';
 
-export type RaisonRefus = 'acces' | 'inconnu' | 'fin' | 'plein' | 'donnees' | 'appareil' | 'chef' | 'appel' | 'trop_tot';
+export type RaisonRefus = 'acces' | 'inconnu' | 'fin' | 'plein' | 'donnees' | 'appareil' | 'chef';
 export const RAISON_TEXTE: Record<RaisonRefus, string> = {
   acces: 'Ton code d’accès n’est plus actif.',
   inconnu: 'Code chantier inconnu : vérifie les 6 signes.',
@@ -138,8 +128,6 @@ export const RAISON_TEXTE: Record<RaisonRefus, string> = {
   donnees: 'Partage refusé : trop de données.',
   appareil: 'Téléphone non reconnu : relance l’appli.',
   chef: 'Réservé au chef d’équipe : l’administrateur le règle sur ton code.',
-  appel: 'Cet appel est terminé.',
-  trop_tot: 'Un appel vient d’être lancé : attends un instant.',
 };
 
 /** Rejoint une session de chantier. Rend la raison du refus, ou null si c'est bon. */
@@ -152,7 +140,7 @@ export async function rejoindre(code: string): Promise<RaisonRefus | null> {
   const s: Session = { code: r.code ?? cleanSession(code), nom: r.nom ?? 'Chantier partagé', fin: Date.parse(r.expire_le ?? '') || Date.now() + 86_400_000 };
   savePref(SESSION, s);
   sessionStore.set(s);
-  etatStore.set({ partages: [], lu: null, erreur: null, appel: null });
+  etatStore.set({ partages: [], lu: null, erreur: null });
   void rafraichir();
   return null;
 }
@@ -166,7 +154,7 @@ export async function quitter() {
   definirMonPartage(p ? { ...p, actif: false } : null);
   savePref(SESSION, null);
   sessionStore.set(null);
-  etatStore.set({ partages: [], lu: null, erreur: null, appel: null });
+  etatStore.set({ partages: [], lu: null, erreur: null });
 }
 
 /** Lit ce que partagent les intervenants. */
@@ -180,7 +168,6 @@ export async function rafraichir(): Promise<void> {
       nom?: string;
       expire_le?: string;
       partages?: (Omit<Partage, 'maj'> & { maj: string })[];
-      appel?: { id: string; par: string; lance_le: string; fin_le: string; repondu: boolean } | null;
     }>('asp_voir_session', {
       p_code: codeAcces(),
       p_session: s.code,
@@ -192,16 +179,14 @@ export async function rafraichir(): Promise<void> {
         savePref(SESSION, null);
         sessionStore.set(null);
         definirMonPartage(monPartageStore.get() ? { ...monPartageStore.get()!, actif: false } : null);
-        etatStore.set({ partages: [], lu: null, erreur: RAISON_TEXTE.fin, appel: null });
+        etatStore.set({ partages: [], lu: null, erreur: RAISON_TEXTE.fin });
         return;
       }
       etatStore.set({ ...etatStore.get(), erreur: RAISON_TEXTE[r.raison ?? 'acces'] });
       return;
     }
     const partages = (r.partages ?? []).map((p) => ({ ...p, maj: Date.parse(p.maj) || Date.now() })).filter((p) => p.donnees && typeof p.donnees === 'object');
-    const a = r.appel;
-    const appel: AppelEnCours | null = a ? { id: a.id, par: a.par || 'Ton chef d’équipe', lanceLe: Date.parse(a.lance_le), finLe: Date.parse(a.fin_le), repondu: !!a.repondu } : null;
-    etatStore.set({ partages, lu: Date.now(), erreur: null, appel });
+    etatStore.set({ partages, lu: Date.now(), erreur: null });
   } catch {
     etatStore.set({ ...etatStore.get(), erreur: 'Pas de réseau : la carte montre la dernière mise à jour.' });
   }
@@ -233,7 +218,7 @@ export const monAppareil = () => {
   }
 };
 
-/* ---------- Présence (envoyée d'office à qui a rejoint le chantier), appel des présents, équipe du chef ---------- */
+/* ---------- Présence (envoyée d'office à qui a rejoint le chantier), équipe du chef ---------- */
 
 /** aucune : rejoint, sans mission ; attente : mission ouverte ; en-place : en poste ; fini : mission finie. */
 export type NiveauPresence = 'aucune' | 'attente' | 'en-place' | 'fini';
@@ -269,22 +254,6 @@ export async function envoyerPresence(presence: Presence | null, qui: { nom: str
   return r.ok ? null : (r.raison ?? 'donnees');
 }
 
-/** Répond « Présent » à l'appel en cours. */
-export async function repondreAppel(qui: { nom: string }): Promise<RaisonRefus | null> {
-  const s = sessionStore.get();
-  const a = etatStore.get().appel;
-  if (!s || !a) return 'appel';
-  const r = await rpc<{ ok: boolean; raison?: RaisonRefus }>('asp_repondre_appel', {
-    p_code: codeAcces(),
-    p_appareil: appareilId(),
-    p_session: s.code,
-    p_appel: a.id,
-    p_nom: qui.nom,
-  });
-  if (r.ok) etatStore.set({ ...etatStore.get(), appel: { ...a, repondu: true } });
-  return r.ok ? null : (r.raison ?? 'appel');
-}
-
 export interface MembreEquipe extends Presence {
   appareil: string;
   nom: string;
@@ -296,13 +265,12 @@ export interface MembreEquipe extends Presence {
 }
 export interface Equipe {
   membres: MembreEquipe[];
-  appel: { id: string; par: string; lanceLe: number; finLe: number; reponses: { appareil: string; nom: string; t: number }[] } | null;
   journal: { nom: string; niveau: string; etat: string; t: number }[];
 }
 
 const t = (iso: string | null | undefined) => (iso ? Date.parse(iso) || 0 : 0);
 
-/** Chef d'équipe : les agents du chantier, le dernier appel et le journal. */
+/** Chef d'équipe : les agents du chantier et le journal. */
 export async function lireEquipe(): Promise<{ equipe: Equipe | null; raison: RaisonRefus | null }> {
   const s = sessionStore.get();
   if (!s) return { equipe: null, raison: 'fin' };
@@ -314,7 +282,6 @@ export async function lireEquipe(): Promise<{ equipe: Equipe | null; raison: Rai
     ok: boolean;
     raison?: RaisonRefus;
     presences?: Brut[];
-    appel?: { id: string; par: string; lance_le: string; fin_le: string; reponses: { appareil: string; nom: string; repondu_le: string }[] } | null;
     journal?: { nom: string; niveau: string; etat: string; t: string }[];
   }>('asp_equipe', { p_code: codeAcces(), p_appareil: appareilId(), p_session: s.code });
   if (!r.ok) {
@@ -335,22 +302,11 @@ export async function lireEquipe(): Promise<{ equipe: Equipe | null; raison: Rai
     enPosteDepuis: m.en_poste_depuis ? t(m.en_poste_depuis) : null,
     maj: t(m.maj),
   }));
-  const a = r.appel;
   return {
     raison: null,
     equipe: {
       membres,
-      appel: a ? { id: a.id, par: a.par, lanceLe: t(a.lance_le), finLe: t(a.fin_le), reponses: (a.reponses ?? []).map((x) => ({ appareil: x.appareil, nom: x.nom, t: t(x.repondu_le) })) } : null,
       journal: (r.journal ?? []).map((j) => ({ nom: j.nom, niveau: j.niveau, etat: j.etat, t: t(j.t) })),
     },
   };
-}
-
-/** Chef d'équipe : lance l'appel des présents (15 minutes pour répondre). */
-export async function lancerAppel(qui: { nom: string }): Promise<RaisonRefus | null> {
-  const s = sessionStore.get();
-  if (!s) return 'fin';
-  const r = await rpc<{ ok: boolean; raison?: RaisonRefus }>('asp_lancer_appel', { p_code: codeAcces(), p_appareil: appareilId(), p_session: s.code, p_nom: qui.nom });
-  if (r.ok) void rafraichir();
-  return r.ok ? null : (r.raison ?? 'appel');
 }

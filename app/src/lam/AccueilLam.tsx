@@ -5,7 +5,7 @@ import type { Ctx } from '../asp/contexte';
 import type { Direct, EtatDirect } from '../asp/direct';
 import { CaseDsh, CaseMemo, CaseOu, CaseQuiz, QuestionDuJour } from '../asp/Widgets';
 import { REGLES_LAM } from './memo';
-import { avancementLam, heure, missionLamDuJour, OUTIL_COURT, titreMissionLam, TYPE_MISSION, useMissionsLam } from './mission';
+import { heure, missionLamDuJour, OUTIL_COURT, titreMissionLam, TYPE_MISSION, useMissionsLam } from './mission';
 import { ListeMissionsLam } from './MissionLamScreen';
 
 export function AccueilLam(p: { ctx: Ctx; direct: { etat: EtatDirect; pos: Direct | null }; onNew: () => void; onWhere: () => void }) {
@@ -13,16 +13,13 @@ export function AccueilLam(p: { ctx: Ctx; direct: { etat: EtatDirect; pos: Direc
   const list = useMissionsLam();
   const m = missionLamDuJour(list);
   const autres = list.filter((x) => x.id !== m?.id);
-  const av = m ? avancementLam(m) : null;
   return (
     <>
-      {m && av ? (
+      {m ? (
         <section className="ds-hero" aria-label="Ma mission LAM / S9">
           <div className="ds-hero-top">
-            <span className="ds-tag">{m.fin ? `Mission terminée à ${heure(m.fin)}` : 'Mission en cours'}</span>
-            <span className={`ds-status ${m.fin ? 'ok' : 'todo'}`}>
-              {av.faites}/{av.total}
-            </span>
+            <span className="ds-tag">{m.fin ? `Mission terminée à ${heure(m.fin)}` : m.debut ? `En mission depuis ${heure(m.debut)}` : 'Mission prête'}</span>
+            <span className={`ds-status ${m.fin ? 'ok' : 'todo'}`}>{m.fin ? 'Terminée' : m.debut ? 'En cours' : 'À commencer'}</span>
           </div>
           <h2>{titreMissionLam(m)}</h2>
           <div className="ds-hero-sub">
@@ -30,13 +27,12 @@ export function AccueilLam(p: { ctx: Ctx; direct: { etat: EtatDirect; pos: Direc
             {m.type === 'lam' ? ` · ${m.nbLam} LAM` : ` · ${m.outils.map((o) => OUTIL_COURT[o]).join(', ')}`}
             {m.depeches.length ? ` · ${m.depeches.length} dépêche${m.depeches.length > 1 ? 's' : ''}` : ''}
           </div>
-          <div className="ds-meter" aria-hidden="true">
-            <i style={{ width: `${(av.faites / Math.max(1, av.total)) * 100}%` }} />
-          </div>
           {!m.fin && (
             <div className="ds-next compact">
-              <span className="ds-tag">{av.pendant ? (m.type === 'lam' ? 'LAM en voie' : 'Bouclage en place') : 'À faire maintenant'}</span>
-              <b className="ds-next-texte">{av.pendant ? (m.type === 'lam' ? 'Mode chantier : 30 km/h, aucun SAM franchi' : `${m.ttx} train(s) travaux passé(s)`) : av.prochaine?.texte}</b>
+              <span className="ds-tag">{m.debut ? 'Pendant la mission' : 'À faire maintenant'}</span>
+              <b className="ds-next-texte">
+                {!m.debut ? 'Noter le début de mission' : m.type === 'lam' ? 'Mode chantier : 30 km/h, aucun SAM franchi' : `${m.ttx} train(s) travaux passé(s)`}
+              </b>
             </div>
           )}
           <div className="ds-hero-actions">
@@ -57,7 +53,7 @@ export function AccueilLam(p: { ctx: Ctx; direct: { etat: EtatDirect; pos: Direc
             <Icon name="train" size={48} />
           </div>
           <h2>Prépare ta mission</h2>
-          <p>AP LAM ou AP S9 : l’appli te guide étape par étape, note l’heure de chaque geste et tient ton carnet de dépêches.</p>
+          <p>AP LAM ou AP S9 : note d’un toucher le début et la fin de ta mission ; l’appli tient ton carnet de dépêches.</p>
           <button className="ds-btn primary big wide" onClick={p.onNew}>
             <Icon name="plus" size={22} />
             Nouvelle mission LAM / S9

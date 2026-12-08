@@ -1,7 +1,7 @@
 /**
- * Le jour de l'intervention : un bouton pour le prochain moment (arrivée, dispositif en place, début et fin des
- * travaux, dispositif levé), les trains annoncés d'un toucher, les incidents et observations. Quand le dispositif
- * est levé, le compte rendu est proposé (PDF ou message).
+ * Le jour de l'intervention : un bouton « Début de mission », puis « Fin de mission » (les seules heures notées),
+ * les trains annoncés d'un toucher, les incidents et observations. Une fois la fin notée, le compte rendu est
+ * proposé (PDF ou message).
  */
 import { vibrer } from '../lib/vibrer';
 import { useState } from 'react';
@@ -36,7 +36,7 @@ import type { Resultat } from './rules';
 const deux = (n: number) => String(n).padStart(2, '0');
 const hhmm = (t: number) => `${deux(new Date(t).getHours())}:${deux(new Date(t).getMinutes())}`;
 
-/** Le déroulé change : enregistré tout de suite ; « Dispositif levé » ouvre la fin de l'intervention. */
+/** Le déroulé change : enregistré tout de suite ; « Fin de mission » ouvre la fin de l'intervention. */
 type Changer = (d: Deroule, fin?: boolean) => void;
 
 /** Bouton du prochain moment et boutons « +1 train », partagés par la fiche et l'accueil. */
@@ -44,7 +44,7 @@ function Actions(p: { c: Chantier; r: Resultat; changer: Changer; compact?: bool
   const d = p.c.deroule;
   const suivant = prochainJalon(d);
   const sens = p.r.voies.map((v) => `${v.voieId}:${v.sens}`);
-  const enCours = !!(d.jalons.enPlace || d.jalons.arrivee) && !finie(d);
+  const enCours = !!d.jalons.arrivee && !finie(d);
   return (
     <>
       {suivant && (
@@ -100,7 +100,7 @@ export function SectionIntervention(p: { c: Chantier; r: Resultat; changer: Chan
           label={`${j.titre} : ${d.jalons[j.id] ? `noté à ${h(d.jalons[j.id]!)}, modifier` : 'noter une heure'}`}
         />
       ))}
-      {(d.trains.length > 0 || d.jalons.arrivee || d.jalons.enPlace) && (
+      {(d.trains.length > 0 || d.jalons.arrivee) && (
         <Ligne
           icon="train"
           title={`Trains annoncés : ${d.trains.length}`}
@@ -138,7 +138,7 @@ export function SectionIntervention(p: { c: Chantier; r: Resultat; changer: Chan
       <Ligne
         icon="file"
         title="Compte rendu en PDF"
-        sub={finie(d) ? 'Horaires, dispositif, trains, incidents, signatures' : 'Possible à tout moment ; complet une fois le dispositif levé'}
+        sub={finie(d) ? 'Début et fin, dispositif, trains, incidents, signatures' : 'Possible à tout moment ; complet une fois la fin de mission notée'}
         onClick={p.onCompteRendu}
       />
 
@@ -238,7 +238,7 @@ function FeuilleEvenement(p: { type: EvenementCr['type']; onClose: () => void; o
   );
 }
 
-/** Le dispositif est levé : ce qu'il s'est passé, et le compte rendu. */
+/** La fin de mission est notée : ce qu'il s'est passé, et le compte rendu. */
 export function FeuilleFinie(p: { c: Chantier; r: Resultat; onPdf: () => void; onTexte: () => void; onClose: () => void; onCloturer?: () => void }) {
   const d = p.c.deroule;
   const parSens = trainsParSens(p.c, p.r, d);

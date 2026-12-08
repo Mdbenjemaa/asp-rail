@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bilan, resumer, statutAgent, VIDE, type Code, type DonneesAdmin, type PresenceAdmin } from './donnees';
+import { resumer, statutAgent, VIDE, type Code, type DonneesAdmin, type PresenceAdmin } from './donnees';
 
 const NOW = Date.parse('2026-11-30T22:30:00');
 const iso = (minAgo: number) => new Date(NOW - minAgo * 60_000).toISOString();
@@ -30,21 +30,18 @@ describe('espace administrateur : états', () => {
     expect(statutAgent(code('a', 'A'), d, NOW).k).toBe('jamais');
     expect(resumer(d, NOW)).toMatchObject({ enPoste: 0, surChantier: 0, chantiersOuverts: 0 });
   });
-  it('tableau du jour : chiffres et alertes (silence, appel sans réponse, fin proche)', () => {
+  it('tableau du jour : chiffres et alertes (silence, fin proche)', () => {
     const d = base({
       codes: [code('a', 'A', { derniere_utilisation: iso(0) }), code('b', 'B', { expire_le: new Date(NOW + 3 * 3600_000).toISOString() })],
       presences: [pres('a', 'tel-a', 'en-place'), pres('b', 'tel-b', 'attente', { maj: iso(25) })],
-      appels: [{ id: 'x', session_id: 's1', par_nom: 'Chef', lance_le: iso(2), fin_le: new Date(NOW + 10 * 60_000).toISOString(), reponses: [{ appareil: 'tel-a', nom: 'A', repondu_le: iso(1) }] }],
     });
     const r = resumer(d, NOW);
     expect(r).toMatchObject({ enPoste: 1, surChantier: 2, enLigne: 1, chantiersOuverts: 1 });
     expect(r.alertes.map((a) => a.texte)).toEqual([
       'B : pas de nouvelles depuis 25 min (Traverses)',
-      'Appel en cours sur « Traverses » : 1 sans réponse',
       expect.stringMatching(/^Le chantier « Traverses » s’arrête à \d\d:\d\d$/),
       'Le code de B finit dans 3 h',
     ]);
-    expect(bilan(d.appels[0], d.presences).manquants.map((p) => p.appareil)).toEqual(['tel-b']);
   });
 });
 

@@ -25,7 +25,7 @@ export interface StoredAccess {
   horsLigneH?: number;
   /** Fin du code (ms), ou null s'il est sans limite. */
   fin?: number | null;
-  /** Chef d'équipe (coché par l'administrateur) : voit son équipe sur les chantiers partagés et fait l'appel. */
+  /** Chef d'équipe (coché par l'administrateur) : voit son équipe sur les chantiers partagés. */
   chef?: boolean;
   /** Code démo : données fictives, rien n'est envoyé au serveur (sauf la vérification du code). */
   demo?: boolean;

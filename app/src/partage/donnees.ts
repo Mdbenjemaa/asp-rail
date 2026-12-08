@@ -1,6 +1,6 @@
 /**
  * Ce qu'un intervenant partage sur un chantier partagé, prêt à dessiner : un titre, l'état en une phrase
- * (« Chaîne d'annonce en place depuis 22:05 »), quelques lignes de détail et des points ou traits déjà placés
+ * (« En mission depuis 22:05 »), quelques lignes de détail et des points ou traits déjà placés
  * sur la carte (le téléphone qui reçoit n'a pas à charger la ligne). Et, à l'inverse, la carte de ce que
  * partagent les autres.
  */
@@ -16,8 +16,8 @@ import type { Resultat } from '../asp/rules';
 import { pointsAnnonceAgent } from '../asp/dispositif';
 import { surveilleTexte } from '../asp/partage';
 import { etatPoste, ROLE_CHAINE, titrePoste, type Poste, type RoleChaine } from '../chaine/poste';
-import { avancementLam, OUTIL_COURT, titreMissionLam, TYPE_MISSION, type MissionLam } from '../lam/mission';
-import { avancement, PROCEDURE_TITRE, ROLE_PN, titreMission, type Mission } from '../pn/mission';
+import { OUTIL_COURT, titreMissionLam, TYPE_MISSION, type MissionLam } from '../lam/mission';
+import { ROLE_PN, titreMission, type Mission } from '../pn/mission';
 import type { Activite, Partage } from './session';
 
 /** en-place : chaîne posée, PN gardé, LAM en voie… ; attente : pas encore ; fini : levé, mission finie. */
@@ -58,22 +58,20 @@ function point(doc: LineDoc | null, pk: number | null, r: string, label: string)
   return pos.length ? [{ type: 'Feature', properties: { r, label }, geometry: { type: 'Point', coordinates: arrondi(pos[0].lonlat) } }] : [];
 }
 
-/** Chantier de l'ASP : zone, points d'annonce, agents de la chaîne, et où en est l'annonce. */
+/** Chantier de l'ASP : zone, points d'annonce, agents de la chaîne, et où en est la mission. */
 export function donneesChantier(c: Chantier, r: Resultat, doc: LineDoc | null): Donnees {
   const d = c.deroule;
   const h = (t: number) => heureDans(t, c.date);
   let etat: string;
   let niveau: Niveau = 'attente';
   if (d.jalons.leve) {
-    etat = `Chaîne d’annonce levée à ${h(d.jalons.leve)}`;
+    etat = `Mission finie à ${h(d.jalons.leve)}`;
     niveau = 'fini';
-  } else if (d.jalons.enPlace) {
-    etat = `Chaîne d’annonce en place depuis ${h(d.jalons.enPlace)}${d.jalons.debut && !d.jalons.fin ? ' · travaux en cours' : d.jalons.fin ? ' · travaux finis' : ''}`;
-    niveau = 'en-place';
   } else if (d.jalons.arrivee) {
-    etat = `ASP sur place depuis ${h(d.jalons.arrivee)} · chaîne pas encore en place`;
+    etat = `En mission depuis ${h(d.jalons.arrivee)}`;
+    niveau = 'en-place';
   } else {
-    etat = 'Chaîne d’annonce pas encore en place';
+    etat = 'Mission pas encore commencée';
   }
   const codes = codesAgents(c.agents);
   const details = [
@@ -138,22 +136,17 @@ export function donneesPoste(p: Poste, doc: LineDoc | null): Donnees {
 
 /** Mission de l'agent PN : le PN gardé et son état. */
 export function donneesPn(m: Mission, doc: LineDoc | null): Donnees {
-  const av = avancement(m);
   const h = (t: number) => heureDans(t, m.date);
-  const debut = m.journal.length ? Math.min(...m.journal.map((e) => e.t)) : null;
   let etat: string;
   let niveau: Niveau = 'attente';
   if (m.fin) {
     etat = `Mission finie à ${h(m.fin)}`;
     niveau = 'fini';
-  } else if (m.enCours) {
-    etat = `${PROCEDURE_TITRE[m.enCours.type]} : en cours depuis ${h(m.enCours.debut)}`;
-    niveau = 'en-place';
-  } else if (av.pendant) {
-    etat = 'PN gardé : agent en poste';
+  } else if (m.debut) {
+    etat = `En poste depuis ${h(m.debut)}`;
     niveau = 'en-place';
   } else {
-    etat = debut ? `Prise de poste en cours (${av.faites}/${av.total})` : 'Pas encore en poste';
+    etat = 'Pas encore en poste';
   }
   const numero = m.pn.numero.trim().replace(/^PN\s*/i, '');
   const details = [
@@ -165,23 +158,19 @@ export function donneesPn(m: Mission, doc: LineDoc | null): Donnees {
   return { v: 1, titre: titreMission(m), etat, niveau, ligne: m.pn.ligne, details, geo: point(doc, m.pn.pk, 'pn', numero ? `PN ${numero}` : 'PN') };
 }
 
-/** Mission AP LAM ou AP S9 : le lieu, la protection ou le LAM en voie, un passage de train travaux. */
+/** Mission AP LAM ou AP S9 : le lieu, le bouclage ou les engins, où en est la mission. */
 export function donneesLam(m: MissionLam, doc: LineDoc | null): Donnees {
-  const av = avancementLam(m);
   const h = (t: number) => heureDans(t, m.date);
   let etat: string;
   let niveau: Niveau = 'attente';
   if (m.fin) {
     etat = `Mission finie à ${h(m.fin)}`;
     niveau = 'fini';
-  } else if (m.enCours) {
-    etat = `Passage de train travaux en cours depuis ${h(m.enCours.debut)}`;
-    niveau = 'en-place';
-  } else if (av.pendant) {
-    etat = m.type === 's9' ? 'Protection S9 en place' : 'LAM en voie';
+  } else if (m.debut) {
+    etat = `En mission depuis ${h(m.debut)}`;
     niveau = 'en-place';
   } else {
-    etat = av.faites ? `Mise en place en cours (${av.faites}/${av.total})` : 'Pas encore commencée';
+    etat = 'Pas encore commencée';
   }
   const details = [
     TYPE_MISSION[m.type],

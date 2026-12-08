@@ -29,10 +29,10 @@ describe('code chantier', () => {
 });
 
 describe('ce que chacun partage', () => {
-  it('ASP : zone, points d’annonce, chaîne et état de l’annonce, placés sur la carte', () => {
+  it('ASP : zone, points d’annonce, chaîne et état de la mission, placés sur la carte', () => {
     const { c, r } = chantier();
     const avant = donneesChantier(c, r, doc);
-    expect(avant).toMatchObject({ titre: 'Traverses', etat: 'Chaîne d’annonce pas encore en place', niveau: 'attente', ligne: '830000' });
+    expect(avant).toMatchObject({ titre: 'Traverses', etat: 'Mission pas encore commencée', niveau: 'attente', ligne: '830000' });
     expect(avant.details).toContain('Annonce : V1 ▲ 450 m (PA PK 28+268), V2 ▼ 450 m (PA PK 29+218)');
     expect(avant.details.join()).toMatch(/Chaîne : A1 PK 28\+268 · A2 PK 29\+218/);
     const roles = avant.geo.map((f) => f.properties?.r);
@@ -43,9 +43,9 @@ describe('ce que chacun partage', () => {
     const pt = avant.geo.find((f) => f.geometry.type === 'Point')!.geometry as GeoJSON.Point;
     expect(String(pt.coordinates[0]).split('.')[1].length).toBeLessThanOrEqual(5);
 
-    const d = noterJalon(noterJalon(c.deroule, 'enPlace', t(22, 5)), 'debut', t(22, 10));
-    expect(donneesChantier({ ...c, deroule: d }, r, doc)).toMatchObject({ etat: 'Chaîne d’annonce en place depuis 22:05 · travaux en cours', niveau: 'en-place' });
-    expect(donneesChantier({ ...c, deroule: noterJalon(d, 'leve', t(23, 0)) }, r, doc)).toMatchObject({ etat: 'Chaîne d’annonce levée à 23:00', niveau: 'fini' });
+    const d = noterJalon(c.deroule, 'arrivee', t(22, 5));
+    expect(donneesChantier({ ...c, deroule: d }, r, doc)).toMatchObject({ etat: 'En mission depuis 22:05', niveau: 'en-place' });
+    expect(donneesChantier({ ...c, deroule: noterJalon(d, 'leve', t(23, 0)) }, r, doc)).toMatchObject({ etat: 'Mission finie à 23:00', niveau: 'fini' });
     // Sans la ligne (pas encore chargée) : le texte seulement.
     expect(donneesChantier(c, r, null).geo).toEqual([]);
     // Assez léger pour le serveur (24 ko au plus).
@@ -59,6 +59,7 @@ describe('ce que chacun partage', () => {
     expect(pn).toMatchObject({ titre: 'PN 26 · ligne 830 000', etat: 'Pas encore en poste', niveau: 'attente' });
     expect(pn.geo).toHaveLength(1);
     expect(pn.geo[0].properties).toEqual({ r: 'pn', label: 'PN 26' });
+    expect(donneesPn({ ...m, debut: t(21, 40) }, doc)).toMatchObject({ etat: 'En poste depuis 21:40', niveau: 'en-place' });
     expect(donneesPn({ ...m, fin: t(6, 0) }, doc)).toMatchObject({ etat: 'Mission finie à 06:00', niveau: 'fini' });
 
     const lam = donneesLam(nouvelleMissionLam({ type: 's9', bouclage: 'A3', outils: ['dsh'], date: '2026-11-27', lieu: { ligne: '830000', ligneNom: null, pk: 28.8, voie: '1', lieu: '' } }), doc);

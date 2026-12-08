@@ -79,7 +79,7 @@ export function compteRenduTexte(c: Chantier, r: Resultat): string {
   const qui = [c.asp && `ASP : ${c.asp}`, c.responsable && `Responsable : ${c.responsable}`, c.entreprise].filter(Boolean);
   if (qui.length) l.push(qui.join(' · '));
   l.push('', 'Horaires :');
-  for (const j of JALONS) l.push(`- ${j.titre} : ${d.jalons[j.id] ? h(d.jalons[j.id]!) : 'non noté'}`);
+  for (const j of JALONS) l.push(`- ${j.titre} : ${d.jalons[j.id] ? h(d.jalons[j.id]!) : j.manque}`);
   const ds = durees(d);
   if (ds.length) l.push(`Durée : ${ds.map((x) => `${x.titre.toLowerCase()} ${duree(x.ms)}`).join(' · ')}`);
   const parSens = trainsParSens(c, r, d);

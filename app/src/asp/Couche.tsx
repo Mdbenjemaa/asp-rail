@@ -19,12 +19,12 @@ import { useActivite } from './activite';
 import { MEMO_PN } from '../pn/memo';
 import { ControleDsh } from '../lam/ControleDsh';
 import { MEMO_LAM } from '../lam/memo';
-import { MissionLamScreen, MissionsLamScreen, TtxScreen } from '../lam/MissionLamScreen';
+import { MissionLamScreen, MissionsLamScreen } from '../lam/MissionLamScreen';
 import { NouvelleMissionLam } from '../lam/NouvelleMissionLam';
 import { EXERCICES_LAM } from '../lam/ordre';
 import { Urgences } from '../lam/Urgences';
 import { Diagnostic } from '../pn/Diagnostic';
-import { MissionScreen, MissionsScreen, ProcedureScreen } from '../pn/MissionScreen';
+import { MissionScreen, MissionsScreen } from '../pn/MissionScreen';
 import { NouvelleMission } from '../pn/NouvelleMission';
 import { OrdreScreen } from '../pn/OrdreScreen';
 import { PlanningScreen } from '../planning/Planning';
@@ -102,8 +102,6 @@ export function Couche(p: {
             return <NouvelleMission key={key} id={v.id} etape={v.etape} seule={v.seule} hidden={hidden} ctx={ctx} />;
           case 'pn-mission':
             return <MissionScreen key={key} id={v.id} hidden={hidden} ctx={ctx} />;
-          case 'pn-procedure':
-            return <ProcedureScreen key={key} id={v.id} type={v.type} hidden={hidden} ctx={ctx} />;
           case 'pn-diagnostic':
             return <Diagnostic key={key} ctx={ctx} missionId={v.id} hidden={hidden} />;
           case 'pn-ordre':
@@ -114,8 +112,6 @@ export function Couche(p: {
             return <NouvelleMissionLam key={key} id={v.id} etape={v.etape} seule={v.seule} hidden={hidden} ctx={ctx} />;
           case 'lam-mission':
             return <MissionLamScreen key={key} id={v.id} hidden={hidden} ctx={ctx} />;
-          case 'lam-ttx':
-            return <TtxScreen key={key} id={v.id} hidden={hidden} ctx={ctx} />;
           case 'lam-urgences':
             return <Urgences key={key} ctx={ctx} missionId={v.id} hidden={hidden} />;
           case 'lam-ordre':
