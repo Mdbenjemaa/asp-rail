@@ -16,7 +16,7 @@ import type { Resultat } from '../asp/rules';
 import { pointsAnnonceAgent } from '../asp/dispositif';
 import { surveilleTexte } from '../asp/partage';
 import { etatPoste, ROLE_CHAINE, titrePoste, type Poste, type RoleChaine } from '../chaine/poste';
-import { avancementLam, OUTIL_COURT, titreMissionLam, TYPE_MISSION, type MissionLam } from '../lam/mission';
+import { OUTIL_COURT, titreMissionLam, TYPE_MISSION, type MissionLam } from '../lam/mission';
 import { ROLE_PN, titreMission, type Mission } from '../pn/mission';
 import type { Activite, Partage } from './session';
 
@@ -158,23 +158,19 @@ export function donneesPn(m: Mission, doc: LineDoc | null): Donnees {
   return { v: 1, titre: titreMission(m), etat, niveau, ligne: m.pn.ligne, details, geo: point(doc, m.pn.pk, 'pn', numero ? `PN ${numero}` : 'PN') };
 }
 
-/** Mission AP LAM ou AP S9 : le lieu, la protection ou le LAM en voie, un passage de train travaux. */
+/** Mission AP LAM ou AP S9 : le lieu, le bouclage ou les engins, où en est la mission. */
 export function donneesLam(m: MissionLam, doc: LineDoc | null): Donnees {
-  const av = avancementLam(m);
   const h = (t: number) => heureDans(t, m.date);
   let etat: string;
   let niveau: Niveau = 'attente';
   if (m.fin) {
     etat = `Mission finie à ${h(m.fin)}`;
     niveau = 'fini';
-  } else if (m.enCours) {
-    etat = `Passage de train travaux en cours depuis ${h(m.enCours.debut)}`;
-    niveau = 'en-place';
-  } else if (av.pendant) {
-    etat = m.type === 's9' ? 'Protection S9 en place' : 'LAM en voie';
+  } else if (m.debut) {
+    etat = `En mission depuis ${h(m.debut)}`;
     niveau = 'en-place';
   } else {
-    etat = av.faites ? `Mise en place en cours (${av.faites}/${av.total})` : 'Pas encore commencée';
+    etat = 'Pas encore commencée';
   }
   const details = [
     TYPE_MISSION[m.type],

@@ -7,7 +7,7 @@ import { ajouterEvenementPoste, ajouterTrainPoste, nouveauPoste } from '../chain
 import { ajouterEvenementCr, ajouterTrain, noterJalon } from '../asp/deroule';
 import { annonceurParSens } from '../asp/dispositif';
 import { journalLamPdf } from '../lam/pdf';
-import { cocherLam, noterDepeche, nouvelleMissionLam, toutesEtapesLam } from '../lam/mission';
+import { noterDepeche, noterHeureLam, nouvelleMissionLam } from '../lam/mission';
 import { journalPnPdf } from '../pn/pdf';
 import { ajouterNote, noterHeure, nouvelleMission } from '../pn/mission';
 import type { LineDoc } from './data';
@@ -75,15 +75,15 @@ describe('PDF', () => {
     expect(t).not.toContain('(Les ');
   });
 
-  it('journal AP S9 : carnet de dépêches avec les numéros', async () => {
+  it('journal AP S9 : début et fin, carnet de dépêches avec les numéros ; pas d’étapes', async () => {
     let m = nouvelleMissionLam({ type: 's9', bouclage: 'A3', outils: ['dsh', 'sam'], date: '2026-11-25', lieu: { ligne: '830000', ligneNom: null, pk: 47.05, voie: '1', lieu: '' } });
-    const et = toutesEtapesLam(m);
-    for (const e of et.slice(0, 3)) m = cocherLam(m, e, true);
-    m = noterDepeche(m, { avec: 'RPTx', objet: 'Ordre de pose A3', recu: '93', donne: '24' }, et[3]);
+    m = noterHeureLam(m, 'debut', new Date(2026, 10, 25, 21, 40).getTime());
+    m = noterDepeche(m, { avec: 'RPTx', objet: 'Ordre de pose A3', recu: '93', donne: '24' });
     const f = journalLamPdf(m, { ...info, signature: null, signeA: null }, doc);
     expect(f.name).toBe('Journal-AP-S9-A3-2026-11-25-1025.pdf');
     const t = await contenu(f);
-    for (const x of ['Journal de mission AP S9', 'Carnet de d', 'Ordre de pose A3', '(93)', '(24)', 'Plan de situation']) expect(t, x).toContain(x);
+    for (const x of ['Journal de mission AP S9', 'but de mission', '21:40', 'Non not', 'Carnet de d', 'Ordre de pose A3', '(93)', '(24)', 'Plan de situation']) expect(t, x).toContain(x);
+    expect(t).not.toContain('(Les ');
     expect(t).not.toContain('/Subtype /Image');
   });
 

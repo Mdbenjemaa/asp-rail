@@ -1,6 +1,6 @@
 /**
- * Mission AP LAM ou AP S9 en cours : l'étape à faire en grand (« Fait à 14:32 », ou la dépêche à noter avec ses
- * numéros), pendant le travail les situations du LAM ou le passage d'un train travaux, le carnet de dépêches et le journal.
+ * Mission AP LAM ou AP S9 : le début et la fin de la mission notés d'un toucher (les seules heures), pendant le travail
+ * les situations du LAM ou les trains travaux comptés, le carnet de dépêches et le journal.
  */
 import { vibrer } from '../lib/vibrer';
 import { useState } from 'react';
@@ -8,11 +8,11 @@ import { Icon } from '../components/parts';
 import { fmtLine, fmtPk } from '../lib/format';
 import type { Ctx } from '../asp/contexte';
 import { Feuille } from '../asp/Fiche';
+import { FeuilleHeure } from '../asp/FeuilleHeure';
 import { Ecran, Ligne, Section } from '../asp/kit';
 import { LigneCloturer } from '../archive/Cloture';
 import { LignePhotos } from '../archive/Photos';
 import { FeuilleExportPdf } from '../asp/ExportPdf';
-import { confirmerAnnulation } from '../asp/confirmer';
 import { messageEnvoi, partagerTexte } from '../asp/partage';
 import { duree, heureDans } from '../lib/temps';
 import { loadLine } from '../lib/data';
@@ -20,28 +20,22 @@ import { useHorloge } from '../pn/horloge';
 import { FeuilleDepeche } from './Depeche';
 import {
   ajouterEvenement,
-  avancementLam,
-  cocherGesteTtx,
-  cocherLam,
-  demarrerTtx,
-  depecheDe,
-  depecheTtx,
+  compterTtx,
   enregistrerMissionLam,
+  etatMissionLam,
+  evenementsLam,
   heure,
   journalTexteLam,
   missionLamParId,
   noterDepeche,
+  noterHeureLam,
   numerosUtilises,
   OUTIL_S9,
-  passageTtx,
-  phasesLam,
   supprimerMissionLam,
-  terminerTtx,
   titreMissionLam,
   ttxPossible,
   TYPE_MISSION,
   useMissionsLam,
-  type EtapeLam,
   type Interlocuteur,
   type MissionLam,
 } from './mission';
@@ -78,7 +72,7 @@ const SITUATIONS: { id: string; titre: string; icon: 'flag' | 'arrow' | 'tracks'
   },
 ];
 
-type FeuilleOuverte = null | 'plus' | 'note' | 'pdf' | { k: 'depeche'; etape?: EtapeLam } | { k: 'situation'; id: string };
+type FeuilleOuverte = null | 'plus' | 'note' | 'pdf' | 'debut' | 'fin' | { k: 'depeche' } | { k: 'situation'; id: string };
 
 export function MissionLamScreen(p: { id: string; hidden?: boolean; ctx: Ctx }) {
   const m = useMissionsLam().find((x) => x.id === p.id) ?? null;
@@ -93,21 +87,13 @@ export function MissionLamScreen(p: { id: string; hidden?: boolean; ctx: Ctx }) 
     );
   }
   const save = (next: MissionLam) => enregistrerMissionLam(next);
-  const av = avancementLam(m);
-  const debut = m.journal.length ? Math.min(...m.journal.map((e) => e.t)) : null;
   const avecDefaut: Interlocuteur = m.depeches.at(-1)?.avec ?? (m.type === 's9' ? 'RPTx' : 'CCh');
   const h = (t: number) => heureDans(t, m.date);
-  const faire = (e: EtapeLam, fait = true) => {
-    if (fait && e.depeche) setFeuille({ k: 'depeche', etape: e });
-    // Décocher une étape faite : on demande ; l'heure et la dépêche restent, marquées annulées.
-    else if (!fait && m.faits[e.id] && !confirmerAnnulation(e.texte, h(m.faits[e.id]))) return;
-    else save(cocherLam(m, e, fait));
-  };
   const partager = () =>
     void partagerTexte(`Journal · ${titreMissionLam(m)}`, journalTexteLam(m)).then((r) =>
       p.ctx.onToast(r === 'partage' ? 'Journal envoyé.' : r === 'copie' ? 'Journal copié : colle-le dans un message.' : 'Envoi annulé.'),
     );
-  const prochaine = av.prochaine;
+  const evts = evenementsLam(m);
   const situation = feuille && typeof feuille === 'object' && feuille.k === 'situation' ? SITUATIONS.find((s) => s.id === feuille.id) : null;
 
   return (
@@ -145,78 +131,73 @@ export function MissionLamScreen(p: { id: string; hidden?: boolean; ctx: Ctx }) 
     >
       <section className="ds-hero" aria-label="Où en est la mission">
         <div className="ds-hero-top">
-          <span className="ds-tag">{m.fin ? `Terminée à ${h(m.fin)}` : debut ? `En cours depuis ${duree(now - debut)}` : 'Pas commencée'}</span>
-          <span className={`ds-status ${m.fin ? 'ok' : 'todo'}`}>
-            {av.faites}/{av.total}
-          </span>
+          <span className="ds-tag">{etatMissionLam(m, now)}</span>
+          <span className={`ds-status ${m.fin ? 'ok' : 'todo'}`}>{m.fin ? 'Terminée' : m.debut ? 'En cours' : 'À commencer'}</span>
         </div>
-        <div className="ds-meter" aria-hidden="true">
-          <i style={{ width: `${(av.faites / Math.max(1, av.total)) * 100}%` }} />
-        </div>
-        {av.pendant && m.type === 'lam' && (
-          <div className="ds-pendant">
-            <p className="ds-pendant-titre">LAM en voie depuis {heure(m.faits['mev'] ?? now)}</p>
-            <p className="ds-hint" style={{ margin: '0 0 8px' }}>
-              Mode chantier : 30 km/h au plus, klaxon à chaque démarrage, 100 m avec le mobile qui précède. Aucun SAM franchi.
-            </p>
-            <div className="ds-situations">
-              {SITUATIONS.map((s) => (
-                <button key={s.id} className="ds-situation" onClick={() => setFeuille({ k: 'situation', id: s.id })}>
-                  <Icon name={s.icon} size={20} />
-                  {s.titre}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-        {av.pendant && m.type === 's9' && (
-          <div className="ds-pendant">
-            <p className="ds-pendant-titre">
-              Bouclage en place depuis {heure(m.faits['confirme-pose'] ?? now)}
-              {m.ttx ? ` · ${m.ttx} TTx` : ''}
-            </p>
-            {m.enCours && (
-              <button className="ds-btn primary wide" onClick={() => p.ctx.open({ k: 'lam-ttx', id: m.id })}>
-                Reprendre : passage d’un train travaux
-              </button>
-            )}
-            <div className="ds-pendant-btns">
-              {ttxPossible(m) && (
-                <button
-                  className="ds-btn big"
-                  onClick={() => {
-                    save(demarrerTtx(m));
-                    p.ctx.open({ k: 'lam-ttx', id: m.id });
-                  }}
-                >
-                  <Icon name="train" size={22} />
-                  Un train travaux doit passer
-                </button>
-              )}
-              <button className="ds-btn big" onClick={() => setFeuille({ k: 'depeche' })}>
-                <Icon name="message" size={22} />
-                Noter une dépêche
-              </button>
-            </div>
-          </div>
-        )}
-        {prochaine ? (
-          <div className={`ds-next ${av.pendant ? 'quiet' : ''}`}>
-            <span className="ds-tag">
-              {av.pendant ? (m.type === 'lam' ? 'Quand le travail est fini' : 'Au retrait du bouclage') : 'À faire maintenant'} · {prochaine.phase.titre}
-            </span>
-            <h2 className="ds-next-texte">{prochaine.texte}</h2>
-            {prochaine.aide && <p className="ds-next-aide">{prochaine.aide}</p>}
-            {prochaine.id === 'dsh-lieu' && (
-              <button className="ds-btn text" onClick={() => p.ctx.open({ k: 'lam-dsh' })}>
-                Contrôler avec le GPS
-              </button>
-            )}
-            <button className={`ds-btn ${av.pendant ? 'dark' : 'primary'} big wide`} style={{ marginTop: 14 }} onClick={() => (vibrer(), faire(prochaine))}>
-              <Icon name={prochaine.depeche ? 'message' : 'check'} size={22} />
-              {prochaine.depeche ? 'Noter la dépêche' : `Fait à ${heure(now)}`}
+        {!m.debut ? (
+          <div className="ds-next">
+            <h2 className="ds-next-texte">Prêt à commencer ?</h2>
+            <p className="ds-next-aide">Touche au début de ta mission : l’heure est notée. Tu noteras la fin de la même façon.</p>
+            <button className="ds-btn primary big wide" style={{ marginTop: 14 }} onClick={() => (vibrer(), save(noterHeureLam(m, 'debut', Date.now())))}>
+              <Icon name="clock" size={22} />
+              Début de mission
             </button>
           </div>
+        ) : !m.fin ? (
+          <>
+            <div className="ds-pendant">
+              <p className="ds-pendant-titre">Pendant la mission</p>
+              {m.type === 'lam' ? (
+                <>
+                  <p className="ds-hint" style={{ margin: '0 0 8px' }}>
+                    Mode chantier : 30 km/h au plus, klaxon à chaque démarrage, 100 m avec le mobile qui précède. Aucun SAM franchi.
+                  </p>
+                  <div className="ds-situations">
+                    {SITUATIONS.map((s) => (
+                      <button key={s.id} className="ds-situation" onClick={() => setFeuille({ k: 'situation', id: s.id })}>
+                        <Icon name={s.icon} size={20} />
+                        {s.titre}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                ttxPossible(m) && (
+                  <div className="cr-trains pn-compteur" role="group" aria-label="Trains travaux passés">
+                    <span className="cr-compte">
+                      Trains travaux passés : <b>{m.ttx}</b>
+                    </span>
+                    <button className="ds-btn" disabled={!m.ttx} onClick={() => save(compterTtx(m, -1))} aria-label="Retirer un train travaux">
+                      −
+                    </button>
+                    <button className="ds-btn" onClick={() => (vibrer(), save(compterTtx(m, 1)))} aria-label="Un train travaux de plus">
+                      +1
+                    </button>
+                  </div>
+                )
+              )}
+              <div className="ds-pendant-btns">
+                <button className="ds-btn big" onClick={() => setFeuille({ k: 'depeche' })}>
+                  <Icon name="message" size={22} />
+                  Noter une dépêche
+                </button>
+              </div>
+              {m.type === 's9' && m.outils.includes('dsh') && (
+                <button className="ds-btn text" onClick={() => p.ctx.open({ k: 'lam-dsh' })}>
+                  Contrôler la pose du DSh avec le GPS
+                </button>
+              )}
+            </div>
+            <div className="ds-next quiet">
+              <p className="ds-next-aide" style={{ marginTop: 0 }}>
+                En mission depuis {h(m.debut)}. {m.type === 'lam' ? 'LAM hors voie et stationné, consigne restituée' : 'Bouclage retiré et retrait confirmé'} : note la fin.
+              </p>
+              <button className="ds-btn dark big wide" style={{ marginTop: 14 }} onClick={() => (vibrer(), save(noterHeureLam(m, 'fin', Date.now())))}>
+                <Icon name="check" size={22} />
+                Fin de mission
+              </button>
+            </div>
+          </>
         ) : (
           <div className="ds-next">
             <h2 className="ds-next-texte">Mission terminée</h2>
@@ -229,28 +210,27 @@ export function MissionLamScreen(p: { id: string; hidden?: boolean; ctx: Ctx }) 
         {m.fin && <LigneCloturer ctx={p.ctx} type="lam" id={m.id} />}
       </div>
 
-      {phasesLam(m).map((ph) => (
-        <Section key={ph.id} title={`${ph.titre}${ph.lieu ? ` · ${ph.lieu}` : ''}`}>
-          {ph.etapes.map((e) => {
-            const t = m.faits[e.id];
-            const d = depecheDe(m, e.id);
-            return (
-              <label key={e.id} className={`ds-row ds-check ${t ? 'on' : ''}`}>
-                <input type="checkbox" checked={!!t} onChange={(ev) => faire(e, ev.target.checked)} />
-                <span className="ds-row-txt">
-                  <b>{e.texte}</b>
-                  {(t || e.depeche) && (
-                    <small>
-                      {t ? `Fait à ${h(t)}` : 'Par dépêche'}
-                      {d ? ` · ${d.avec}${d.recu ? ` · reçu ${d.recu}` : ''}${d.donne ? ` · donné ${d.donne}` : ''}` : ''}
-                    </small>
-                  )}
-                </span>
-              </label>
-            );
-          })}
-        </Section>
-      ))}
+      <Section title="Heures de la mission">
+        <Ligne
+          icon={m.debut ? 'check' : 'clock'}
+          badgeClass={m.debut ? 'brand' : ''}
+          title="Début de mission"
+          end={m.debut ? h(m.debut) : '—'}
+          endClass={m.debut ? 'ok' : ''}
+          onClick={() => setFeuille('debut')}
+          label={`Début de mission : ${m.debut ? `noté à ${h(m.debut)}, modifier` : 'noter une heure'}`}
+        />
+        <Ligne
+          icon={m.fin ? 'check' : 'clock'}
+          badgeClass={m.fin ? 'brand' : ''}
+          title="Fin de mission"
+          sub={m.debut && m.fin && m.fin >= m.debut ? `Durée : ${duree(m.fin - m.debut)}` : undefined}
+          end={m.fin ? h(m.fin) : '—'}
+          endClass={m.fin ? 'ok' : ''}
+          onClick={() => setFeuille('fin')}
+          label={`Fin de mission : ${m.fin ? `notée à ${h(m.fin)}, modifier` : 'noter une heure'}`}
+        />
+      </Section>
 
       <Section
         title={`Carnet de dépêches · ${m.depeches.length}`}
@@ -300,7 +280,7 @@ export function MissionLamScreen(p: { id: string; hidden?: boolean; ctx: Ctx }) 
       </Section>
 
       <Section
-        title={`Journal · ${m.journal.length}`}
+        title={`Journal · ${evts.length}`}
         action={
           <button className="ds-btn text" onClick={() => setFeuille('note')}>
             <Icon name="plus" size={18} />
@@ -308,27 +288,20 @@ export function MissionLamScreen(p: { id: string; hidden?: boolean; ctx: Ctx }) 
           </button>
         }
       >
-        {m.journal.length ? (
-          [...m.journal]
-            .sort((a, b) => b.t - a.t)
-            .map((e) => (
-              <div key={e.id} className={`ds-row ds-journal ${e.annule ? 'annule' : ''}`}>
-                <span className="ds-journal-h">{h(e.t)}</span>
-                <span className="ds-row-txt">
-                  <b>{e.texte}</b>
-                  {(e.note || e.annule) && (
-                    <small>
-                      {e.note ?? ''}
-                      {e.annule ? `${e.note ? ' · ' : ''}Annulée à ${h(e.annule)}` : ''}
-                    </small>
-                  )}
-                </span>
-              </div>
-            ))
+        {evts.length ? (
+          [...evts].reverse().map((e) => (
+            <div key={e.id} className="ds-row ds-journal">
+              <span className="ds-journal-h">{h(e.t)}</span>
+              <span className="ds-row-txt">
+                <b>{e.texte}</b>
+                {e.note && <small>{e.note}</small>}
+              </span>
+            </div>
+          ))
         ) : (
           <div className="ds-row">
             <span className="ds-row-txt">
-              <small>Chaque étape faite s’inscrit ici avec son heure.</small>
+              <small>Dépêches, notes, situations et urgences s’inscrivent ici.</small>
             </span>
           </div>
         )}
@@ -358,12 +331,12 @@ export function MissionLamScreen(p: { id: string; hidden?: boolean; ctx: Ctx }) 
 
       {feuille && typeof feuille === 'object' && feuille.k === 'depeche' && (
         <FeuilleDepeche
-          objet={feuille.etape?.texte ?? ''}
+          objet=''
           avec={avecDefaut}
           utilises={numerosUtilises(m)}
           onClose={() => setFeuille(null)}
           onSave={(d) => {
-            save(noterDepeche(m, d, feuille.etape));
+            save(noterDepeche(m, d));
             setFeuille(null);
             p.ctx.onToast(`Dépêche notée${d.donne ? ` : tu as donné le ${d.donne}` : ''}.`);
           }}
@@ -422,6 +395,18 @@ export function MissionLamScreen(p: { id: string; hidden?: boolean; ctx: Ctx }) 
           </button>
         </Feuille>
       )}
+      {(feuille === 'debut' || feuille === 'fin') && (
+        <FeuilleHeure
+          titre={feuille === 'debut' ? 'Début de mission' : 'Fin de mission'}
+          t={feuille === 'debut' ? m.debut : m.fin}
+          reference={feuille === 'debut' ? m.fin : m.debut}
+          onClose={() => setFeuille(null)}
+          onSave={(t) => {
+            save(noterHeureLam(m, feuille, t));
+            setFeuille(null);
+          }}
+        />
+      )}
       {feuille === 'plus' && (
         <Feuille title={titreMissionLam(m)} onClose={() => setFeuille(null)}>
           {m.lieu.ligne && m.lieu.pk !== null && (
@@ -463,90 +448,6 @@ export function MissionLamScreen(p: { id: string; hidden?: boolean; ctx: Ctx }) 
   );
 }
 
-/** Passage d'un train travaux (AP S9) : retrait momentané puis remise, dans l'ordre, avec les dépêches. */
-export function TtxScreen(p: { id: string; hidden?: boolean; ctx: Ctx }) {
-  const m = useMissionsLam().find((x) => x.id === p.id) ?? null;
-  const [depeche, setDepeche] = useState<EtapeLam | null>(null);
-  if (!m) return null;
-  const etapes = passageTtx(m);
-  const ec = m.enCours ?? { debut: 0, faits: {} as Record<string, number> };
-  const prochaine = etapes.find((e) => !ec.faits[e.id]) ?? null;
-  const fini = !prochaine;
-  const terminer = () => {
-    const r = terminerTtx(m);
-    enregistrerMissionLam(r.m);
-    p.ctx.back();
-    p.ctx.onToast(`${r.texte} : noté au journal.`);
-  };
-  return (
-    <Ecran
-      label="Passage d’un train travaux"
-      hidden={p.hidden}
-      onBack={p.ctx.back}
-      backIcon="close"
-      title={
-        <>
-          Passage d’un train travaux · n° {m.ttx + 1}
-          <small>{titreMissionLam(m)}</small>
-        </>
-      }
-      actionsCol
-      actions={
-        <>
-          <button className="ds-btn primary big" disabled={!fini} onClick={terminer}>
-            {fini ? 'Terminé : noter au journal' : `Encore ${etapes.filter((e) => !ec.faits[e.id]).length} étape(s)`}
-          </button>
-          <button
-            className="ds-btn text"
-            onClick={() => {
-              enregistrerMissionLam({ ...m, enCours: null });
-              p.ctx.back();
-            }}
-          >
-            Annuler ce passage
-          </button>
-        </>
-      }
-    >
-      <p className="ds-q-help">Retrait : pinces, pétard, SAM, puis dépêche. Remise : SAM, pétard, pinces, puis dépêche. Touche chaque geste quand il est fait.</p>
-      <div className="ds-list">
-        {etapes.map((e, k) => {
-          const t = ec.faits[e.id];
-          const actuelle = prochaine?.id === e.id;
-          return (
-            <label key={e.id} className={`ds-row ds-check ds-step ${t ? 'on' : ''} ${actuelle ? 'now' : ''}`}>
-              <span className="ds-step-n" aria-hidden="true">
-                {t ? <Icon name="check" size={16} /> : k + 1}
-              </span>
-              <input
-                type="checkbox"
-                checked={!!t}
-                onChange={(ev) => (ev.target.checked && e.depeche ? setDepeche(e) : enregistrerMissionLam(cocherGesteTtx(m, e.id, ev.target.checked)))}
-              />
-              <span className="ds-row-txt">
-                <b>{e.texte}</b>
-                {(t || e.depeche) && <small>{t ? `Fait à ${heure(t)}` : 'Par dépêche'}</small>}
-              </span>
-            </label>
-          );
-        })}
-      </div>
-      {depeche && (
-        <FeuilleDepeche
-          objet={`TTx n° ${m.ttx + 1} : ${depeche.texte.charAt(0).toLowerCase()}${depeche.texte.slice(1)}`}
-          avec={m.depeches.at(-1)?.avec ?? 'RPTx'}
-          utilises={numerosUtilises(m)}
-          onClose={() => setDepeche(null)}
-          onSave={(d) => {
-            enregistrerMissionLam(depecheTtx(m, d, depeche.id));
-            setDepeche(null);
-          }}
-        />
-      )}
-    </Ecran>
-  );
-}
-
 /** Toutes les missions LAM / S9 gardées sur le téléphone. */
 export function MissionsLamScreen(p: { hidden?: boolean; ctx: Ctx; onNew: () => void }) {
   const list = useMissionsLam();
@@ -571,21 +472,18 @@ export function MissionsLamScreen(p: { hidden?: boolean; ctx: Ctx; onNew: () => 
 export function ListeMissionsLam({ list, ctx }: { list: MissionLam[]; ctx: Ctx }) {
   return (
     <div className="ds-list">
-      {list.map((m) => {
-        const av = avancementLam(m);
-        return (
-          <Ligne
-            key={m.id}
-            icon={m.type === 'lam' ? 'train' : 'tool'}
-            badgeClass="brand"
-            title={titreMissionLam(m)}
-            sub={`${m.date.split('-').reverse().join('/')} · ${TYPE_MISSION[m.type]}`}
-            end={<span className={`ds-status ${m.fin ? 'ok' : 'todo'}`}>{m.fin ? 'Terminée' : `${av.faites}/${av.total}`}</span>}
-            onClick={() => ctx.open({ k: 'lam-mission', id: m.id })}
-            label={`Ouvrir ${titreMissionLam(m)}`}
-          />
-        );
-      })}
+      {list.map((m) => (
+        <Ligne
+          key={m.id}
+          icon={m.type === 'lam' ? 'train' : 'tool'}
+          badgeClass="brand"
+          title={titreMissionLam(m)}
+          sub={`${m.date.split('-').reverse().join('/')} · ${TYPE_MISSION[m.type]}`}
+          end={<span className={`ds-status ${m.fin ? 'ok' : 'todo'}`}>{m.fin ? 'Terminée' : m.debut ? 'En cours' : 'À commencer'}</span>}
+          onClick={() => ctx.open({ k: 'lam-mission', id: m.id })}
+          label={`Ouvrir ${titreMissionLam(m)}`}
+        />
+      ))}
     </div>
   );
 }

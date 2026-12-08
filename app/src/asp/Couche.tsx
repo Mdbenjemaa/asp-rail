@@ -19,7 +19,7 @@ import { useActivite } from './activite';
 import { MEMO_PN } from '../pn/memo';
 import { ControleDsh } from '../lam/ControleDsh';
 import { MEMO_LAM } from '../lam/memo';
-import { MissionLamScreen, MissionsLamScreen, TtxScreen } from '../lam/MissionLamScreen';
+import { MissionLamScreen, MissionsLamScreen } from '../lam/MissionLamScreen';
 import { NouvelleMissionLam } from '../lam/NouvelleMissionLam';
 import { EXERCICES_LAM } from '../lam/ordre';
 import { Urgences } from '../lam/Urgences';
@@ -112,8 +112,6 @@ export function Couche(p: {
             return <NouvelleMissionLam key={key} id={v.id} etape={v.etape} seule={v.seule} hidden={hidden} ctx={ctx} />;
           case 'lam-mission':
             return <MissionLamScreen key={key} id={v.id} hidden={hidden} ctx={ctx} />;
-          case 'lam-ttx':
-            return <TtxScreen key={key} id={v.id} hidden={hidden} ctx={ctx} />;
           case 'lam-urgences':
             return <Urgences key={key} ctx={ctx} missionId={v.id} hidden={hidden} />;
           case 'lam-ordre':

@@ -33,7 +33,6 @@ export type Vue =
   | { k: 'pn-missions' }
   | { k: 'lam-nouvelle'; id: string; etape?: EtapeLam; seule?: boolean }
   | { k: 'lam-mission'; id: string }
-  | { k: 'lam-ttx'; id: string }
   | { k: 'lam-urgences'; id?: string }
   | { k: 'lam-ordre' }
   | { k: 'lam-missions' }

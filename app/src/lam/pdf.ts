@@ -1,22 +1,20 @@
 /**
- * Journal de mission AP LAM ou AP S9 en PDF : la mission, le plan de situation, les étapes par phase, le carnet de
- * dépêches (n° reçu, n° donné), les événements et les signatures. Chargé seulement à l'export.
+ * Journal de mission AP LAM ou AP S9 en PDF : la mission, son début et sa fin (les seules heures notées), le plan de
+ * situation, le carnet de dépêches (n° reçu, n° donné), les événements et les signatures. Chargé seulement à l'export.
  */
 import type { LineDoc } from '../lib/data';
 import { fmtLine, fmtPk } from '../lib/format';
-import { creerPdf, groupe, ligneGrise, nomPdf, type InfoExport } from '../lib/pdfKit';
+import { creerPdf, nomPdf, type InfoExport } from '../lib/pdfKit';
 import { planSituation } from '../lib/plan';
 import { dateFr, dateHeure, duree, heureDans } from '../lib/temps';
-import { avancementLam, depecheDe, OUTIL_S9, phasesLam, titreMissionLam, TYPE_MISSION, type MissionLam } from './mission';
+import { evenementsLam, OUTIL_S9, titreMissionLam, TYPE_MISSION, type MissionLam } from './mission';
 
 const TYPE_EVT = { etape: 'Étape', depeche: 'Dépêche', note: 'Note', passage: 'Passage TTx', urgence: 'Urgence / aléa', situation: 'En voie', annulation: 'Annulation' } as const;
 
 
 export function journalLamPdf(m: MissionLam, info: InfoExport, doc: LineDoc | null): File {
-  const av = avancementLam(m);
   const titre = titreMissionLam(m);
   const h = (t: number) => heureDans(t, m.date);
-  const debut = m.journal.length ? Math.min(...m.journal.map((e) => e.t)) : null;
   const lieu = [m.lieu.pk !== null ? `PK ${fmtPk(m.lieu.pk)}` : null, m.lieu.voie ? `voie ${m.lieu.voie}` : null, m.lieu.lieu || null].filter(Boolean).join(' · ');
   const k = creerPdf({
     titre: `Journal de mission ${TYPE_MISSION[m.type]}`,
@@ -44,12 +42,9 @@ export function journalLamPdf(m: MissionLam, info: InfoExport, doc: LineDoc | nu
     [m.type === 'lam' ? 'Consigne LAM' : 'Fiche de travail', m.consigne || '—'],
     ['Chef de chantier (CCh)', m.cch || '—'],
     ['RPTx', m.rptx || '—'],
-    [
-      'Déroulement',
-      m.fin
-        ? `Terminée à ${h(m.fin)}${debut ? ` · début ${h(debut)} · durée ${duree(m.fin - debut)}` : ''}`
-        : `En cours : ${av.faites} étape(s) sur ${av.total}${debut ? ` · début ${h(debut)}` : ''}`,
-    ],
+    ['Début de mission', m.debut ? h(m.debut) : 'Non noté'],
+    ['Fin de mission', m.fin ? h(m.fin) : 'Non notée'],
+    ...(m.debut && m.fin && m.fin >= m.debut ? ([['Durée', duree(m.fin - m.debut)]] as [string, string][]) : []),
     ['Dépêches', `${m.depeches.length}${m.type === 's9' ? ` · ${m.ttx} train(s) travaux passé(s)` : ''}`],
   ]);
 
@@ -61,22 +56,6 @@ export function journalLamPdf(m: MissionLam, info: InfoExport, doc: LineDoc | nu
       k.plan(p, { ligne: fmtLine(m.lieu.ligne), pk: m.lieu.pk });
     }
   }
-
-  k.titre('Les étapes');
-  const body = phasesLam(m).flatMap((ph) => [
-    groupe(`${ph.titre}${ph.lieu ? ` · ${ph.lieu}` : ''}`, 3),
-    ...ph.etapes.map((e) => {
-      const t = m.faits[e.id];
-      const d = depecheDe(m, e.id);
-      const cells = [
-        t ? h(t) : '—',
-        e.texte,
-        d ? `${d.avec}${d.recu ? ` · reçu ${d.recu}` : ''}${d.donne ? ` · donné ${d.donne}` : ''}` : e.depeche ? 'Par dépêche' : '',
-      ];
-      return t ? cells : ligneGrise(cells);
-    }),
-  ]);
-  k.table(['Heure', 'Étape', 'Dépêche'], body, { widths: { 0: 16, 2: 44 } });
 
   k.titre('Carnet de dépêches');
   if (m.depeches.length) {
@@ -91,7 +70,7 @@ export function journalLamPdf(m: MissionLam, info: InfoExport, doc: LineDoc | nu
     k.note('Aucune dépêche notée.', { taille: 9 });
   }
 
-  const evts = [...m.journal].filter((e) => e.type !== 'etape' && e.type !== 'depeche').sort((a, b) => a.t - b.t);
+  const evts = evenementsLam(m).filter((e) => e.type !== 'depeche');
   if (evts.length) {
     k.titre('Événements');
     k.table(
