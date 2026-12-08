@@ -183,8 +183,8 @@ export function MissionLamScreen(p: { id: string; hidden?: boolean; ctx: Ctx }) 
                 </button>
               </div>
               {m.type === 's9' && m.outils.includes('dsh') && (
-                <button className="ds-btn text" onClick={() => p.ctx.open({ k: 'lam-dsh' })}>
-                  Contrôler la pose du DSh avec le GPS
+                <button className="ds-btn text" style={{ whiteSpace: 'normal', textAlign: 'left' }} onClick={() => p.ctx.open({ k: 'lam-dsh' })}>
+                  Contrôler la pose du DSh au GPS
                 </button>
               )}
             </div>
