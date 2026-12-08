@@ -9,7 +9,7 @@ import { annonceurParSens } from '../asp/dispositif';
 import { journalLamPdf } from '../lam/pdf';
 import { cocherLam, noterDepeche, nouvelleMissionLam, toutesEtapesLam } from '../lam/mission';
 import { journalPnPdf } from '../pn/pdf';
-import { cocher, nouvelleMission, toutesEtapes } from '../pn/mission';
+import { ajouterNote, noterHeure, nouvelleMission } from '../pn/mission';
 import type { LineDoc } from './data';
 import { nomPdf, pdfText, type InfoExport } from './pdfKit';
 import { planSituation, rayonPour } from './plan';
@@ -60,17 +60,19 @@ describe('PDF', () => {
     expect(pdfText('Rouge → fermé, ≥ 3')).toBe('Rouge -> fermé, >= 3');
   });
 
-  it('journal de mission PN : créé le, agent, plan, étapes, signatures', async () => {
+  it('journal de mission PN : créé le, agent, plan, début et fin, notes, signatures ; pas d’étapes', async () => {
     let m = nouvelleMission({ date: '2026-11-25', cch: 'M. Durand' });
     m = { ...m, pn: { ...m.pn, numero: '26', ligne: '830000', ligneNom: 'Paris-Lyon à Marseille', pk: 47.403, lieu: 'VC · La Rochette' } };
-    for (const e of toutesEtapes(m).slice(0, 6)) m = cocher(m, e, true, e.depeche ? '12' : undefined);
+    m = noterHeure(noterHeure(m, 'debut', new Date(2026, 10, 25, 21, 40).getTime()), 'fin', new Date(2026, 10, 26, 5, 5).getTime());
+    m = ajouterNote(m, 'Barriere lente cote route');
     const f = journalPnPdf(m, info, doc);
     expect(f.name).toBe('Journal-PN-PN26-2026-11-25-1025.pdf');
     expect(f.type).toBe('application/pdf');
     const t = await contenu(f);
     expect(t.startsWith('%PDF-')).toBe(true);
-    for (const x of ['Journal de mission PN', 'Plan de situation', 'Les ', 'Signatures', 'Moo Test', '25/11/2026', 'M. Durand', 'Ouvrir dans une carte', '/Subtype /Image'])
+    for (const x of ['Journal de mission PN', 'Plan de situation', 'but de mission', 'Fin de mission', '21:40', '05:05', '7 h 25', 'Barriere lente', 'Signatures', 'Moo Test', '25/11/2026', 'M. Durand', 'Ouvrir dans une carte', '/Subtype /Image'])
       expect(t, x).toContain(x);
+    expect(t).not.toContain('(Les ');
   });
 
   it('journal AP S9 : carnet de dépêches avec les numéros', async () => {

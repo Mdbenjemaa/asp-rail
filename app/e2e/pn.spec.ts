@@ -1,4 +1,4 @@
-import type { Locator, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { EXERCICES_ORDRE } from '../src/pn/ordre';
 import { changerMission, choisirMission, exporterPdf, expect, fakeShare, openApp, pointAtPk, shot, test } from './helpers';
 
@@ -8,21 +8,7 @@ test.describe.configure({ mode: 'parallel' });
 const PRES_PN26 = pointAtPk('830000', 47.2);
 const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation principale' });
 
-/** Coche les étapes « Fait à … » une à une jusqu'à ce que `stop` soit visible ; numérote les dépêches demandées. */
-async function avancer(ecran: Locator, stop: Locator, depeches: string[]) {
-  for (let k = 0; k < 30 && !(await stop.isVisible()); k++) {
-    const champ = ecran.getByLabel('N° de dépêche (facultatif)');
-    if (await champ.isVisible()) {
-      const d = String(12 + depeches.length);
-      await champ.fill(d);
-      depeches.push(d);
-    }
-    await ecran.getByRole('button', { name: /^Fait à \d{2}:\d{2}$/ }).click();
-  }
-  await expect(stop).toBeVisible();
-}
-
-test('activité PN : bascule sur l’accueil, PN le plus proche en direct, mission pas à pas, mobile travaux, dérangement et journal', async ({ page }) => {
+test('activité PN : bascule sur l’accueil, PN le plus proche en direct, début et fin de mission, passages, dérangement et journal', async ({ page }) => {
   // Long parcours (près de 50 s) : plus de temps quand la machine est chargée.
   test.slow();
   await fakeShare(page);
@@ -54,29 +40,23 @@ test('activité PN : bascule sur l’accueil, PN le plus proche en direct, missi
   await assistant.getByRole('button', { name: 'Continuer' }).click();
   await assistant.getByRole('button', { name: 'Commencer la mission' }).click();
 
-  // La mission : l'étape à faire, en grand ; chaque étape faite va au journal avec son heure.
+  // La mission : pas d'étapes à cocher, seulement le début et la fin, notés d'un toucher.
   const mission = page.getByRole('dialog', { name: 'Mission PN · PN 26 · ligne 830 000' });
-  await expect(mission.getByRole('heading', { name: /briefing sécurité/ })).toBeVisible();
+  await expect(mission.locator('.ds-check')).toHaveCount(0);
+  await expect(mission.getByRole('button', { name: /^Fait à/ })).toHaveCount(0);
+  await expect(mission.locator('.ds-hero .ds-status')).toHaveText('À commencer');
   await shot(page, '22-mission-pn');
-  const depeches: string[] = [];
-  await avancer(mission, mission.getByRole('button', { name: 'Un mobile travaux arrive' }), depeches);
-  expect(depeches.length).toBeGreaterThanOrEqual(1);
-  await expect(mission.getByText(/^PN repris en travaux depuis \d{2}:\d{2}$/)).toBeVisible();
-  await expect(mission.locator('.ds-journal').getByText(`Dépêche ${depeches[0]}`, { exact: true })).toBeVisible();
-  await shot(page, '23-mission-pn-pendant');
+  await mission.getByRole('button', { name: 'Début de mission', exact: true }).click();
+  await expect(mission.locator('.ds-hero .ds-tag')).toHaveText(/^En cours depuis/);
+  await expect(mission.getByRole('button', { name: /^Début de mission : noté à \d{2}:\d{2}/ })).toBeVisible();
 
-  // Un mobile travaux arrive : les gestes dans l'ordre, puis noté au journal.
-  await mission.getByRole('button', { name: 'Un mobile travaux arrive' }).click();
-  const mobile = page.getByRole('dialog', { name: 'Arrivée d’un mobile travaux' });
-  const gestes = mobile.locator('label.ds-step');
-  const n = await gestes.count();
-  expect(n).toBeGreaterThanOrEqual(8);
-  await expect(mobile.getByRole('button', { name: /^Encore \d+ étape\(s\)$/ })).toBeDisabled();
-  for (let k = 0; k < n; k++) await gestes.nth(k).click();
-  await shot(page, '24-mobile-travaux');
-  await mobile.getByRole('button', { name: 'Terminé : noter au journal' }).click();
-  await expect(page.getByText(/Passage du mobile travaux n° 1 \(de \d{2}:\d{2} à \d{2}:\d{2}\) : noté au journal\./)).toBeVisible();
-  await expect(mission.getByText(/· 1 mobile, 0 LAM$/)).toBeVisible();
+  // Passages comptés d'un toucher, et corrigés.
+  const mobiles = mission.getByRole('group', { name: 'Mobiles travaux passés' });
+  await mobiles.getByRole('button', { name: 'Un mobile travaux de plus' }).click();
+  await mobiles.getByRole('button', { name: 'Un mobile travaux de plus' }).click();
+  await mobiles.getByRole('button', { name: 'Retirer un mobile travaux' }).click();
+  await expect(mobiles.locator('.cr-compte')).toHaveText('Mobiles travaux passés : 1');
+  await shot(page, '23-mission-pn-pendant');
 
   // Un PN ne marche pas : deux questions, la conduite à tenir, noté au journal.
   await mission.getByRole('button', { name: 'Dérangement' }).click();
@@ -89,18 +69,19 @@ test('activité PN : bascule sur l’accueil, PN le plus proche en direct, missi
   await diag.getByRole('button', { name: 'Retour' }).click();
   await expect(mission.getByText('Dérangement constaté : raté de fermeture (un ou plusieurs feux rouges éteints)')).toBeVisible();
 
-  // Fin des travaux jusqu'à l'ARF, puis le journal partagé.
-  await avancer(mission, mission.getByRole('heading', { name: 'Mission terminée' }), depeches);
-  await expect(mission.getByText(/^Terminée à \d{2}:\d{2}/)).toBeVisible();
-  // Journal en PDF : créé le, agent, plan, étapes, événements, signature au doigt.
+  // Fin de mission d'un toucher, puis le journal partagé.
+  await mission.getByRole('button', { name: 'Fin de mission', exact: true }).click();
+  await expect(mission.getByRole('heading', { name: 'Mission terminée' })).toBeVisible();
+  await expect(mission.locator('.ds-hero .ds-tag')).toHaveText(/^Terminée à \d{2}:\d{2}/);
+  // Journal en PDF : créé le, agent, plan, début et fin, dérangement, signature au doigt.
   await mission.getByRole('button', { name: 'Journal', exact: true }).click();
   const pdf = await exporterPdf(page, { nom: 'Moo Test', signer: true });
   await expect(page.locator('.ds-snack')).toContainText('PDF envoyé');
   expect(pdf.name).toMatch(/^Journal-PN-PN26-\d{4}-\d{2}-\d{2}-\d{4}\.pdf$/);
   expect(pdf.plat).toMatch(/Créé le \d{2}\/\d{2}\/\d{4} à \d{2}:\d{2}/);
-  for (const x of ['Journal de mission PN', 'PN 26 · ligne 830 000', 'Agent : Moo Test', 'Plan de situation', 'Les étapes', 'Passage du mobile travaux n° 1', 'raté de fermeture', 'Signé sur le téléphone le'])
+  for (const x of ['Journal de mission PN', 'PN 26 · ligne 830 000', 'Agent : Moo Test', 'Plan de situation', 'Début de mission', 'Fin de mission', '1 mobile(s) travaux', 'raté de fermeture', 'Signé sur le téléphone le'])
     expect(pdf.plat, x).toContain(x);
-  for (const d of depeches) expect(pdf.plat).toContain(`Dépêche ${d}`);
+  expect(pdf.plat).not.toContain('Les étapes');
   expect(pdf.images).toBe(1);
   expect(pdf.taille, 'PDF léger').toBeLessThan(200_000);
   // Deuxième export : le nom et la signature sont gardés.
@@ -114,7 +95,8 @@ test('activité PN : bascule sur l’accueil, PN le plus proche en direct, missi
   await mission.getByRole('button', { name: 'Plus d’actions' }).click();
   await page.getByRole('dialog', { name: /^PN 26/ }).getByRole('button', { name: 'Journal en texte, par message' }).click();
   const texte = await page.evaluate(() => (window as unknown as { __partages: ShareData[] }).__partages.filter((x) => x.text).at(-1)!.text!);
-  expect(texte).toContain('Passage du mobile travaux n° 1');
+  expect(texte).toContain('Mobiles travaux passés : 1');
+  expect(texte).toMatch(/Fin de mission : \d{2}:\d{2}/);
 
   // Retour à l'accueil : l'activité et la mission restent sur le téléphone.
   await mission.getByRole('button', { name: 'Retour' }).click();
@@ -193,8 +175,11 @@ test('activité PN sur petit écran (320 × 568) : rien ne déborde', async ({ p
   expect(await deborde(), 'étape 4').toEqual({ sw: 320, bad: [] });
   await assistant.getByRole('button', { name: 'Commencer la mission' }).click();
   const mission = page.getByRole('dialog', { name: /^Mission PN/ });
-  await expect(mission.getByRole('button', { name: /^Fait à/ })).toBeVisible();
+  await expect(mission.getByRole('button', { name: 'Début de mission', exact: true })).toBeVisible();
   expect(await deborde(), 'mission').toEqual({ sw: 320, bad: [] });
+  await mission.getByRole('button', { name: 'Début de mission', exact: true }).click();
+  await expect(mission.getByRole('group', { name: 'Mobiles travaux passés' })).toBeVisible();
+  expect(await deborde(), 'mission en cours').toEqual({ sw: 320, bad: [] });
   await mission.getByRole('button', { name: 'Dérangement' }).click();
   await page.getByRole('dialog', { name: 'Dérangement' }).getByRole('radio', { name: /^Une barrière est cassée/ }).click();
   expect(await deborde(), 'dérangement').toEqual({ sw: 320, bad: [] });
@@ -206,7 +191,7 @@ test('activité PN sur petit écran (320 × 568) : rien ne déborde', async ({ p
   }
 });
 
-test('mission PN : une étape cochée par erreur s’annule sans effacer sa trace, et la dernière étape seule ne termine rien', async ({ page }) => {
+test('mission PN : heures corrigées à la main ou effacées, et journal PDF avec un nom en arabe', async ({ page }) => {
   await fakeShare(page);
   await openApp(page, { home: true, gps: PRES_PN26 });
   await changerMission(page, 'pn');
@@ -220,37 +205,26 @@ test('mission PN : une étape cochée par erreur s’annule sans effacer sa trac
   await assistant.getByRole('button', { name: 'Commencer la mission' }).click();
   const mission = page.getByRole('dialog', { name: 'Mission PN · PN 26 · ligne 830 000' });
 
-  // Première étape faite, puis décochée par erreur : on demande avant d'annuler.
-  await mission.getByRole('button', { name: /^Fait à \d{2}:\d{2}$/ }).click();
-  const etapes = mission.locator('label.ds-row.ds-check');
-  const premiere = etapes.first();
-  const texte = (await premiere.locator('b').innerText()).trim();
-  await expect(premiere.getByRole('checkbox')).toBeChecked();
-  page.once('dialog', (d) => void d.dismiss());
-  await premiere.getByRole('checkbox').click();
-  await expect(premiere.getByRole('checkbox')).toBeChecked();
+  // Début oublié : noté après coup, à l'heure tapée.
+  await mission.getByRole('button', { name: 'Début de mission : noter une heure' }).click();
+  const debut = page.getByRole('dialog', { name: 'Début de mission' });
+  await debut.getByLabel('Heure').fill('21:40');
+  await debut.getByRole('button', { name: 'Enregistrer 21:40' }).click();
+  await expect(mission.getByRole('button', { name: /^Début de mission : noté à 21:40/ })).toBeVisible();
 
-  page.once('dialog', (d) => {
-    expect(d.message()).toContain(`Annuler « ${texte} »`);
-    void d.accept();
-  });
-  await premiere.getByRole('checkbox').click();
-  await expect(premiere.getByRole('checkbox')).not.toBeChecked();
-  const journal = mission.locator('.ds-journal');
-  await expect(journal.filter({ hasText: `Annulé : ${texte}` })).toHaveCount(1);
-  await expect(mission.locator('.ds-journal.annule').filter({ hasText: texte })).toContainText(/Annulée à \d{2}:\d{2}/);
-
-  // La dernière étape cochée seule (ARF) : la mission n'est pas terminée pour autant.
-  await etapes.last().getByRole('checkbox').click();
-  await expect(etapes.last().getByRole('checkbox')).toBeChecked();
+  // Fin notée par erreur : effacée, la mission reprend.
+  await mission.getByRole('button', { name: 'Fin de mission', exact: true }).click();
+  await expect(mission.getByRole('heading', { name: 'Mission terminée' })).toBeVisible();
+  await mission.getByRole('button', { name: /^Fin de mission : notée à/ }).click();
+  await page.getByRole('dialog', { name: 'Fin de mission' }).getByRole('button', { name: 'Effacer cette heure' }).click();
   await expect(mission.getByRole('heading', { name: 'Mission terminée' })).toHaveCount(0);
-  await expect(mission.getByText(/^Terminée à/)).toHaveCount(0);
+  await expect(mission.getByRole('button', { name: 'Fin de mission', exact: true })).toBeVisible();
 
-  // Journal en PDF, avec un nom en arabe : l'annulation y figure et le nom est lisible.
+  // Journal en PDF, avec un nom en arabe : le début y figure et le nom est lisible.
   await mission.getByRole('button', { name: 'Journal', exact: true }).click();
   const pdf = await exporterPdf(page, { nom: 'محمد Moo' });
-  expect(pdf.plat).toContain('Annulation');
-  expect(pdf.plat).toContain(texte);
+  expect(pdf.plat).toContain('21:40');
+  expect(pdf.plat).toContain('Non notée');
   expect(pdf.plat).toMatch(/[؀-ۿﹰ-﻿]/);
   expect(pdf.plat).toContain('Moo');
 });

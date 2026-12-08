@@ -28,7 +28,6 @@ export type Vue =
   | { k: 'cas' }
   | { k: 'pn-nouvelle'; id: string; etape?: EtapePn; seule?: boolean }
   | { k: 'pn-mission'; id: string }
-  | { k: 'pn-procedure'; id: string; type: 'mobile' | 'lam' }
   | { k: 'pn-diagnostic'; id?: string }
   | { k: 'pn-ordre' }
   | { k: 'pn-missions' }

@@ -66,7 +66,7 @@ export async function installerDemo(): Promise<void> {
       contrat: 'DEMO-001',
       cch: 'CCh démo',
       rptx: 'RPTx démo',
-      faits: { briefing: now - 50 * 60_000 },
+      debut: now - 50 * 60_000,
     }),
   );
   enregistrerMissionLam(

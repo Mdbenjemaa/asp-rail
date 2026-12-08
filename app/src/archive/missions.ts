@@ -92,7 +92,7 @@ export function preparation(u: Une): Preparation {
       titre: titreMission(m),
       docId: m.id,
       defautNom: '',
-      intro: pasFinie ? 'La mission n’est pas terminée : les étapes non faites resteront à faire dans le dossier.' : 'Le dossier reprend tout le journal de la mission, avec le plan et les dépêches.',
+      intro: pasFinie ? 'La fin de mission n’est pas notée : elle restera « non notée » dans le dossier.' : 'Le dossier reprend la mission, son début et sa fin, le plan, les dérangements et les notes.',
       preparer: async () => {
         const [{ journalPnPdf }, ligne, photos] = await Promise.all([
           import('../pn/pdf'),

@@ -59,6 +59,7 @@ describe('ce que chacun partage', () => {
     expect(pn).toMatchObject({ titre: 'PN 26 · ligne 830 000', etat: 'Pas encore en poste', niveau: 'attente' });
     expect(pn.geo).toHaveLength(1);
     expect(pn.geo[0].properties).toEqual({ r: 'pn', label: 'PN 26' });
+    expect(donneesPn({ ...m, debut: t(21, 40) }, doc)).toMatchObject({ etat: 'En poste depuis 21:40', niveau: 'en-place' });
     expect(donneesPn({ ...m, fin: t(6, 0) }, doc)).toMatchObject({ etat: 'Mission finie à 06:00', niveau: 'fini' });
 
     const lam = donneesLam(nouvelleMissionLam({ type: 's9', bouclage: 'A3', outils: ['dsh'], date: '2026-11-27', lieu: { ligne: '830000', ligneNom: null, pk: 28.8, voie: '1', lieu: '' } }), doc);

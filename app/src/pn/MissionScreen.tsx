@@ -1,6 +1,6 @@
 /**
- * Mission PN en cours : l'étape suivante en grand avec un bouton « Fait » (l'heure est notée), les passages de
- * mobiles travaux et de LAM pendant les travaux, toutes les étapes par phase, et le journal à partager.
+ * Mission PN : le début et la fin de la mission notés d'un toucher (les seules heures), les passages de mobiles
+ * travaux et de LAM comptés pendant la mission, les dérangements et les notes, et le journal à partager.
  */
 import { vibrer } from '../lib/vibrer';
 import { useState } from 'react';
@@ -9,42 +9,53 @@ import { useHorloge } from './horloge';
 import { fmtLine, fmtPk } from '../lib/format';
 import type { Ctx } from '../asp/contexte';
 import { Feuille } from '../asp/Fiche';
+import { FeuilleHeure } from '../asp/FeuilleHeure';
 import { Ecran, Ligne, Section } from '../asp/kit';
 import { LigneCloturer } from '../archive/Cloture';
 import { LignePhotos } from '../archive/Photos';
 import { FeuilleExportPdf } from '../asp/ExportPdf';
-import { confirmerAnnulation } from '../asp/confirmer';
 import { messageEnvoi, partagerTexte } from '../asp/partage';
 import { duree, heureDans } from '../lib/temps';
 import { loadLine } from '../lib/data';
 import {
   ajouterNote,
-  avancement,
-  cocher,
-  cocherGeste,
-  demarrerProcedure,
+  compterPassage,
   enregistrerMission,
+  etatMission,
+  evenementsJournal,
   heure,
   journalTexte,
   missionParId,
-  phases,
-  procedure,
-  PROCEDURE_TITRE,
+  noterHeure,
   ROLE_PN,
   supprimerMission,
-  terminerProcedure,
   titreMission,
   TYPE_PN,
   useMissions,
-  type Etape,
   type Mission,
-  type Procedure,
+  type Passage,
 } from './mission';
+
+/** Un compteur de passages : le nombre, « − » pour corriger, « +1 ». */
+function Compteur(p: { n: number; libelle: string; quoi: string; onChange: (delta: 1 | -1) => void }) {
+  return (
+    <div className="cr-trains pn-compteur" role="group" aria-label={p.libelle}>
+      <span className="cr-compte">
+        {p.libelle} : <b>{p.n}</b>
+      </span>
+      <button className="ds-btn" disabled={!p.n} onClick={() => p.onChange(-1)} aria-label={`Retirer un ${p.quoi}`}>
+        −
+      </button>
+      <button className="ds-btn" onClick={() => (vibrer(), p.onChange(1))} aria-label={`Un ${p.quoi} de plus`}>
+        +1
+      </button>
+    </div>
+  );
+}
 
 export function MissionScreen(p: { id: string; hidden?: boolean; ctx: Ctx }) {
   const m = useMissions().find((x) => x.id === p.id) ?? null;
-  const [note, setNote] = useState('');
-  const [feuille, setFeuille] = useState<null | 'plus' | 'note' | 'pdf'>(null);
+  const [feuille, setFeuille] = useState<null | 'plus' | 'note' | 'pdf' | 'debut' | 'fin'>(null);
   const [texteNote, setTexteNote] = useState('');
   const now = useHorloge();
   if (!m) {
@@ -55,25 +66,13 @@ export function MissionScreen(p: { id: string; hidden?: boolean; ctx: Ctx }) {
     );
   }
   const save = (next: Mission) => enregistrerMission(next);
-  const av = avancement(m);
-  const debut = m.journal.length ? Math.min(...m.journal.map((e) => e.t)) : null;
-  const reprise = m.faits['photo'] ?? m.faits['debut-surv'] ?? null;
   const h = (t: number) => heureDans(t, m.date);
-  const faire = (e: Etape, fait = true) => {
-    // Décocher une étape faite : on demande, et l'heure d'origine reste au journal, marquée annulée.
-    if (!fait && m.faits[e.id] && !confirmerAnnulation(e.texte, h(m.faits[e.id]))) return;
-    save(cocher(m, e, fait, fait ? note.trim() : undefined));
-    setNote('');
-  };
-  const ouvrirProcedure = (type: Procedure) => {
-    save(demarrerProcedure(m, type));
-    p.ctx.open({ k: 'pn-procedure', id: m.id, type });
-  };
+  const passer = (type: Passage) => (delta: 1 | -1) => save(compterPassage(m, type, delta));
   const partager = () =>
     void partagerTexte(`Journal · ${titreMission(m)}`, journalTexte(m)).then((r) =>
       p.ctx.onToast(r === 'partage' ? 'Journal envoyé.' : r === 'copie' ? 'Journal copié : colle-le dans un message.' : 'Envoi annulé.'),
     );
-  const prochaine = av.prochaine;
+  const evts = evenementsJournal(m);
 
   return (
     <Ecran
@@ -110,59 +109,39 @@ export function MissionScreen(p: { id: string; hidden?: boolean; ctx: Ctx }) {
       <section className="ds-hero" aria-label="Où en est la mission">
         <div className="ds-hero-top">
           <span className="ds-tag">
-            {m.fin ? `Terminée à ${h(m.fin)}` : debut ? `En cours depuis ${duree(now - debut)}` : 'Pas commencée'}
+            {etatMission(m, now)}
             {m.pn.type ? ` · ${TYPE_PN[m.pn.type]}` : ''}
           </span>
-          <span className={`ds-status ${m.fin ? 'ok' : 'todo'}`}>
-            {av.faites}/{av.total}
-          </span>
+          <span className={`ds-status ${m.fin ? 'ok' : 'todo'}`}>{m.fin ? 'Terminée' : m.debut ? 'En cours' : 'À commencer'}</span>
         </div>
-        <div className="ds-meter" aria-hidden="true">
-          <i style={{ width: `${(av.faites / Math.max(1, av.total)) * 100}%` }} />
-        </div>
-        {av.pendant && (
-          <div className="ds-pendant">
-            <p className="ds-pendant-titre">
-              PN repris en travaux{reprise ? ` depuis ${heure(reprise)}` : ''}
-              {m.passages || m.lam ? ` · ${m.passages} mobile${m.passages > 1 ? 's' : ''}, ${m.lam} LAM` : ''}
-            </p>
-            {m.enCours && (
-              <button className="ds-btn primary wide" onClick={() => p.ctx.open({ k: 'pn-procedure', id: m.id, type: m.enCours!.type })}>
-                Reprendre : {PROCEDURE_TITRE[m.enCours.type].toLowerCase()}
-              </button>
-            )}
-            <div className="ds-pendant-btns">
-              <button className="ds-btn big" onClick={() => ouvrirProcedure('mobile')}>
-                <Icon name="arrow" size={22} />
-                Un mobile travaux arrive
-              </button>
-              <button className="ds-btn big" onClick={() => ouvrirProcedure('lam')}>
-                <Icon name="tool" size={22} />
-                Mettre en voie un LAM
-              </button>
-            </div>
-          </div>
-        )}
-        {prochaine ? (
-          <div className={`ds-next ${av.pendant ? 'quiet' : ''}`}>
-            <span className="ds-tag">
-              {av.pendant ? 'Quand les travaux sont finis' : 'À faire maintenant'} · {prochaine.phase.titre}
-            </span>
-            <h2 className="ds-next-texte">{prochaine.texte}</h2>
-            {prochaine.aide && <p className="ds-next-aide">{prochaine.aide}</p>}
-            {prochaine.depeche && (
-              <div className="ds-fields" style={{ margin: '12px 0 0' }}>
-                <div className="asp-field">
-                  <label htmlFor="pn-depeche">N° de dépêche (facultatif)</label>
-                  <input id="pn-depeche" className="asp-input" value={note} inputMode="numeric" onChange={(e) => setNote(e.target.value)} />
-                </div>
-              </div>
-            )}
-            <button className={`ds-btn ${av.pendant ? 'dark' : 'primary'} big wide`} style={{ marginTop: 14 }} onClick={() => (vibrer(), faire(prochaine))}>
-              <Icon name="check" size={22} />
-              Fait à {heure(now)}
+        {!m.debut ? (
+          <div className="ds-next">
+            <h2 className="ds-next-texte">Prêt à commencer ?</h2>
+            <p className="ds-next-aide">Touche au début de ta mission : l’heure est notée. Tu noteras la fin de la même façon.</p>
+            <button className="ds-btn primary big wide" style={{ marginTop: 14 }} onClick={() => (vibrer(), save(noterHeure(m, 'debut', Date.now())))}>
+              <Icon name="clock" size={22} />
+              Début de mission
             </button>
           </div>
+        ) : !m.fin ? (
+          <>
+            {m.role === 'travaux' && (
+              <div className="ds-pendant">
+                <p className="ds-pendant-titre">Pendant la mission</p>
+                <Compteur n={m.passages} libelle="Mobiles travaux passés" quoi="mobile travaux" onChange={passer('mobile')} />
+                <Compteur n={m.lam} libelle="LAM mis en voie" quoi="LAM mis en voie" onChange={passer('lam')} />
+              </div>
+            )}
+            <div className="ds-next quiet">
+              <p className="ds-next-aide" style={{ marginTop: 0 }}>
+                En mission depuis {h(m.debut)}. Quand tout est remis en situation normale et rendu au CCh : note la fin.
+              </p>
+              <button className="ds-btn dark big wide" style={{ marginTop: 14 }} onClick={() => (vibrer(), save(noterHeure(m, 'fin', Date.now())))}>
+                <Icon name="check" size={22} />
+                Fin de mission
+              </button>
+            </div>
+          </>
         ) : (
           <div className="ds-next">
             <h2 className="ds-next-texte">Mission terminée</h2>
@@ -175,31 +154,30 @@ export function MissionScreen(p: { id: string; hidden?: boolean; ctx: Ctx }) {
         {m.fin && <LigneCloturer ctx={p.ctx} type="pn" id={m.id} />}
       </div>
 
-      {phases(m).map((ph) => (
-        <Section key={ph.id} title={`${ph.titre}${ph.lieu ? ` · ${ph.lieu}` : ''}`}>
-          {ph.etapes.map((e) => {
-            const t = m.faits[e.id];
-            return (
-              <label key={e.id} className={`ds-row ds-check ${t ? 'on' : ''}`}>
-                <input type="checkbox" checked={!!t} onChange={(ev) => faire(e, ev.target.checked)} />
-                <span className="ds-row-txt">
-                  <b>{e.texte}</b>
-                  {(t || e.facultative) && (
-                    <small>
-                      {t ? `Fait à ${h(t)}` : ''}
-                      {m.depeches[e.id] ? ` · dépêche ${m.depeches[e.id]}` : ''}
-                      {!t && e.facultative ? 'Seulement si besoin' : ''}
-                    </small>
-                  )}
-                </span>
-              </label>
-            );
-          })}
-        </Section>
-      ))}
+      <Section title="Heures de la mission">
+        <Ligne
+          icon={m.debut ? 'check' : 'clock'}
+          badgeClass={m.debut ? 'brand' : ''}
+          title="Début de mission"
+          end={m.debut ? h(m.debut) : '—'}
+          endClass={m.debut ? 'ok' : ''}
+          onClick={() => setFeuille('debut')}
+          label={`Début de mission : ${m.debut ? `noté à ${h(m.debut)}, modifier` : 'noter une heure'}`}
+        />
+        <Ligne
+          icon={m.fin ? 'check' : 'clock'}
+          badgeClass={m.fin ? 'brand' : ''}
+          title="Fin de mission"
+          sub={m.debut && m.fin && m.fin >= m.debut ? `Durée : ${duree(m.fin - m.debut)}` : undefined}
+          end={m.fin ? h(m.fin) : '—'}
+          endClass={m.fin ? 'ok' : ''}
+          onClick={() => setFeuille('fin')}
+          label={`Fin de mission : ${m.fin ? `notée à ${h(m.fin)}, modifier` : 'noter une heure'}`}
+        />
+      </Section>
 
       <Section
-        title={`Journal · ${m.journal.length}`}
+        title={`Journal · ${evts.length}`}
         action={
           <button className="ds-btn text" onClick={() => setFeuille('note')}>
             <Icon name="plus" size={18} />
@@ -207,32 +185,24 @@ export function MissionScreen(p: { id: string; hidden?: boolean; ctx: Ctx }) {
           </button>
         }
       >
-        {m.journal.length ? (
-          [...m.journal]
-            .sort((a, b) => b.t - a.t)
-            .map((e) => (
-              <div key={e.id} className={`ds-row ds-journal ${e.annule ? 'annule' : ''}`}>
-                <span className="ds-journal-h">{h(e.t)}</span>
-                <span className="ds-row-txt">
-                  <b>{e.texte}</b>
-                  {(e.note || e.annule) && (
-                    <small>
-                      {e.note ? (e.type === 'etape' ? `Dépêche ${e.note}` : e.note) : ''}
-                      {e.annule ? `${e.note ? ' · ' : ''}Annulée à ${h(e.annule)}` : ''}
-                    </small>
-                  )}
-                </span>
-              </div>
-            ))
+        {evts.length ? (
+          [...evts].reverse().map((e) => (
+            <div key={e.id} className="ds-row ds-journal">
+              <span className="ds-journal-h">{h(e.t)}</span>
+              <span className="ds-row-txt">
+                <b>{e.texte}</b>
+                {e.note && <small>{e.note}</small>}
+              </span>
+            </div>
+          ))
         ) : (
           <div className="ds-row">
             <span className="ds-row-txt">
-              <small>Chaque étape faite s’inscrit ici avec son heure.</small>
+              <small>Dérangements et notes s’inscrivent ici.</small>
             </span>
           </div>
         )}
       </Section>
-
       <Section title="Le PN et le chantier">
         <Ligne
           icon="tracks"
@@ -291,6 +261,18 @@ export function MissionScreen(p: { id: string; hidden?: boolean; ctx: Ctx }) {
           </button>
         </Feuille>
       )}
+      {(feuille === 'debut' || feuille === 'fin') && (
+        <FeuilleHeure
+          titre={feuille === 'debut' ? 'Début de mission' : 'Fin de mission'}
+          t={feuille === 'debut' ? m.debut : m.fin}
+          reference={feuille === 'debut' ? m.fin : m.debut}
+          onClose={() => setFeuille(null)}
+          onSave={(t) => {
+            save(noterHeure(m, feuille, t));
+            setFeuille(null);
+          }}
+        />
+      )}
       {feuille === 'plus' && (
         <Feuille title={titreMission(m)} onClose={() => setFeuille(null)}>
           {m.pn.ligne && m.pn.pk !== null && (
@@ -337,83 +319,6 @@ export function MissionScreen(p: { id: string; hidden?: boolean; ctx: Ctx }) {
   );
 }
 
-/** Arrivée d'un mobile travaux ou mise en voie d'un LAM : la suite des gestes, cochés un par un. */
-export function ProcedureScreen(p: { id: string; type: Procedure; hidden?: boolean; ctx: Ctx }) {
-  const m = useMissions().find((x) => x.id === p.id) ?? null;
-  if (!m) return null;
-  const etapes = procedure(m, p.type);
-  const ec = m.enCours?.type === p.type ? m.enCours : { type: p.type, debut: m.updated, faits: {} as Record<string, number> };
-  const prochaine = etapes.find((e) => !ec.faits[e.id] && !e.facultative) ?? null;
-  const fini = !prochaine;
-  const n = (p.type === 'mobile' ? m.passages : m.lam) + 1;
-  const terminer = () => {
-    const r = terminerProcedure(m, p.type);
-    enregistrerMission(r.m);
-    p.ctx.back();
-    p.ctx.onToast(`${r.texte} : noté au journal.`);
-  };
-  return (
-    <Ecran
-      label={PROCEDURE_TITRE[p.type]}
-      hidden={p.hidden}
-      onBack={p.ctx.back}
-      backIcon="close"
-      title={
-        <>
-          {PROCEDURE_TITRE[p.type]} · n° {n}
-          <small>{titreMission(m)}</small>
-        </>
-      }
-      actionsCol
-      actions={
-        <>
-          <button className="ds-btn primary big" disabled={!fini} onClick={terminer}>
-            {fini ? `Terminé : noter au journal` : `Encore ${etapes.filter((e) => !ec.faits[e.id] && !e.facultative).length} étape(s)`}
-          </button>
-          <button
-            className="ds-btn text"
-            onClick={() => {
-              enregistrerMission({ ...m, enCours: null });
-              p.ctx.back();
-            }}
-          >
-            Annuler ce passage
-          </button>
-        </>
-      }
-    >
-      <p className="ds-q-help">Touche chaque geste quand il est fait. La consigne PN et la fiche de travail priment.</p>
-      <div className="ds-list">
-        {etapes.map((e, k) => {
-          const t = ec.faits[e.id];
-          const actuelle = prochaine?.id === e.id;
-          return (
-            <label key={e.id} className={`ds-row ds-check ds-step ${t ? 'on' : ''} ${actuelle ? 'now' : ''}`}>
-              <span className="ds-step-n" aria-hidden="true">
-                {t ? <Icon name="check" size={16} /> : k + 1}
-              </span>
-              <input
-                type="checkbox"
-                checked={!!t}
-                onChange={(ev) => enregistrerMission(cocherGeste(m, p.type, e.id, ev.target.checked))}
-              />
-              <span className="ds-row-txt">
-                <b>{e.texte}</b>
-                {(e.aide || t || e.facultative) && (
-                  <small>
-                    {t ? `Fait à ${heure(t)}` : e.facultative ? 'Seulement si besoin' : ''}
-                    {e.aide ? `${t || e.facultative ? ' · ' : ''}${e.aide}` : ''}
-                  </small>
-                )}
-              </span>
-            </label>
-          );
-        })}
-      </div>
-    </Ecran>
-  );
-}
-
 /** Toutes les missions PN gardées sur le téléphone. */
 export function MissionsScreen(p: { hidden?: boolean; ctx: Ctx; onNew: () => void }) {
   const list = useMissions();
@@ -438,21 +343,18 @@ export function MissionsScreen(p: { hidden?: boolean; ctx: Ctx; onNew: () => voi
 export function ListeMissions({ list, ctx }: { list: Mission[]; ctx: Ctx }) {
   return (
     <div className="ds-list pn-missions">
-      {list.map((m) => {
-        const av = avancement(m);
-        return (
-          <Ligne
-            key={m.id}
-            icon="tracks"
-            badgeClass="brand"
-            title={titreMission(m)}
-            sub={`${m.date.split('-').reverse().join('/')} · ${ROLE_PN[m.role]}`}
-            end={<span className={`ds-status ${m.fin ? 'ok' : 'todo'}`}>{m.fin ? 'Terminée' : `${av.faites}/${av.total}`}</span>}
-            onClick={() => ctx.open({ k: 'pn-mission', id: m.id })}
-            label={`Ouvrir ${titreMission(m)}`}
-          />
-        );
-      })}
+      {list.map((m) => (
+        <Ligne
+          key={m.id}
+          icon="tracks"
+          badgeClass="brand"
+          title={titreMission(m)}
+          sub={`${m.date.split('-').reverse().join('/')} · ${ROLE_PN[m.role]}`}
+          end={<span className={`ds-status ${m.fin ? 'ok' : 'todo'}`}>{m.fin ? 'Terminée' : m.debut ? 'En cours' : 'À commencer'}</span>}
+          onClick={() => ctx.open({ k: 'pn-mission', id: m.id })}
+          label={`Ouvrir ${titreMission(m)}`}
+        />
+      ))}
     </div>
   );
 }

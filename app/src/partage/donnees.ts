@@ -17,7 +17,7 @@ import { pointsAnnonceAgent } from '../asp/dispositif';
 import { surveilleTexte } from '../asp/partage';
 import { etatPoste, ROLE_CHAINE, titrePoste, type Poste, type RoleChaine } from '../chaine/poste';
 import { avancementLam, OUTIL_COURT, titreMissionLam, TYPE_MISSION, type MissionLam } from '../lam/mission';
-import { avancement, PROCEDURE_TITRE, ROLE_PN, titreMission, type Mission } from '../pn/mission';
+import { ROLE_PN, titreMission, type Mission } from '../pn/mission';
 import type { Activite, Partage } from './session';
 
 /** en-place : chaîne posée, PN gardé, LAM en voie… ; attente : pas encore ; fini : levé, mission finie. */
@@ -136,22 +136,17 @@ export function donneesPoste(p: Poste, doc: LineDoc | null): Donnees {
 
 /** Mission de l'agent PN : le PN gardé et son état. */
 export function donneesPn(m: Mission, doc: LineDoc | null): Donnees {
-  const av = avancement(m);
   const h = (t: number) => heureDans(t, m.date);
-  const debut = m.journal.length ? Math.min(...m.journal.map((e) => e.t)) : null;
   let etat: string;
   let niveau: Niveau = 'attente';
   if (m.fin) {
     etat = `Mission finie à ${h(m.fin)}`;
     niveau = 'fini';
-  } else if (m.enCours) {
-    etat = `${PROCEDURE_TITRE[m.enCours.type]} : en cours depuis ${h(m.enCours.debut)}`;
-    niveau = 'en-place';
-  } else if (av.pendant) {
-    etat = 'PN gardé : agent en poste';
+  } else if (m.debut) {
+    etat = `En poste depuis ${h(m.debut)}`;
     niveau = 'en-place';
   } else {
-    etat = debut ? `Prise de poste en cours (${av.faites}/${av.total})` : 'Pas encore en poste';
+    etat = 'Pas encore en poste';
   }
   const numero = m.pn.numero.trim().replace(/^PN\s*/i, '');
   const details = [
