@@ -89,7 +89,7 @@ async function fakeChaine(page: Page) {
             donnees: {
               v: 1,
               titre: 'Traverses',
-              etat: 'Chaîne d’annonce en place depuis 22:05',
+              etat: 'En mission depuis 22:05',
               niveau: 'en-place',
               ligne: '830000',
               details: [],

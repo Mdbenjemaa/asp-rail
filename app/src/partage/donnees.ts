@@ -1,6 +1,6 @@
 /**
  * Ce qu'un intervenant partage sur un chantier partagé, prêt à dessiner : un titre, l'état en une phrase
- * (« Chaîne d'annonce en place depuis 22:05 »), quelques lignes de détail et des points ou traits déjà placés
+ * (« En mission depuis 22:05 »), quelques lignes de détail et des points ou traits déjà placés
  * sur la carte (le téléphone qui reçoit n'a pas à charger la ligne). Et, à l'inverse, la carte de ce que
  * partagent les autres.
  */
@@ -58,22 +58,20 @@ function point(doc: LineDoc | null, pk: number | null, r: string, label: string)
   return pos.length ? [{ type: 'Feature', properties: { r, label }, geometry: { type: 'Point', coordinates: arrondi(pos[0].lonlat) } }] : [];
 }
 
-/** Chantier de l'ASP : zone, points d'annonce, agents de la chaîne, et où en est l'annonce. */
+/** Chantier de l'ASP : zone, points d'annonce, agents de la chaîne, et où en est la mission. */
 export function donneesChantier(c: Chantier, r: Resultat, doc: LineDoc | null): Donnees {
   const d = c.deroule;
   const h = (t: number) => heureDans(t, c.date);
   let etat: string;
   let niveau: Niveau = 'attente';
   if (d.jalons.leve) {
-    etat = `Chaîne d’annonce levée à ${h(d.jalons.leve)}`;
+    etat = `Mission finie à ${h(d.jalons.leve)}`;
     niveau = 'fini';
-  } else if (d.jalons.enPlace) {
-    etat = `Chaîne d’annonce en place depuis ${h(d.jalons.enPlace)}${d.jalons.debut && !d.jalons.fin ? ' · travaux en cours' : d.jalons.fin ? ' · travaux finis' : ''}`;
-    niveau = 'en-place';
   } else if (d.jalons.arrivee) {
-    etat = `ASP sur place depuis ${h(d.jalons.arrivee)} · chaîne pas encore en place`;
+    etat = `En mission depuis ${h(d.jalons.arrivee)}`;
+    niveau = 'en-place';
   } else {
-    etat = 'Chaîne d’annonce pas encore en place';
+    etat = 'Mission pas encore commencée';
   }
   const codes = codesAgents(c.agents);
   const details = [

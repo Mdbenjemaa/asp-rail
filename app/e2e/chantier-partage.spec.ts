@@ -92,7 +92,7 @@ test('chantier partagé : lien reçu, je vois l’agent PN, je partage mon chant
   await expect.poll(() => envois.length, { timeout: 10_000 }).toBeGreaterThan(0);
   const premier = envois[envois.length - 1];
   expect(premier).toMatchObject({ p_session: 'K7P3QX', p_activite: 'asp', p_nom: 'Tests' });
-  expect(premier.p_donnees).toMatchObject({ titre: 'Traverses', etat: 'Chaîne d’annonce pas encore en place' });
+  expect(premier.p_donnees).toMatchObject({ titre: 'Traverses', etat: 'Mission pas encore commencée' });
   expect(premier.p_donnees!.geo.length).toBeGreaterThan(2);
   await panneau.getByLabel('Mon téléphone').fill('06 12 34 56 78');
   await expect.poll(() => envois[envois.length - 1].p_tel, { timeout: 10_000 }).toBe('06 12 34 56 78');

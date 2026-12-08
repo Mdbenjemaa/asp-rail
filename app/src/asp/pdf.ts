@@ -1,7 +1,7 @@
 /**
  * PDF d'un chantier (A4), faits sur le téléphone avec jsPDF. Fiche CADA : chantier, plan de situation, plateforme,
  * délais, points d'annonce, dispositif, points à régler, check-lists et signatures. Compte rendu d'intervention :
- * horaires notés sur place, dispositif, trains annoncés, incidents et observations, signatures de l'ASP et du
+ * début et fin de mission, dispositif, trains annoncés, incidents et observations, signatures de l'ASP et du
  * responsable. Chargé seulement quand on en a besoin.
  */
 import type { LineDoc } from '../lib/data';
@@ -192,7 +192,7 @@ function blocIntervention(k: Kit, c: Chantier, info: InfoExport) {
   ]);
 }
 
-/** Ce qui s'est passé pendant l'intervention : horaires, durées, trains annoncés, incidents et observations. */
+/** Ce qui s'est passé pendant l'intervention : début et fin de mission, durée, trains annoncés, incidents et observations. */
 function corpsDeroule(k: Kit, c: Chantier, r: Resultat) {
   const d = c.deroule;
   const h = (t: number) => heureDans(t, c.date);
@@ -200,12 +200,12 @@ function corpsDeroule(k: Kit, c: Chantier, r: Resultat) {
   k.titre('Horaires');
   k.table(
     ['Moment', 'Heure'],
-    JALONS.map((j) => [j.titre, d.jalons[j.id] ? h(d.jalons[j.id]!) : 'Non noté']),
+    JALONS.map((j) => [j.titre, d.jalons[j.id] ? h(d.jalons[j.id]!) : j.manque.replace(/^n/, 'N')]),
     { widths: { 1: 40 } },
   );
   const ds = durees(d);
   if (ds.length) k.kv(ds.map((x) => [`Durée : ${x.titre.toLowerCase()}`, duree(x.ms)]));
-  if (!d.jalons.leve) k.note('Fin de l’intervention (dispositif levé) pas encore notée.');
+  if (!d.jalons.leve) k.note('Fin de mission pas encore notée.');
 
   // Trains annoncés.
   const parSens = trainsParSens(c, r, d);
@@ -234,7 +234,7 @@ function corpsDeroule(k: Kit, c: Chantier, r: Resultat) {
   }
 }
 
-/** Compte rendu d'intervention : ce qui s'est passé, d'après les heures notées sur place. */
+/** Compte rendu d'intervention : ce qui s'est passé, avec le début et la fin de mission notés sur place. */
 export function compteRenduPdf(c: Chantier, r: Resultat, info: InfoExport, ligne: LineDoc | null): File {
   const codes = codesAgents(c.agents);
   const k = creerPdf({
@@ -242,7 +242,7 @@ export function compteRenduPdf(c: Chantier, r: Resultat, info: InfoExport, ligne
     sousTitre: titreChantier(c),
     ligne3: [c.ligne ? `Ligne ${fmtLine(c.ligne)}` : null, zoneTexte(c), `${fmtDate(c.date)} ${c.horaire === 'nuit' ? 'de nuit' : 'de jour'}`].filter(Boolean).join(' · '),
     info,
-    pied: 'Compte rendu établi sur le téléphone de l’ASP avec les heures notées pendant l’intervention. Le carnet CADA et l’AAn font foi.',
+    pied: 'Compte rendu établi sur le téléphone de l’ASP, avec le début et la fin de mission notés sur place. Le carnet CADA et l’AAn font foi.',
   });
 
   // L'intervention.

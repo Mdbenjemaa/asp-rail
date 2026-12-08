@@ -114,7 +114,7 @@ describe('PDF', () => {
     for (const x of ['Fiche CADA', 'Plan de situation', 'Signatures', 'Responsable du chantier']) expect(t, x).toContain(x);
   });
 
-  it('compte rendu d’intervention : horaires, trains, incidents, deux signatures', async () => {
+  it('compte rendu d’intervention : début et fin de mission, trains, incidents, deux signatures', async () => {
     const c0 = { ...nouveauChantier(), nom: 'Remplacement traverses', ligne: '830000', pkDebut: 47.1, pkFin: 47.3, date: '2026-11-25', horaire: 'nuit' as const, asp: 'Moo' };
     c0.voies = c0.voies.map((v) => ({ ...v, vitesse: 160 }));
     const c1 = annonceurParSens(c0, calculChantier(c0));
@@ -122,19 +122,17 @@ describe('PDF', () => {
     const t = (h: number, m: number, j = 25) => new Date(2026, 10, j, h, m).getTime();
     let d = c1.deroule;
     d = noterJalon(d, 'arrivee', t(21, 40));
-    d = noterJalon(d, 'enPlace', t(22, 5));
-    d = noterJalon(d, 'debut', t(22, 10));
     d = ajouterTrain(d, `${r.voies[0].voieId}:${r.voies[0].sens}`, t(22, 31));
     d = ajouterTrain(d, `${r.voies[1].voieId}:${r.voies[1].sens}`, t(23, 2));
     d = ajouterEvenementCr(d, 'incident', 'Annonce mal perçue sur V2, travaux arrêtés 5 min', t(23, 15));
-    d = noterJalon(d, 'fin', t(4, 50, 26));
     d = noterJalon(d, 'leve', t(5, 5, 26));
     const f = compteRenduPdf({ ...c1, deroule: d }, r, { ...info, second: { nom: 'M. Durand', signature: PNG, signeA: t(5, 10, 26) } }, doc);
     expect(f.name).toBe('Compte-rendu-Remplacement-traverses-2026-11-25-1025.pdf');
     const txt = await contenu(f);
     for (const x of [
       'Compte rendu d',
-      'Arriv',
+      'but de mission',
+      'Fin de mission',
       '21:40',
       '05:05 \\(26/11\\)', // parenthèses échappées dans le PDF
       '7 h 25',
@@ -146,6 +144,7 @@ describe('PDF', () => {
       'Responsable du chantier',
     ])
       expect(txt, x).toContain(x);
+    for (const x of ['Fin des travaux', 'Sous annonce', 'Arriv']) expect(txt, x).not.toContain(x);
     // Deux signatures au doigt : deux images.
     expect(txt.match(/\/Subtype \/Image/g)?.length).toBe(2);
   });

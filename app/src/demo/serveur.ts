@@ -29,7 +29,7 @@ export const EQUIPE_DEMO: MembreDemo[] = [
     nom: 'Alex Martin',
     activite: 'asp',
     titre: 'Remplacement de traverses',
-    etat: (h) => `Chaîne d’annonce en place depuis ${h(70)}`,
+    etat: (h) => `En mission depuis ${h(75)}`,
     niveau: 'en-place',
     details: ['ASP · ligne 830 000', 'PK 28+718 à 28+768'],
     enPoste: 75,
