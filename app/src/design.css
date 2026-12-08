@@ -64,8 +64,10 @@ button, a, label { touch-action: manipulation; }
 }
 .ds-nav-btn {
   height: var(--nav-btn); border: 0; padding: 0; background: none; color: var(--muted); display: flex; flex-direction: column;
-  align-items: center; justify-content: center; gap: 4px; font-size: 12.5px; font-weight: 600;
+  align-items: center; justify-content: center; gap: 4px; font-size: 12.5px; font-weight: 600; min-width: 0;
 }
+/* Cinq onglets : un texte long (« Dérangement ») prend la place qu'il lui faut, et rapetisse sur les petits écrans. */
+.ds-nav-txt { padding: 0 4px; white-space: nowrap; font-size: clamp(10px, 3.1vw, 12.5px); letter-spacing: -0.01em; }
 .ds-nav-ico { position: relative; width: 60px; height: 32px; border-radius: 16px; display: grid; place-items: center; transition: background 0.2s; }
 .ds-nav-btn[aria-current='page'] { color: var(--ink); font-weight: 700; }
 .ds-nav-btn[aria-current='page'] .ds-nav-ico { background: var(--brand); color: var(--brand-ink); }
