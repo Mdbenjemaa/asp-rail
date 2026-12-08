@@ -1,13 +1,13 @@
 /**
  * Onglet « Aujourd'hui » : combien d'agents en poste, sur les chantiers, en ligne ; ce qu'il faut regarder
- * (agent sans nouvelles, appel sans réponse, fin proche) ; les chantiers ouverts ; ce qui s'est passé.
+ * (agent sans nouvelles, fin proche) ; les chantiers ouverts ; ce qui s'est passé.
  */
 import { useState } from 'react';
 import { Icon } from '../components/parts';
 import { NIVEAU_TEXTE } from '../partage/presence';
 import { heure, jourHeure, TEINTE_NIVEAU } from './commun';
 import { Pastille } from './Pastille';
-import { bilan, ouverte, presencesActuelles, resumer, type DonneesAdmin } from './donnees';
+import { ouverte, presencesActuelles, resumer, type DonneesAdmin } from './donnees';
 
 export type Aller = (o: { onglet: 'agents' | 'chantiers' | 'materiel'; id?: string; creer?: boolean; agent?: string; equipes?: string; docs?: string }) => void;
 
@@ -64,14 +64,12 @@ export function Tableau({ d, now, aller }: { d: DonneesAdmin; now: number; aller
         </button>
       </h2>
       {!ouvertes.length ? (
-        <p className="adm-vide">Aucun chantier partagé ouvert. Crée-en un pour suivre la présence de tes agents et faire l’appel.</p>
+        <p className="adm-vide">Aucun chantier partagé ouvert. Crée-en un pour suivre la présence de tes agents.</p>
       ) : (
         <div className="ds-list">
           {ouvertes.map((s) => {
             const p = pres.filter((x) => x.session_id === s.id);
             const enPoste = p.filter((x) => x.niveau === 'en-place').length;
-            const a = d.appels.find((x) => x.session_id === s.id);
-            const b = a ? bilan(a, pres) : null;
             return (
               <button key={s.id} className="ds-row" onClick={() => aller({ onglet: 'chantiers', id: s.id })}>
                 <span className="ds-row-ico navy">
@@ -81,7 +79,6 @@ export function Tableau({ d, now, aller }: { d: DonneesAdmin; now: number; aller
                   <b>{s.nom}</b>
                   <small>
                     {p.length ? `${p.length} sur place · ${enPoste} en poste` : 'Personne n’a encore rejoint'}
-                    {a && b ? ` · appel de ${heure(a.lance_le)} : ${b.presents}/${Math.max(b.presents + b.manquants.length, b.presents)}` : ''}
                   </small>
                 </span>
                 <span className="ds-row-end">

@@ -1,7 +1,7 @@
 /**
  * Espace administrateur d'ASP Rail : connexion par e-mail et mot de passe (compte Supabase), mot de passe oublié,
  * invitation d'un administrateur d'entreprise ; une fois connecté, l'écran d'administration (AdminApp) : le tableau
- * du jour, les agents (codes d'accès, chef d'équipe), les chantiers partagés (présences, appels), les archives,
+ * du jour, les agents (codes d'accès, chef d'équipe), les chantiers partagés (présences), les archives,
  * l'entreprise. L'administrateur d'ASP Rail voit toutes les entreprises ; celui d'une entreprise ne voit que la sienne.
  */
 import { useEffect, useState } from 'react';

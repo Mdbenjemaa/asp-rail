@@ -181,7 +181,7 @@ function Session({ ctx, activite, onVoir }: { ctx: Ctx; activite: Activite; onVo
       </div>
 
       {estDemo() ? (
-        <p className="ds-hint pt-presence">Chantier partagé de démo : l’équipe est fictive et rien ne part sur le réseau. Fais l’appel pour voir qui répond.</p>
+        <p className="ds-hint pt-presence">Chantier partagé de démo : l’équipe est fictive et rien ne part sur le réseau.</p>
       ) : (
         <p className="ds-hint pt-presence">
           Présence : {chef ? 'ton équipe et ton entreprise voient' : 'ton chef d’équipe et ton entreprise voient'} que tu es sur ce chantier, ta mission
@@ -189,7 +189,7 @@ function Session({ ctx, activite, onVoir }: { ctx: Ctx; activite: Activite; onVo
         </p>
       )}
 
-      {chef && <Equipe ctx={ctx} />}
+      {chef && <Equipe />}
 
       <div className="pt-moi">
         <div className="asp-field">

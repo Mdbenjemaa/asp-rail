@@ -1,7 +1,6 @@
 /**
  * Onglet « Chantiers » : les chantiers partagés de l'entreprise (un code de 6 signes, une durée). Pour chacun :
- * qui l'a rejoint, en poste depuis quand, où ; le dernier appel du chef d'équipe (présents, sans réponse) ;
- * ce que chacun partage sur la carte ; l'historique. L'envoyer aux intervenants, l'arrêter, le supprimer.
+ * qui l'a rejoint, en poste depuis quand, où ; ce que chacun partage sur la carte ; l'historique. L'envoyer aux intervenants, l'arrêter, le supprimer.
  */
 import { useState } from 'react';
 import { Icon } from '../components/parts';
@@ -11,7 +10,7 @@ import { NIVEAU_TEXTE } from '../partage/presence';
 import { formatSession } from '../partage/session';
 import { envoyerChantier, heure, jourHeure, quand, TEINTE_NIVEAU, telLien } from './commun';
 import { Pastille } from './Pastille';
-import { bilan, depuis, ouverte, presencesActuelles, SILENCE_MS, type DonneesAdmin, type SessionAdmin } from './donnees';
+import { depuis, ouverte, presencesActuelles, SILENCE_MS, type DonneesAdmin, type SessionAdmin } from './donnees';
 import { sb } from './client';
 import { ExportChantier } from './Export';
 
@@ -91,8 +90,8 @@ export function Chantiers(p: Props) {
         </div>
       )}
       <p className="ds-hint">
-        Les agents qui rejoignent un chantier partagé (avec son code) y apparaissent avec leur état : mission ouverte, en poste, finie. Le chef d’équipe fait l’appel
-        depuis son téléphone. Le chantier s’arrête seul à la fin de sa durée et il est effacé 7 jours après.
+        Les agents qui rejoignent un chantier partagé (avec son code) y apparaissent avec leur état : mission ouverte, en poste, finie. Le chef d’équipe voit
+        son équipe depuis son téléphone. Le chantier s’arrête seul à la fin de sa durée et il est effacé 7 jours après.
       </p>
 
       {p.creer && <NouveauChantier entreprise={p.entreprise} onClose={() => p.setCreer(false)} onMsg={p.onMsg} onCree={(s) => (p.majSessions((cur) => [s, ...cur]), p.recharger())} />}
@@ -195,9 +194,6 @@ function FicheChantier(p: {
   const [toutJournal, setToutJournal] = useState(false);
   const ok = ouverte(s, now);
   const qui = presencesActuelles(d, now).filter((x) => x.session_id === s.id);
-  const appel = d.appels.find((x) => x.session_id === s.id) ?? null;
-  const b = appel ? bilan(appel, qui) : null;
-  const appelOuvert = !!appel && Date.parse(appel.fin_le) > now;
   const partages = d.partages.filter((x) => x.session_id === s.id && now - Date.parse(x.maj) < 12 * 3600_000);
   const journal = d.journal.filter((j) => j.session_id === s.id);
   const ordre = ['en-place', 'attente', 'aucune', 'fini'];
@@ -231,15 +227,6 @@ function FicheChantier(p: {
           </div>
           <small>{s.coupe_le ? `Arrêté le ${quand(s.coupe_le)}` : ok ? `Jusqu’au ${quand(s.expire_le)}` : `Fini depuis le ${quand(s.expire_le)}`}</small>
         </section>
-
-        {appel && b && (
-          <section className={`adm-appel ${appelOuvert && b.manquants.length ? 'urgent' : ''}`} aria-label="Dernier appel">
-            <b>
-              {appelOuvert ? 'Appel en cours' : 'Dernier appel'} ({heure(appel.lance_le)}, par {appel.par_nom || 'le chef d’équipe'}) : {b.presents} présent{b.presents > 1 ? 's' : ''}
-            </b>
-            {b.manquants.length ? <span>Sans réponse : {b.manquants.map((m) => m.nom || 'sans nom').join(', ')}</span> : <span>Tout le monde a répondu.</span>}
-          </section>
-        )}
 
         <h3 className="adm-sous-titre">
           Sur place ({qui.length}) · {qui.filter((x) => x.niveau === 'en-place').length} en poste

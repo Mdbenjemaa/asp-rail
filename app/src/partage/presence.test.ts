@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Donnees } from './donnees';
-import { bilanAppel, choisirPresence, duJour, etatMembre, SANS_MISSION } from './presence';
+import { choisirPresence, duJour, etatMembre, SANS_MISSION } from './presence';
 import type { Equipe, MembreEquipe } from './session';
 
 const d = (niveau: Donnees['niveau'], titre: string): Donnees => ({ v: 1, titre, etat: `État ${titre}`, niveau, ligne: null, details: ['PK 28+700', 'b', 'c', 'd'], geo: [] });
@@ -36,16 +36,5 @@ describe('équipe du chef', () => {
     expect(etatMembre(membre('a', 'A', 'en-place', { enPosteDepuis: Date.parse('2026-11-29T22:05:00') }))).toBe('En poste depuis 22:05');
     expect(etatMembre(membre('a', 'A', 'aucune'))).toBe('Sur le chantier depuis 21:00');
     expect(etatMembre(membre('a', 'A', 'attente'))).toBe('Mission ouverte');
-  });
-  it('appel : présents et manquants', () => {
-    const eq: Equipe = {
-      membres: [membre('a', 'Agent A', 'en-place'), membre('b', 'Agent B', 'attente'), membre('c', 'Chef', 'aucune')],
-      appel: { id: '1', par: 'Chef', lanceLe: 0, finLe: 1, reponses: [{ appareil: 'c', nom: 'Chef', t: 0 }, { appareil: 'a', nom: 'Agent A', t: 1 }] },
-      journal: [],
-    };
-    const b = bilanAppel(eq);
-    expect(b.presents.map((x) => x.nom)).toEqual(['Chef', 'Agent A']);
-    expect(b.manquants.map((x) => x.nom)).toEqual(['Agent B']);
-    expect(bilanAppel({ ...eq, appel: null })).toEqual({ presents: [], manquants: [] });
   });
 });

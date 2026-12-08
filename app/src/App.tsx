@@ -9,7 +9,6 @@ import { Icon } from './components/parts';
 import { SearchScreen } from './components/SearchScreen';
 import { AccesSheet, Disclaimer, FeatureCard, FilterSheet, InfoSheet, MenuSheet, Modal } from './components/Sheets';
 import { partagesFeatures } from './partage/donnees';
-import { AppelBandeau } from './partage/Appel';
 import { PanneauPartage } from './partage/Panneau';
 import { monAppareil, usePartages, useSession } from './partage/session';
 import { useChantierPartage } from './partage/suivi';
@@ -1098,7 +1097,6 @@ onToast={showToast}
           <InstallBanner />
         </div>
       )}
-      {ack && <AppelBandeau onToast={showToast} />}
       {toast && !mapShown && (
         <div className="ds-snack" role="status" onClick={() => setToast(null)}>
           {toast}

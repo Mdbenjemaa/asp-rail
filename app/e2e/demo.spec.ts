@@ -1,6 +1,6 @@
 import { expect, openApp, shot, test } from './helpers';
 
-test('code démo : données fictives, équipe et appel simulés sans rien envoyer, puis quitter la démo', async ({ page }) => {
+test('code démo : données fictives, équipe simulée sans rien envoyer, puis quitter la démo', async ({ page }) => {
   const appels: string[] = [];
   await page.route('**/rest/v1/rpc/**', async (route) => {
     const nom = route.request().url().split('/rpc/')[1];
@@ -26,11 +26,8 @@ test('code démo : données fictives, équipe et appel simulés sans rien envoye
   const equipe = page.getByRole('region', { name: 'Mon équipe', exact: true });
   await expect(equipe).toContainText('5 sur le chantier · 3 en poste');
   await expect(equipe.locator('.eq-membre').filter({ hasText: 'Inès Petit' })).toContainText('Pas de nouvelles depuis');
-  await equipe.getByRole('button', { name: 'Faire l’appel' }).click();
-  // Chacun répond en quelques secondes, sauf une personne.
-  await expect(equipe).toContainText('4 présents sur 5', { timeout: 40_000 });
-  await expect(equipe.getByRole('list', { name: 'Pas encore répondu' })).toContainText('Inès Petit n’a pas répondu');
-  await shot(page, '61-demo-appel');
+  await expect(equipe.getByRole('button', { name: 'Faire l’appel' })).toHaveCount(0);
+  await shot(page, '61-demo-equipe');
   // Rien n'est parti vers le serveur, à part la vérification du code.
   expect(appels).toEqual([]);
 

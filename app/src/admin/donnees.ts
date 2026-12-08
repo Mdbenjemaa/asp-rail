@@ -1,6 +1,6 @@
 /**
  * Données de l'espace administrateur pour une entreprise, lues ensemble (toutes les 30 secondes) et partagées par
- * les onglets : codes d'accès et téléphones, chantiers partagés, présences des agents, journal, appels, partages.
+ * les onglets : codes d'accès et téléphones, chantiers partagés, présences des agents, journal, partages.
  * Les droits sont ceux du serveur : un administrateur ne lit que ce qui touche les chantiers de son entreprise.
  */
 import type { Activite } from '../partage/session';
@@ -20,7 +20,7 @@ export interface Code {
   expire_le?: string | null;
   /** Heures d'utilisation sans réseau (0 : réseau obligatoire). */
   hors_ligne_h?: number;
-  /** Chef d'équipe : voit son équipe sur les chantiers partagés et fait l'appel. */
+  /** Chef d'équipe : voit son équipe sur les chantiers partagés (qui est en poste, depuis quand). */
   chef?: boolean;
   /** Code démo : l'appli s'ouvre avec des données fictives, rien n'est envoyé. */
   demo?: boolean;
@@ -67,14 +67,6 @@ export interface JournalAdmin {
   etat: string;
   t: string;
 }
-export interface AppelAdmin {
-  id: string;
-  session_id: string;
-  par_nom: string;
-  lance_le: string;
-  fin_le: string;
-  reponses: { appareil: string; nom: string; repondu_le: string }[];
-}
 export interface PartageAdmin {
   id: string;
   session_id: string;
@@ -118,7 +110,6 @@ export interface DonneesAdmin {
   sessions: SessionAdmin[];
   presences: PresenceAdmin[];
   journal: JournalAdmin[];
-  appels: AppelAdmin[];
   partages: PartageAdmin[];
   /** Sacs à documents des chantiers, et documents en place (chantiers et dossiers des agents). */
   docChantiers: DocChantierAdmin[];
@@ -126,7 +117,7 @@ export interface DonneesAdmin {
   lu: number;
 }
 
-export const VIDE: DonneesAdmin = { codes: [], materiel: [], eqJournal: [], appareils: [], sessions: [], presences: [], journal: [], appels: [], partages: [], docChantiers: [], documents: [], lu: 0 };
+export const VIDE: DonneesAdmin = { codes: [], materiel: [], eqJournal: [], appareils: [], sessions: [], presences: [], journal: [], partages: [], docChantiers: [], documents: [], lu: 0 };
 
 /** Tout ce que montre l'espace administrateur pour une entreprise. Lève une erreur si les codes sont illisibles. */
 export async function chargerDonnees(entreprise: string): Promise<DonneesAdmin> {
@@ -153,19 +144,13 @@ export async function chargerDonnees(entreprise: string): Promise<DonneesAdmin> 
   const sid = sessions.map((x) => x.id);
   const vide = { data: [], error: null };
   const semaine = new Date(Date.now() - 7 * 86_400_000).toISOString();
-  const [p, j, ap, pa] = sid.length
+  const [p, j, pa] = sid.length
     ? await Promise.all([
         s.from('asp_presences').select('*').in('session_id', sid),
         s.from('asp_presence_journal').select('*').in('session_id', sid).gte('t', semaine).order('t', { ascending: false }).limit(400),
-        s
-          .from('asp_appels')
-          .select('id, session_id, par_nom, lance_le, fin_le, reponses:asp_appel_reponses(appareil, nom, repondu_le)')
-          .in('session_id', sid)
-          .order('lance_le', { ascending: false })
-          .limit(60),
         s.from('asp_partages').select('id, session_id, activite, nom, entreprise, maj, donnees').in('session_id', sid).order('maj', { ascending: false }),
       ])
-    : [vide, vide, vide, vide];
+    : [vide, vide, vide];
   const [dc, documents] = await docs;
   return {
     codes,
@@ -175,7 +160,6 @@ export async function chargerDonnees(entreprise: string): Promise<DonneesAdmin> 
     sessions,
     presences: p.error ? [] : ((p.data ?? []) as PresenceAdmin[]).map((x) => ({ ...x, details: Array.isArray(x.details) ? x.details : [] })),
     journal: j.error ? [] : ((j.data ?? []) as JournalAdmin[]),
-    appels: ap.error ? [] : ((ap.data ?? []) as AppelAdmin[]).map((x) => ({ ...x, reponses: x.reponses ?? [] })),
     partages: pa.error ? [] : ((pa.data ?? []) as PartageAdmin[]),
     docChantiers: dc.error ? [] : ((dc.data ?? []) as DocChantierAdmin[]),
     documents,
@@ -287,12 +271,6 @@ export function resumer(d: DonneesAdmin, now: number): Resume {
       alertes.push({ niveau: 1, texte: `${p.nom || 'Un agent'} : pas de nouvelles depuis ${depuis(p.maj, now).replace('il y a ', '')} (${nomSession.get(p.session_id) ?? 'chantier'})`, session: p.session_id });
   }
   for (const s of ouvertes) {
-    const a = d.appels.find((x) => x.session_id === s.id && ms(x.fin_le) > now);
-    if (a) {
-      const ont = new Set(a.reponses.map((r) => r.appareil));
-      const manquent = pres.filter((p) => p.session_id === s.id && !ont.has(p.appareil));
-      if (manquent.length) alertes.push({ niveau: 1, texte: `Appel en cours sur « ${s.nom} » : ${manquent.length} sans réponse`, session: s.id });
-    }
     const reste = ms(s.expire_le) - now;
     if (reste < 2 * 3600_000) alertes.push({ niveau: 2, texte: `Le chantier « ${s.nom} » s’arrête à ${hm(s.expire_le)}`, session: s.id });
   }
@@ -332,10 +310,4 @@ export function texteJournal(j: EqJournal): string {
   const ou = [j.chantier, titreDate(j.date, true).replace(/^Nuit du /, '')].filter(Boolean).join(', ');
   const quoi = j.action === 'ajout' ? `a ajouté ${j.membre}` : `a retiré ${j.membre}${j.motif ? ` (${NOM_MOTIF[j.motif].toLowerCase()}${j.commentaire ? ` : ${j.commentaire}` : ''})` : ''}`;
   return `Équipe ${j.equipe ?? ''}${ou ? ` (${ou})` : ''} : ${j.par ?? 'l’ASP'} ${quoi}`;
-}
-
-/** Bilan d'un appel : présents, et agents du chantier qui n'ont pas répondu. */
-export function bilan(a: AppelAdmin, presences: PresenceAdmin[]): { presents: number; manquants: PresenceAdmin[] } {
-  const ont = new Set(a.reponses.map((r) => r.appareil));
-  return { presents: a.reponses.length, manquants: presences.filter((p) => p.session_id === a.session_id && !ont.has(p.appareil)) };
 }

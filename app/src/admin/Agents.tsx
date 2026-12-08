@@ -231,7 +231,7 @@ function NouvelAgent(p: { entreprise: { id: string }; onClose: () => void; onMsg
               </option>
             ))}
           </select>
-          <Interrupteur checked={chef} onChange={setChef} label="Chef d’équipe" hint="Voit son équipe sur les chantiers partagés (qui est en poste) et fait l’appel." />
+          <Interrupteur checked={chef} onChange={setChef} label="Chef d’équipe" hint="Voit son équipe sur les chantiers partagés (qui est en poste, depuis quand)." />
           <Interrupteur checked={demo} onChange={setDemo} label="Code démo" hint={HINT_DEMO} />
           {err && (
             <p className="ds-hint error" role="alert">
@@ -324,9 +324,9 @@ function FicheAgent(p: {
 
         <Interrupteur
           checked={!!c.chef}
-          onChange={(v) => void changer({ chef: v }, v ? `${c.nom} est chef d’équipe : il voit son équipe et fait l’appel sur les chantiers partagés.` : `${c.nom} n’est plus chef d’équipe.`)}
+          onChange={(v) => void changer({ chef: v }, v ? `${c.nom} est chef d’équipe : il voit son équipe sur les chantiers partagés.` : `${c.nom} n’est plus chef d’équipe.`)}
           label="Chef d’équipe"
-          hint="Voit son équipe sur les chantiers partagés (qui est en poste, depuis quand) et fait l’appel."
+          hint="Voit son équipe sur les chantiers partagés (qui est en poste, depuis quand)."
         />
         <Interrupteur
           checked={!!c.demo}

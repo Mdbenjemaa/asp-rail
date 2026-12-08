@@ -72,7 +72,7 @@ export function ExportChantier(p: { s: SessionAdmin; codes: Code[]; onMsg: (m: s
     setBusy(true);
     try {
       const d = await chargerChantier(p.s.id);
-      const feuilles = feuillesChantier(p.s, postesTenus(d.journal, d.presences), d.journal, d.appels, p.codes);
+      const feuilles = feuillesChantier(p.s, postesTenus(d.journal, d.presences), d.journal, p.codes);
       telechargerClasseur(nomFichier(`presences ${p.s.nom}`), feuilles);
       p.onMsg(`Présences de « ${p.s.nom} » dans le fichier Excel.`);
     } catch {
