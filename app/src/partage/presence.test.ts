@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Donnees } from './donnees';
 import { choisirPresence, duJour, etatMembre, SANS_MISSION } from './presence';
-import type { Equipe, MembreEquipe } from './session';
+import type { MembreEquipe } from './session';
 
 const d = (niveau: Donnees['niveau'], titre: string): Donnees => ({ v: 1, titre, etat: `État ${titre}`, niveau, ligne: null, details: ['PK 28+700', 'b', 'c', 'd'], geo: [] });
 
