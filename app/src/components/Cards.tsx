@@ -211,6 +211,16 @@ export function ErrorCard({ message, onClose }: { message: string; onClose: () =
   );
 }
 
-export function HintCard({ text }: { text: string }) {
-  return <div className="ucard hint-card">{text}</div>;
+/** Message d'aide sur la carte ; « ✕ » le ferme jusqu'à la prochaine ouverture de l'appli. */
+export function HintCard({ text, onClose }: { text: string; onClose?: () => void }) {
+  return (
+    <section className="ucard hint-card">
+      <p>{text}</p>
+      {onClose && (
+        <button className="round-btn light" onClick={onClose} aria-label="Fermer ce message">
+          <Icon name="close" size={20} />
+        </button>
+      )}
+    </section>
+  );
 }
