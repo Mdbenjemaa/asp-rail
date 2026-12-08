@@ -121,6 +121,8 @@ export default function App() {
   const [northSeq, setNorthSeq] = useState(0);
   // Fiche « Autour de toi » / « Prochain » réduite : le choix reste d'une ouverture à l'autre.
   const [cardFolded, setCardFolded] = useState(() => loadPref<boolean>('asp-fiche-reduite', false) === true);
+  // Le message d'aide de la carte, fermé avec « ✕ » : il revient à la prochaine ouverture de l'appli.
+  const [aideFermee, setAideFermee] = useState(false);
   const foldCard = (f: boolean) => {
     setCardFolded(f);
     savePref('asp-fiche-reduite', f);
@@ -738,9 +740,10 @@ export default function App() {
     );
   } else if (around) {
     card = <AroundCard around={around} onFocus={(at) => showOnMap(at)} onAll={() => openAutour('autour')} folded={cardFolded} onFold={foldCard} />;
-  } else if (loc.phase === 'idle' && !following) {
+  } else if (loc.phase === 'idle' && !following && !aideFermee) {
     card = (
       <HintCard
+        onClose={() => setAideFermee(true)}
         text={
           PREVIEW
             ? 'Aperçu sans GPS : appui long sur la carte, près des voies = me placer ici.'

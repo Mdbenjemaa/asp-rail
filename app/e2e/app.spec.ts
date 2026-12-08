@@ -19,6 +19,9 @@ test('premier lancement : avertissement, puis accueil et carte', async ({ page }
   await toCarte(page);
   await expect(page.locator('.hint-card')).toContainText('Me repérer');
   await expect(page.getByRole('button', { name: 'Suivre le PK' })).toBeVisible();
+  // Le message d'aide se ferme avec « ✕ »… et revient à la prochaine ouverture.
+  await page.locator('.hint-card').getByRole('button', { name: 'Fermer ce message' }).click();
+  await expect(page.locator('.hint-card')).toHaveCount(0);
   // Accepté une fois pour toutes ; l'appli rouvre sur l'accueil général.
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Choisis ta mission' })).toBeVisible();
