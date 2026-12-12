@@ -1,5 +1,5 @@
 """
-Dessins des signaux pour la carte et les fiches, dessinés pour ASP Rail et PK Rail d'après la description réglementaire
+Dessins des signaux pour la carte et les fiches, dessinés pour ASP Rail d'après la description réglementaire
 de chaque signal (forme, couleurs, feux, inscriptions). Aucun dessin n'est repris d'ailleurs.
 
 Usage :

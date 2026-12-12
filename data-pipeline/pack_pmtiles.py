@@ -31,7 +31,7 @@ with open(dst, 'wb') as out:
             'center_zoom': 5, 'center_lon_e7': int(2.4e7), 'center_lat_e7': int(46.6e7),
         },
         {
-            'name': 'Repère Rail', 'format': 'pbf',
+            'name': 'ASP Rail', 'format': 'pbf',
             'attribution': '© SNCF Réseau (open data) · © contributeurs OpenStreetMap',
             'vector_layers': [{'id': l, 'fields': {}} for l in LAYERS],
         },

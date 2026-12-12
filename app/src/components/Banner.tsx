@@ -55,7 +55,7 @@ function awayText(away: Away | null | undefined, radius: number, lines?: Manifes
     return {
       eyebrow: 'Hors réseau',
       big: 'Hors du réseau ferré français',
-      sub: manual ? 'PK Rail couvre seulement les lignes de France.' : 'PK Rail couvre seulement les lignes de France. Ta position reste affichée sur la carte.',
+      sub: manual ? 'ASP Rail couvre seulement les lignes de France.' : 'ASP Rail couvre seulement les lignes de France. Ta position reste affichée sur la carte.',
     };
   }
   if (away?.kind === 'loin' && away.line) {
