@@ -161,7 +161,8 @@ avec cinq onglets en bas (données relues toutes les 30 secondes) :
 - **Chantiers**, **Archives**, **Entreprise** : voir plus bas. Le menu « ⋯ » en haut donne le compte connecté, le
   choix de l'entreprise, « Revenir à l'appli » et « Se déconnecter ».
 
-Côté serveur (Supabase, adresse dans `app/src/lib/server.ts`) : tables `asp_codes` (avec `expire_le`, `hors_ligne_h` et
+Côté serveur (projet Supabase « asp-rail », propre à ASP Rail ; adresse dans `app/src/lib/server.ts` ; schéma complet dans
+`supabase/migrations`, à appliquer dans l'ordre, le socle `20261124_asp_socle.sql` en premier) : tables `asp_codes` (avec `expire_le`, `hors_ligne_h` et
 `entreprise_id`) et `asp_appareils` (lecture et écriture réservées aux administrateurs de l'entreprise), fonctions
 `asp_verifier_code` (seule ouverte sans compte : répond oui ou non, pourquoi — coupé, fini, inconnu —, le nom du code,
 sa fin, son temps sans réseau et son entreprise ; note le téléphone), `asp_logo` et `asp_creer_code`. Les chantiers,
