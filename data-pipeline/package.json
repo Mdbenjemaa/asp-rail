@@ -1,5 +1,5 @@
 {
-  "name": "repere-rail-data",
+  "name": "asp-rail-data",
   "private": true,
   "type": "module",
   "dependencies": {

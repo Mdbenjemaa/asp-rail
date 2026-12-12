@@ -138,7 +138,7 @@ const MYMAPS_ERR: Record<string, string> = {
 async function fetchMyMaps(src: { mid: string } | { link: string }): Promise<string> {
   const offline = 'Pas de réseau : il en faut pour aller chercher les points sur Google My Maps. Réessaie quand tu as du réseau.';
   if (!navigator.onLine) throw new Error(offline);
-  const res = await fetch(`${SB_URL}/functions/v1/mymaps`, {
+  const res = await fetch(`${SB_URL}/functions/v1/asp-mymaps`, {
     method: 'POST',
     headers: { apikey: SB_KEY, 'Content-Type': 'application/json' },
     body: JSON.stringify(src),

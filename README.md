@@ -5,8 +5,8 @@ sur le réseau (ligne et PK), calculer le délai et la distance d'annonce, place
 garder sa fiche et ses check-lists, suivre une mission PN, LAM ou S9 pas à pas avec son journal horodaté et son carnet
 de dépêches, et réviser. Elle s'installe sur l'écran d'accueil (iPhone et Android) et marche sans réseau là où on est déjà passé.
 
-Construite sur la base de [PK Rail](https://github.com/Mdbenjemaa/pk-rail) (repérage, suivi du PK, carte des voies),
-avec en plus l'espace ASP.
+Appli autonome : repérage, suivi du PK et carte des voies sont construits ici à partir des données ouvertes
+(SNCF Réseau, OpenStreetMap), avec l'espace ASP.
 
 **Adresse :** https://mdbenjemaa.github.io/asp-rail/ (accès par code, voir plus bas)
 
@@ -32,7 +32,7 @@ des boutons** : Compact (plus de choses à l'écran), Normal, ou Grand (soleil, 
 | Fiche chantier | Le résultat en haut ; ce qui reste à régler, regroupé dans une carte « 3 points à régler » qui s'ouvre d'un toucher (avec la correction en un toucher quand l'interdiction de circulation est obligatoire) ; le dispositif (ASP, annonceurs, répétiteurs, sentinelles, chacun dans une feuille) ; check-lists ; équipe et notes ; chaque réglage rouvre son étape. En bas : Partager (fiche CADA en PDF, résumé par message) et Carte. |
 | Dans la chaîne | En haut de l'accueil de l'Annonce : **ASP** (je prépare le chantier) ou **Dans la chaîne** (annonceur, répétiteur, sentinelle ; gardé sur le téléphone). Côté chaîne : **mon poste** (rôle et code A1, R1, S1…, ligne et PK, ce que je surveille, jusqu'où je dois voir arriver les trains, mon ASP avec « Appeler »), saisi à la main ou **pris dans la chaîne que mon ASP partage** sur le chantier partagé (PK, voies et point d'annonce viennent de lui et suivent quand il me déplace). Le GPS dit si je suis à mon poste (« Ton poste est à 218 m, vers les PK décroissants »). **Mon service** : « Je suis en place », +1 à chaque train annoncé (par point d'annonce s'il y en a plusieurs), incidents et observations, « Fin de poste », puis **compte rendu de poste en PDF** signé par l'agent et l'ASP. **Mes gestes et signaux** : fiche réflexe annonceur, répétiteur, sentinelle, et ce qui vaut pour tous (avant le poste, ce que j'annonce, si je ne peux plus assurer mon poste, arrêt d'urgence), reprise du mémo. Mon poste et ce que je dois voir sont aussi sur la carte. Côté ASP, la fiche et l'accueil montrent qui a pris chaque poste de sa chaîne et s'il est en place. |
 | Intervention | Dans la fiche (et sur l'accueil pour le chantier du jour) : un bouton pour le prochain moment, qui note l'heure d'un toucher (arrivée, dispositif en place, début et fin des travaux, dispositif levé ; chaque heure se corrige), « +1 » par voie et sens à chaque train annoncé (le dernier s'annule), incidents et observations avec l'heure. Au « Dispositif levé », le compte rendu est proposé : **PDF** (horaires et durées, trains annoncés par voie avec leurs heures, incidents et observations, plan de situation, dispositif, signatures au doigt de l'ASP et du responsable du chantier) ou par message. |
-| Carte | Une seule barre en bas (les onglets) : « Rechercher » et « Me repérer » en ronds, « Suivre le PK » au milieu. Le repérage de PK Rail, plus la zone de travail, les points d'annonce et les agents du chantier. **Appui long sur un agent** (ASP, annonceur, répétiteur, sentinelle), puis le glisser : il reste posé sur la voie du chantier, son PK et sa distance au point d'annonce s'affichent en direct ; au relâcher, le PK est enregistré dans la fiche (avec « Annuler ») et ce qu'il doit voir, ou ce qui devient à régler, est signalé. Sans appui long (pratique sur iPhone) : toucher l'agent, « Déplacer A1 », puis toucher ou glisser sur la voie ; deux doigts pour zoomer pendant ce temps. Chaque annonceur (et sentinelle) a un trait pointillé jusqu'au point d'annonce qu'il doit voir, avec la distance (« A1 → PA V1 ▲ · 432 m », gris s'il est au-delà du point) ; en le touchant, sa fiche donne son point d'annonce, ce qu'il doit voir et le calcul (vitesse × délai = distance avant le chantier). |
+| Carte | Une seule barre en bas (les onglets) : « Rechercher » et « Me repérer » en ronds, « Suivre le PK » au milieu. Le repérage (voir plus bas), plus la zone de travail, les points d'annonce et les agents du chantier. **Appui long sur un agent** (ASP, annonceur, répétiteur, sentinelle), puis le glisser : il reste posé sur la voie du chantier, son PK et sa distance au point d'annonce s'affichent en direct ; au relâcher, le PK est enregistré dans la fiche (avec « Annuler ») et ce qu'il doit voir, ou ce qui devient à régler, est signalé. Sans appui long (pratique sur iPhone) : toucher l'agent, « Déplacer A1 », puis toucher ou glisser sur la voie ; deux doigts pour zoomer pendant ce temps. Chaque annonceur (et sentinelle) a un trait pointillé jusqu'au point d'annonce qu'il doit voir, avec la distance (« A1 → PA V1 ▲ · 432 m », gris s'il est au-delà du point) ; en le touchant, sa fiche donne son point d'annonce, ce qu'il doit voir et le calcul (vitesse × délai = distance avant le chantier). |
 | Calcul | Distance d'annonce selon la vitesse, le dégagement et la marge, avec le tableau complet (30 à 300 km/h, 5 à 60 s). |
 | Réviser | Une mission à la fois (bascule Annonce · Agent PN · LAM / S9, celle du jour par défaut). « Ma séance » : la progression au quiz en grand et **Réviser 5 min** (10 questions, mes erreurs d'abord, puis celles jamais vues). Trois cases avec leur barre de progression : mémo des règles du support (avec recherche, fiches lues), quiz avec explications (série de 10, par thème, « mes erreurs »), cas pratiques (les 7 exercices « Terrain et CADA » corrigés par le même moteur de calcul, ou les procédures à remettre dans l'ordre). « À savoir par cœur » : les règles essentielles en cartes à retourner. |
 
@@ -121,14 +121,14 @@ cette ligne**, jamais le PDF ni les autres agents.
 Code : `app/src/planning/` (`lire.ts` lecture du tableau par la position du texte, `jour.ts` sens d'une case,
 `store.ts` semaines gardées). Vérifié sur 28 plannings réels (S20 à S49) : chaque case retrouvée à l'identique.
 
-## Repérage (repris de PK Rail)
+## Repérage
 
 | Fonction | Ce qu'elle fait |
 | --- | --- |
 | Me repérer | Rattache la position GPS à la ligne la plus proche : PK, vitesse, électrification, signaux, PN, gares autour. Appui long sur la carte : « me placer ici ». Loin des voies : la voie la plus proche et sa distance ; à l'étranger : « Hors du réseau ferré français ». |
 | Suivre le PK | Compteur PK au mètre qui défile en avançant, dans les deux sens. |
 | Aller au PK | Taper un PK, le voir sur la carte, la distance depuis ta position et l'itinéraire. |
-| Recherche, couches, mes accès, signalements | Comme dans PK Rail ; « Signaler une anomalie » est dans le Menu. |
+| Recherche, couches, mes accès, signalements | Recherche de ligne, gare ou PK ; couches de la carte ; import de ses accès (KML, KMZ, lien Google My Maps) ; « Signaler une anomalie » est dans le Menu. |
 
 ## Code d'accès
 
@@ -161,7 +161,8 @@ avec cinq onglets en bas (données relues toutes les 30 secondes) :
 - **Chantiers**, **Archives**, **Entreprise** : voir plus bas. Le menu « ⋯ » en haut donne le compte connecté, le
   choix de l'entreprise, « Revenir à l'appli » et « Se déconnecter ».
 
-Côté serveur (projet Supabase « repere-rail ») : tables `asp_codes` (avec `expire_le`, `hors_ligne_h` et
+Côté serveur (projet Supabase « asp-rail », propre à ASP Rail ; adresse dans `app/src/lib/server.ts` ; schéma complet dans
+`supabase/migrations`, à appliquer dans l'ordre, le socle `20261124_asp_socle.sql` en premier) : tables `asp_codes` (avec `expire_le`, `hors_ligne_h` et
 `entreprise_id`) et `asp_appareils` (lecture et écriture réservées aux administrateurs de l'entreprise), fonctions
 `asp_verifier_code` (seule ouverte sans compte : répond oui ou non, pourquoi — coupé, fini, inconnu —, le nom du code,
 sa fin, son temps sans réseau et son entreprise ; note le téléphone), `asp_logo` et `asp_creer_code`. Les chantiers,
@@ -282,8 +283,8 @@ l'ASP dans `app/src/asp/`, l'activité PN dans `app/src/pn/`, LAM / S9 dans `app
 téléphone, brouillons, stockage plein), `lib/temps.ts` (heures et dates), `lib/pdfKit.ts` (mise en page des PDF),
 `app/` (thème, mise en page, accès, signalements, création — sortis de `App.tsx`).
 
-L'import d'un lien Google My Maps (« Mes accès ») passe par la fonction serveur `mymaps` du même projet Supabase :
-le navigateur ne peut pas lire Google directement.
+L'import d'un lien Google My Maps (« Mes accès ») passe par la fonction serveur `asp-mymaps`
+(`supabase/functions/asp-mymaps`, propre à ASP Rail) : le navigateur ne peut pas lire Google directement.
 
 ### Tests dans un navigateur
 
@@ -310,8 +311,8 @@ bash scripts/deploy_pages.sh
 Lance le lint et les tests unitaires, construit l'appli avec le bon chemin (`/asp-rail/`), la teste dans un
 navigateur, puis la publie sur la branche `gh-pages` (GitHub Pages). Si un test échoue, rien n'est publié.
 
-ASP Rail et PK Rail sont sur le même site (`mdbenjemaa.github.io`) : tout ce qu'ASP Rail garde sur le téléphone
-porte le préfixe `asp-`, pour ne jamais se mélanger avec PK Rail.
+Tout ce qu'ASP Rail garde sur le téléphone porte le préfixe `asp-`, pour ne jamais se mélanger avec une autre appli
+publiée sur le même site (`mdbenjemaa.github.io`).
 
 ## Licence
 
@@ -319,7 +320,7 @@ porte le préfixe `asp-`, pour ne jamais se mélanger avec PK Rail.
 ni réutilisé sans l'accord écrit de l'auteur.
 
 Les dessins de la signalisation sont faits pour l'appli d'après la description réglementaire de chaque signal
-(forme, couleurs, feux, inscriptions) : `scripts/dessiner_signaux.py` (le même que PK Rail), rendu avec rsvg-convert
+(forme, couleurs, feux, inscriptions) : `scripts/dessiner_signaux.py`, rendu avec rsvg-convert
 et la police Roboto.
 
 Données : © SNCF Réseau (open data), © contributeurs OpenStreetMap (ODbL), fond plan OpenFreeMap / OpenMapTiles,

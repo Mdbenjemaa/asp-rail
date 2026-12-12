@@ -4,7 +4,7 @@ import { entrepriseChoisie, invitationDuHash, jetonDuLien, lireRole } from './cl
 describe('lien « mot de passe oublié » collé à la main', () => {
   const jeton = 'pkce_0123456789abcdefABCDEF-_xyz';
   it('lit le jeton du lien, même enveloppé par la messagerie', () => {
-    const lien = `https://rlywthlidnrykiacfudz.supabase.co/auth/v1/verify?token=${jeton}&type=recovery&redirect_to=https://mdbenjemaa.github.io/asp-rail/?admin`;
+    const lien = `https://ejowhyozzormghxmngzf.supabase.co/auth/v1/verify?token=${jeton}&type=recovery&redirect_to=https://mdbenjemaa.github.io/asp-rail/?admin`;
     expect(jetonDuLien(lien)).toBe(jeton);
     expect(jetonDuLien(`  ${lien}\n`)).toBe(jeton);
     expect(jetonDuLien(`https://www.google.com/url?q=${encodeURIComponent(lien)}&sa=D`)).toBe(jeton);
