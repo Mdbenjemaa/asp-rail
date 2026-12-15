@@ -65,6 +65,18 @@ cases en direct, le 3e onglet (Calcul, Dérangement ou Urgences) et « Réviser 
 | Urgences (3e onglet) | Fiches réflexes du livret : conducteur défaillant, SAM franchi, gabarit ou point protégé engagé, dérive, vitesse excessive, conducteur électrique tombé ; aléas (consignes non respectées, panne, câble endommagé, changement de point de mise en voie ou d'organisation, aléa S9). Notées au journal si on vient d'une mission. |
 | Réviser | Mémo LAM / S9 (20 fiches), quiz avec explications, et 7 cas pratiques « remets les gestes dans l'ordre ». |
 
+### Quatrième activité : RSO (représentant de la sécurité opérationnelle)
+
+| Écran (activité RSO) | Ce qu'il fait |
+| --- | --- |
+| Accueil | « Ma mission RSO » avec la prochaine chose à faire (vérifications, attestation à obtenir, ARF à délivrer, restitutions), « Écart ou danger ? Fiches réflexes », mémo et quiz RSO. |
+| Nouvelle mission | Lieu (GPS ou ligne et PK), ISF (numéro reporté sur les ARF, validité, MOE travaux, présence continue), RCE des entreprises (spécialisée caténaire ou non), phases avec leurs mesures par voie recopiées de l'ISF (AVIC, AMHT, AAN et leurs PK). |
+| Mission RSO | Vérifications d'avant travaux ; pour chaque phase, les attestations reçues (écarts de voie ou de PK signalés) puis l'ARF de chaque RCE, avec les PK les plus restrictifs calculés voie par voie ; annonce seule : l'AAN vaut autorisation, pas d'ARF ; entreprise spécialisée caténaire : ARF sans l'AMHT. Fin : ARF restituées (cadre C) avant de rendre l'AMHT, la voie (dépêche au CCh) et l'AAN. Carnet de dépêches, journal, PDF et clôture. |
+| Aléas (3e onglet) | Danger grave et imminent, obstacle (coupure d'urgence, couverture), entreprise sans ARF, intervention non prévue à l'ISF, mesures non conformes, pas d'ISF, évolution des mesures, litige, dégradations. |
+| Réviser | Mémo RSO (12 fiches), quiz (35 questions), 6 cas pratiques « remets les gestes dans l'ordre ». D'après le programme de formation RSO (Fer Expert). |
+
+La mission RSO ne se partage pas encore sur un chantier partagé.
+
 ### Export PDF des journaux et de la fiche CADA
 
 Le bouton « Journal » d'une mission PN ou LAM / S9, et « Partager › Fiche CADA en PDF » d'un chantier, ouvrent la

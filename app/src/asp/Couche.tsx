@@ -23,6 +23,11 @@ import { MissionLamScreen, MissionsLamScreen } from '../lam/MissionLamScreen';
 import { NouvelleMissionLam } from '../lam/NouvelleMissionLam';
 import { EXERCICES_LAM } from '../lam/ordre';
 import { Urgences } from '../lam/Urgences';
+import { AleasRso } from '../rso/Aleas';
+import { MEMO_RSO } from '../rso/memo';
+import { MissionRsoScreen, MissionsRsoScreen } from '../rso/MissionRsoScreen';
+import { NouvelleMissionRso } from '../rso/NouvelleMissionRso';
+import { EXERCICES_RSO } from '../rso/ordre';
 import { Diagnostic } from '../pn/Diagnostic';
 import { MissionScreen, MissionsScreen } from '../pn/MissionScreen';
 import { NouvelleMission } from '../pn/NouvelleMission';
@@ -37,7 +42,7 @@ import { useArchivees } from '../archive/missions';
 /** Écrans dont le contenu dépend de ce que l'entreprise a dans l'appli. */
 function permis(v: Vue, m: Modules): boolean {
   if (v.k === 'memo') return m.memo;
-  if (v.k === 'quiz' || v.k === 'cas' || v.k === 'pn-ordre' || v.k === 'lam-ordre') return m.quiz;
+  if (v.k === 'quiz' || v.k === 'cas' || v.k === 'pn-ordre' || v.k === 'lam-ordre' || v.k === 'rso-ordre') return m.quiz;
   if (v.k === 'planning') return m.planning;
   return true;
 }
@@ -49,6 +54,7 @@ export function Couche(p: {
   onNew: () => void;
   onNewMission: () => void;
   onNewMissionLam: () => void;
+  onNewMissionRso: () => void;
   onMenu: () => void;
   onWhere: () => void;
   onTab: (t: Onglet) => void;
@@ -61,9 +67,9 @@ export function Couche(p: {
   return (
     <>
       {p.tab === 'accueil' && (
-        <Accueil ctx={ctx} couvert={p.pile.length > 0} onNew={p.onNew} onNewMission={p.onNewMission} onNewMissionLam={p.onNewMissionLam} onMenu={p.onMenu} onWhere={p.onWhere} onTab={p.onTab} />
+        <Accueil ctx={ctx} couvert={p.pile.length > 0} onNew={p.onNew} onNewMission={p.onNewMission} onNewMissionLam={p.onNewMissionLam} onNewMissionRso={p.onNewMissionRso} onMenu={p.onMenu} onWhere={p.onWhere} onTab={p.onTab} />
       )}
-      {p.tab === 'calcul' && (activite === 'pn' ? <Diagnostic ctx={ctx} onglet /> : activite === 'lam' ? <Urgences ctx={ctx} onglet /> : <CalculRapide />)}
+      {p.tab === 'calcul' && (activite === 'pn' ? <Diagnostic ctx={ctx} onglet /> : activite === 'lam' ? <Urgences ctx={ctx} onglet /> : activite === 'rso' ? <AleasRso ctx={ctx} onglet /> : <CalculRapide />)}
       {p.tab === 'documents' && <DocumentsOnglet ctx={ctx} />}
       {p.tab === 'reviser' && <Reviser ctx={ctx} />}
       {p.pile.map((v, k) => {
@@ -93,6 +99,8 @@ export function Couche(p: {
               <MemoScreen key={key} onBack={ctx.back} section={v.section} sections={MEMO_PN} titre="Mémo PN" banque="pn" />
             ) : v.banque === 'lam' ? (
               <MemoScreen key={key} onBack={ctx.back} section={v.section} sections={MEMO_LAM} titre="Mémo LAM / S9" banque="lam" />
+            ) : v.banque === 'rso' ? (
+              <MemoScreen key={key} onBack={ctx.back} section={v.section} sections={MEMO_RSO} titre="Mémo RSO" banque="rso" />
             ) : (
               <MemoScreen key={key} onBack={ctx.back} section={v.section} />
             );
@@ -120,6 +128,16 @@ export function Couche(p: {
             return <MissionsLamScreen key={key} hidden={hidden} ctx={ctx} onNew={p.onNewMissionLam} />;
           case 'lam-dsh':
             return <ControleDsh key={key} ctx={ctx} hidden={hidden} />;
+          case 'rso-nouvelle':
+            return <NouvelleMissionRso key={key} id={v.id} etape={v.etape} seule={v.seule} hidden={hidden} ctx={ctx} />;
+          case 'rso-mission':
+            return <MissionRsoScreen key={key} id={v.id} hidden={hidden} ctx={ctx} />;
+          case 'rso-aleas':
+            return <AleasRso key={key} ctx={ctx} missionId={v.id} hidden={hidden} />;
+          case 'rso-ordre':
+            return <OrdreScreen key={key} ctx={ctx} hidden={hidden} exercices={EXERCICES_RSO} titre="Cas pratiques RSO" source="le programme de formation RSO" banque="rso" />;
+          case 'rso-missions':
+            return <MissionsRsoScreen key={key} hidden={hidden} ctx={ctx} onNew={p.onNewMissionRso} />;
           case 'planning':
             return <PlanningScreen key={key} ctx={ctx} hidden={hidden} partage={v.partage} />;
           case 'poste':

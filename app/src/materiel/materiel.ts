@@ -11,7 +11,7 @@ import { loadPref, savePref } from '../lib/me';
 import { magasin } from '../lib/magasin';
 import { SB_KEY, SB_URL } from '../lib/server';
 
-export type Metier = 'tous' | 'asp' | 'chaine' | 'pn' | 'lam';
+export type Metier = 'tous' | 'asp' | 'chaine' | 'pn' | 'lam' | 'rso';
 export type Genre = 'equipement' | 'vehicule';
 
 export interface Materiel {
@@ -49,7 +49,7 @@ export interface Materiel {
   maj: string;
 }
 
-export const NOM_METIER: Record<Metier, string> = { tous: 'Tous les métiers', asp: 'Annonce (ASP)', chaine: 'Dans la chaîne', pn: 'Agent PN', lam: 'AP LAM / S9' };
+export const NOM_METIER: Record<Metier, string> = { tous: 'Tous les métiers', asp: 'Annonce (ASP)', chaine: 'Dans la chaîne', pn: 'Agent PN', lam: 'AP LAM / S9', rso: 'RSO' };
 export const NOM_ETAT: Record<string, string> = { neuf: 'Neuf', bon: 'Bon état', abime: 'Abîmé', perdu: 'Perdu' };
 /** Une échéance est « proche » à moins de 30 jours. */
 export const JOURS_RAPPEL = 30;

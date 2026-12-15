@@ -23,8 +23,8 @@ export type Vue =
   | { k: 'fiche'; id: string; ouvrir?: 'compte-rendu' | 'fin' }
   | { k: 'checklists'; id: string }
   | { k: 'chantiers' }
-  | { k: 'memo'; section?: string; banque?: 'asp' | 'pn' | 'lam' }
-  | { k: 'quiz'; banque?: 'asp' | 'pn' | 'lam'; seance?: boolean }
+  | { k: 'memo'; section?: string; banque?: 'asp' | 'pn' | 'lam' | 'rso' }
+  | { k: 'quiz'; banque?: 'asp' | 'pn' | 'lam' | 'rso'; seance?: boolean }
   | { k: 'cas' }
   | { k: 'pn-nouvelle'; id: string; etape?: EtapePn; seule?: boolean }
   | { k: 'pn-mission'; id: string }
@@ -37,6 +37,11 @@ export type Vue =
   | { k: 'lam-ordre' }
   | { k: 'lam-missions' }
   | { k: 'lam-dsh' }
+  | { k: 'rso-nouvelle'; id: string; etape?: EtapeRso; seule?: boolean }
+  | { k: 'rso-mission'; id: string }
+  | { k: 'rso-aleas'; id?: string }
+  | { k: 'rso-ordre' }
+  | { k: 'rso-missions' }
   | { k: 'planning'; partage?: boolean }
   | { k: 'poste'; id: string }
   | { k: 'poste-edit'; id: string; nouveau?: boolean }
@@ -51,6 +56,7 @@ export type Vue =
 
 export type EtapePn = 'role' | 'pn' | 'equipement' | 'chantier';
 export type EtapeLam = 'type' | 'lieu' | 'detail' | 'chantier';
+export type EtapeRso = 'lieu' | 'isf' | 'rce' | 'phases';
 
 export interface Ctx {
   manifest: Manifest | null;

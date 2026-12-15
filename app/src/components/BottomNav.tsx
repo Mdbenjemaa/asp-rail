@@ -10,8 +10,8 @@ const ONGLETS: [Onglet, string, string][] = [
   ['reviser', 'Réviser', 'book'],
 ];
 
-/** 3e onglet selon l'activité : « Calcul » (annonce), « Dérangement » (agent PN), « Urgences » (LAM / S9). */
-const TROISIEME: Record<'asp' | 'pn' | 'lam', [string, string]> = { asp: ['Calcul', 'calc'], pn: ['Dérangement', 'alert'], lam: ['Urgences', 'alert'] };
+/** 3e onglet selon l'activité : « Calcul » (annonce), « Dérangement » (agent PN), « Urgences » (LAM / S9), « Aléas » (RSO). */
+const TROISIEME: Record<'asp' | 'pn' | 'lam' | 'rso', [string, string]> = { asp: ['Calcul', 'calc'], pn: ['Dérangement', 'alert'], lam: ['Urgences', 'alert'], rso: ['Aléas', 'alert'] };
 
 /** Barre du bas, comme les applis du téléphone : cinq onglets, celui ouvert en jaune. */
 export function BottomNav({
@@ -27,7 +27,7 @@ export function BottomNav({
   alerte?: boolean;
   /** Un document demande l'attention (à lire, périmé, à renouveler) : point sur l'onglet Documents. */
   alerteDocs?: string | null;
-  activite?: 'asp' | 'pn' | 'lam';
+  activite?: 'asp' | 'pn' | 'lam' | 'rso';
   /** Pas de mémo ni de quiz pour l'entreprise : pas d'onglet « Réviser ». */
   sansReviser?: boolean;
 }) {

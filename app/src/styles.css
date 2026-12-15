@@ -636,6 +636,7 @@ button:disabled { cursor: default; }
 .ac-ico { display: grid; place-items: center; width: 50px; height: 50px; border-radius: 16px; background: var(--brand); color: var(--brand-ink); }
 .ac-mission.pn .ac-ico { background: #ea580c; color: #fff; }
 .ac-mission.lam .ac-ico { background: #7c3aed; color: #fff; }
+.ac-mission.rso .ac-ico { background: #475569; color: #fff; }
 .ac-texte { display: grid; gap: 2px; min-width: 0; }
 .ac-texte b { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 20px; font-weight: 700; line-height: 1.15; }
 .ac-texte small { color: var(--muted); font-size: 14px; }
@@ -700,3 +701,9 @@ button:disabled { cursor: default; }
 .recal-liste li:first-child { border-top: 0; }
 .recal-liste li > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .recal-liste small { color: var(--muted); font-size: 13px; }
+
+/* Mission RSO : RCE, phases et mesures de l'ISF, limites incohérentes d'une ARF. */
+.rso-bloc { margin-bottom: 12px; }
+.rso-bloc-tete { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.rso-mesure { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 10px; }
+.ds-row.rso-vide b { color: #b91c1c; }

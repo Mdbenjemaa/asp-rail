@@ -1,6 +1,6 @@
 /**
  * Accueil. À chaque ouverture, l'accueil général : bonjour, le choix de la mission du jour (annonce, agent PN,
- * AP LAM / S9), chacune avec ce qui est en cours (un toucher sur la ligne du jour ouvre directement sa fiche),
+ * AP LAM / S9, RSO), chacune avec ce qui est en cours (un toucher sur la ligne du jour ouvre directement sa fiche),
  * puis mon planning ETF. Une fois la mission choisie, son accueil : pour l'annonce, « Mon chantier du jour »
  * (délai, distances, PK d'annonce) avec une seule action en couleur, des raccourcis, et les autres chantiers.
  */
@@ -17,6 +17,8 @@ import { ListeChantiers } from './Fiche';
 import { fermerMission, missionAOuvrir, ouvrirMission, useActivite, useMissionOuverte, type Activite } from './activite';
 import { missionLamDuJour, useMissionsLam } from '../lam/mission';
 import { missionDuJour, useMissions } from '../pn/mission';
+import { arfsEnCours, missionRsoDuJour, prochaine, titreMissionRso, useMissionsRso } from '../rso/mission';
+import { AccueilRso } from '../rso/AccueilRso';
 import { donneesChantier, donneesLam, donneesPn } from '../partage/donnees';
 import { usePositionDirecte } from './direct';
 import { AccueilLam } from '../lam/AccueilLam';
@@ -51,15 +53,17 @@ interface AccueilProps {
   onTab: (t: 'calcul' | 'reviser' | 'documents') => void;
   onNewMission: () => void;
   onNewMissionLam: () => void;
+  onNewMissionRso: () => void;
 }
 
-/** Les trois missions, telles qu'on les choisit sur l'accueil général. */
-const MISSIONS: { a: Activite; titre: string; sous: string; icon: 'vest' | 'tracks' | 'train' }[] = [
+/** Les quatre missions, telles qu'on les choisit sur l'accueil général. */
+const MISSIONS: { a: Activite; titre: string; sous: string; icon: 'vest' | 'tracks' | 'train' | 'people' }[] = [
   { a: 'asp', titre: 'Annonce', sous: 'ASP · TES M', icon: 'vest' },
   { a: 'pn', titre: 'Agent PN', sous: 'Passage à niveau · TES F', icon: 'tracks' },
   { a: 'lam', titre: 'AP LAM / S9', sous: 'LAM · protection S9', icon: 'train' },
+  { a: 'rso', titre: 'RSO', sous: 'Sécurité opérationnelle · ARF', icon: 'people' },
 ];
-const NOM_MISSION: Record<Activite, string> = { asp: 'Annonce', pn: 'Agent PN', lam: 'AP LAM / S9' };
+const NOM_MISSION: Record<Activite, string> = { asp: 'Annonce', pn: 'Agent PN', lam: 'AP LAM / S9', rso: 'RSO' };
 
 function Bonjour(p: { titre?: string; sous?: string; onMenu: () => void; onRetour?: () => void }) {
   const [maintenant] = useState(() => new Date());
@@ -113,9 +117,11 @@ function useEnCours(): Record<Activite, EnCours | null> {
   const actif = useActif();
   const missions = useMissions();
   const lams = useMissionsLam();
+  const rsos = useMissionsRso();
   const postes = usePostes();
   const cote = useCote();
   return useMemo(() => {
+    const r = missionRsoDuJour(rsos);
     const poste = cote === 'chaine' ? posteDuJour(postes) : null;
     const c = chantierDuJour(list, actif);
     const m = missionDuJour(missions);
@@ -131,8 +137,18 @@ function useEnCours(): Record<Activite, EnCours | null> {
           : null,
       pn: dp && m ? { titre: dp.titre, etat: dp.etat, niveau: dp.niveau, vue: { k: 'pn-mission', id: m.id }, date: m.date, maj: m.updated } : null,
       lam: dl && l ? { titre: dl.titre, etat: dl.etat, niveau: dl.niveau, vue: { k: 'lam-mission', id: l.id }, date: l.date, maj: l.updated } : null,
+      rso: r
+        ? {
+            titre: titreMissionRso(r),
+            etat: r.fin ? 'Mission finie' : r.debut ? (arfsEnCours(r).length ? `${arfsEnCours(r).length} ARF en cours` : prochaine(r).titre) : 'Pas encore commencée',
+            niveau: r.fin ? 'fini' : r.debut ? 'en-place' : 'attente',
+            vue: { k: 'rso-mission', id: r.id },
+            date: r.date,
+            maj: r.updated,
+          }
+        : null,
     };
-  }, [list, actif, missions, lams, postes, cote]);
+  }, [list, actif, missions, lams, rsos, postes, cote]);
 }
 
 /** Accueil général : bonjour, le choix de la mission, puis mon planning. */
@@ -152,6 +168,7 @@ function AccueilGeneral(p: AccueilProps) {
     ouvrirMission(a);
     if (a === 'asp') p.onNew();
     else if (a === 'pn') p.onNewMission();
+    else if (a === 'rso') p.onNewMissionRso();
     else p.onNewMissionLam();
   };
   return (
@@ -247,7 +264,7 @@ function AccueilMission(p: AccueilProps) {
       )}
       {activite === 'asp' && <MonEquipeAnnonce onToast={p.ctx.onToast} cada={c && r ? { c, r } : null} />}
       {activite === 'asp' && !chaine && <CadaAccueil onToast={p.ctx.onToast} cada={c && r ? { c, r } : null} />}
-      {sessionPartage && (
+      {sessionPartage && activite !== 'rso' && (
         <section className="ds-card pt-carte" aria-label="Chantier partagé">
           <PanneauPartage ctx={p.ctx} activite={chaine ? 'chaine' : activite} onVoir={p.ctx.onVoirPoint} />
         </section>
@@ -259,6 +276,8 @@ function AccueilMission(p: AccueilProps) {
         <AccueilPn ctx={p.ctx} direct={direct} onNew={p.onNewMission} onWhere={p.onWhere} />
       ) : activite === 'lam' ? (
         <AccueilLam ctx={p.ctx} direct={direct} onNew={p.onNewMissionLam} onWhere={p.onWhere} />
+      ) : activite === 'rso' ? (
+        <AccueilRso ctx={p.ctx} direct={direct} onNew={p.onNewMissionRso} onWhere={p.onWhere} />
       ) : (
         <>
         {c && r ? (

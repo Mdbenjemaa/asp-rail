@@ -1,4 +1,4 @@
-/** Cas pratiques (PN, LAM / S9) : remettre dans l'ordre les gestes d'une procédure, puis vérifier. */
+/** Cas pratiques (PN, LAM / S9, RSO) : remettre dans l'ordre les gestes d'une procédure, puis vérifier. */
 import { useState } from 'react';
 import { Icon } from '../components/parts';
 import { melanger } from '../asp/quiz';
@@ -7,7 +7,7 @@ import { Ecran, Ligne, Section } from '../asp/kit';
 import { EXERCICES_ORDRE, type ExerciceOrdre } from './ordre';
 import { marquer } from '../asp/progres';
 
-export function OrdreScreen(p: { ctx: Ctx; hidden?: boolean; exercices?: ExerciceOrdre[]; titre?: string; source?: string; banque?: 'pn' | 'lam' }) {
+export function OrdreScreen(p: { ctx: Ctx; hidden?: boolean; exercices?: ExerciceOrdre[]; titre?: string; source?: string; banque?: 'pn' | 'lam' | 'rso' }) {
   const [ex, setEx] = useState<ExerciceOrdre | null>(null);
   const titre = p.titre ?? 'Cas pratiques PN';
   if (ex) return <Exercice key={ex.id} ex={ex} hidden={p.hidden} onBack={() => setEx(null)} sous={titre.replace(/^Cas pratiques/, 'Cas pratique')} banque={p.banque ?? 'pn'} />;
@@ -23,7 +23,7 @@ export function OrdreScreen(p: { ctx: Ctx; hidden?: boolean; exercices?: Exercic
   );
 }
 
-function Exercice({ ex, onBack, hidden, sous, banque }: { ex: ExerciceOrdre; onBack: () => void; hidden?: boolean; sous: string; banque: 'pn' | 'lam' }) {
+function Exercice({ ex, onBack, hidden, sous, banque }: { ex: ExerciceOrdre; onBack: () => void; hidden?: boolean; sous: string; banque: 'pn' | 'lam' | 'rso' }) {
   const [pioche, setPioche] = useState(() => melanger(ex.etapes.map((_, i) => i)));
   const [ordre, setOrdre] = useState<number[]>([]);
   const [verifie, setVerifie] = useState(false);

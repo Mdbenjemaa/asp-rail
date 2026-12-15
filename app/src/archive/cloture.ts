@@ -1,11 +1,11 @@
 /**
- * Clôture de fin de mission : l'agent (ASP, agent PN, AP LAM / S9, annonceur, répétiteur, sentinelle) crée son
+ * Clôture de fin de mission : l'agent (ASP, agent PN, AP LAM / S9, RSO, annonceur, répétiteur, sentinelle) crée son
  * dossier PDF complet et signé, le télécharge, et la mission est archivée : verrouillée sur le téléphone, rangée dans
  * « Mes archives », et une copie part à son entreprise. Tant qu'une mission finie n'est pas clôturée, l'accueil le
  * rappelle.
  */
 
-export type TypeMission = 'asp' | 'pn' | 'lam' | 'chaine';
+export type TypeMission = 'asp' | 'pn' | 'lam' | 'rso' | 'chaine';
 
 /** Marque posée sur la mission à la clôture : plus rien ne la modifie ensuite. */
 export interface Cloture {
@@ -21,6 +21,7 @@ export const TYPE_MISSION_LABEL: Record<TypeMission, string> = {
   asp: 'Annonce (ASP)',
   pn: 'Agent PN',
   lam: 'AP LAM / S9',
+  rso: 'RSO',
   chaine: 'Chaîne d’annonce',
 };
 

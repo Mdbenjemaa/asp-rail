@@ -10,15 +10,18 @@ import { Champ } from '../asp/ui';
 import { useHorloge } from '../pn/horloge';
 import { heure, INTERLOCUTEURS, numeroLibre, proposerNumero, type Depeche, type Interlocuteur } from './mission';
 
-export function FeuilleDepeche(p: {
+/** `interlocuteurs` : ceux du métier (par défaut ceux de l'AP LAM / S9 : RPTx, CCh, ASP, Autre). */
+export function FeuilleDepeche<T extends string = Interlocuteur>(p: {
   objet: string;
-  avec: Interlocuteur;
+  avec: T;
+  interlocuteurs?: readonly T[];
   utilises: string[];
-  onSave: (d: Omit<Depeche, 'id' | 't'>) => void;
+  onSave: (d: Omit<Depeche, 'id' | 't' | 'avec'> & { avec: T }) => void;
   onClose: () => void;
 }) {
   const [objet, setObjet] = useState(p.objet);
-  const [avec, setAvec] = useState<Interlocuteur>(p.avec);
+  const [avec, setAvec] = useState<T>(p.avec);
+  const liste = p.interlocuteurs ?? (INTERLOCUTEURS as readonly string[] as readonly T[]);
   const [recu, setRecu] = useState('');
   const [donne, setDonne] = useState(() => proposerNumero(p.utilises));
   const [aLaMain, setALaMain] = useState(false);
@@ -40,7 +43,7 @@ export function FeuilleDepeche(p: {
         Fais tout répéter, même le préimprimé ; si c’est correct, échangez les numéros.
       </p>
       <span className="ds-label">Avec</span>
-      <Pastilles label="Avec" value={avec} options={INTERLOCUTEURS.map((x) => [x, x])} onChange={setAvec} />
+      <Pastilles label="Avec" value={avec} options={liste.map((x) => [x, x] as [T, string])} onChange={setAvec} />
       <div className="ds-fields" style={{ marginTop: 14 }}>
         <Champ label="Objet" value={objet} onChange={setObjet} />
         <Champ label="N° reçu" value={recu} inputMode="numeric" placeholder="93" onChange={changerRecu} />

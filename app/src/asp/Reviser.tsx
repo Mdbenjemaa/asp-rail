@@ -12,6 +12,8 @@ import { MEMO_LAM } from '../lam/memo';
 import { EXERCICES_LAM } from '../lam/ordre';
 import { MEMO_PN } from '../pn/memo';
 import { EXERCICES_ORDRE } from '../pn/ordre';
+import { MEMO_RSO } from '../rso/memo';
+import { EXERCICES_RSO } from '../rso/ordre';
 import { useActivite, type Activite } from './activite';
 import { CAS } from './cas';
 import type { Ctx, Vue } from './contexte';
@@ -65,6 +67,18 @@ const CONTENU: Record<Activite, Contenu> = {
       ['Mode chantier : vitesse, klaxon, distance ?', '30 km/h au plus, klaxon à chaque démarrage, 100 m avec le mobile qui précède.'],
       ['Les SAM et les aiguilles ?', 'Aucun SAM franchi : arrêt du LAM et appel au CCh. Talonnage des aiguilles interdit.'],
       ['Passage d’un TTx : dans quel ordre ?', 'Pinces, pétard, SAM, dépêche ; puis SAM, pétard, pinces, dépêche.'],
+    ],
+  },
+  rso: {
+    source: dApres('rso'),
+    memo: { ids: MEMO_RSO.map((s) => s.id), vue: { k: 'memo', banque: 'rso' } },
+    quiz: { k: 'quiz', banque: 'rso' },
+    cas: { ids: EXERCICES_RSO.map((e) => e.id), vue: { k: 'rso-ordre' }, icon: 'list' },
+    cartes: [
+      ['Quand l’ARF est-elle obligatoire ?', 'Dès une interdiction des circulations ou une mise hors tension caténaire.'],
+      ['Quels PK porter sur l’ARF ?', 'Les plus restrictifs des attestations reçues (AVIC, AMHT, AAN), voie par voie.'],
+      ['Annonce seule : qui autorise ?', 'L’AAN vaut autorisation, l’ASP la remet au RCE : le RSO n’intervient pas.'],
+      ['Fin des travaux : dans quel ordre ?', 'ARF restituées (cadre C), puis AMHT rendue, cessation de la voie par dépêche au CCh, AAN rendue.'],
     ],
   },
 };
@@ -157,6 +171,7 @@ export function Reviser({ ctx }: { ctx: Ctx }) {
           ['asp', 'Annonce', 'vest'],
           ['pn', 'Agent PN', 'tracks'],
           ['lam', 'LAM / S9', 'train'],
+          ['rso', 'RSO', 'people'],
         ]}
         onChange={setChoix}
       />
