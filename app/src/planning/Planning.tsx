@@ -16,12 +16,13 @@ import { lirePlanning, memeAgent, nomNormal, proches, type AgentLu, type Plannin
 import { oublierPartage, recupererPartage } from './partage';
 import { garderNomPlanning, garderSemaine, joursDe, jourDans, nomPlanning, oublierSemaine, statutDuFichier, useSemaines, type SemainePlanning } from './store';
 
-export type ActivitePlanning = 'asp' | 'pn' | 'lam';
+export type ActivitePlanning = 'asp' | 'pn' | 'lam' | 'rso';
 
 const NOM_ACTIVITE: Record<ActivitePlanning, string> = {
   asp: 'Préparer le chantier d’annonce',
   pn: 'Préparer la mission PN',
   lam: 'Préparer la mission LAM / S9',
+  rso: 'Préparer la mission RSO',
 };
 const LETTRES = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
 

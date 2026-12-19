@@ -111,10 +111,10 @@ export function resume(j: JourPlanning): string {
   return [j.chantier, j.poste, horaireTexte(j), j.lieu, j.ps && `PS ${j.ps}`, j.otp && `OTP ${j.otp}`].filter(Boolean).join(' · ');
 }
 
-/** Quelle activité de l'appli pour ce poste : annonceur → chantier ASP, APN → mission PN, LAM / S9 → mission LAM / S9. */
-export function activitesDuPoste(poste: string): ('asp' | 'pn' | 'lam')[] {
+/** Quelle activité de l'appli pour ce poste : annonceur → chantier ASP, APN → mission PN, LAM / S9 → mission LAM / S9, RSO → mission RSO. */
+export function activitesDuPoste(poste: string): ('asp' | 'pn' | 'lam' | 'rso')[] {
   const p = poste.toUpperCase();
-  const r: { a: 'asp' | 'pn' | 'lam'; i: number }[] = [];
+  const r: { a: 'asp' | 'pn' | 'lam' | 'rso'; i: number }[] = [];
   const ou = (re: RegExp) => {
     const m = re.exec(p);
     return m ? m.index : -1;
@@ -122,9 +122,11 @@ export function activitesDuPoste(poste: string): ('asp' | 'pn' | 'lam')[] {
   const asp = ou(/\b(ANN|ANNONCEUR|ASP|SENTINELLE)\b/);
   const pn = ou(/\b(APN|PN)\b/);
   const lam = ou(/(LAM|S9)/);
+  const rso = ou(/\bRSO\b/);
   if (asp >= 0) r.push({ a: 'asp', i: asp });
   if (pn >= 0) r.push({ a: 'pn', i: pn });
   if (lam >= 0) r.push({ a: 'lam', i: lam });
+  if (rso >= 0) r.push({ a: 'rso', i: rso });
   return r.sort((x, y) => x.i - y.i).map((x) => x.a);
 }
 

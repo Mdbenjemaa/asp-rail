@@ -123,10 +123,10 @@ export interface AppOptions {
   general?: boolean;
 }
 
-type Mission = 'asp' | 'pn' | 'lam';
-const CARTE_MISSION: Record<Mission, RegExp> = { asp: /^Annonce :/, pn: /^Agent PN :/, lam: /^AP LAM \/ S9 :/ };
+type Mission = 'asp' | 'pn' | 'lam' | 'rso';
+const CARTE_MISSION: Record<Mission, RegExp> = { asp: /^Annonce :/, pn: /^Agent PN :/, lam: /^AP LAM \/ S9 :/, rso: /^RSO :/ };
 
-const NOM_MISSION: Record<Mission, string> = { asp: 'Annonce', pn: 'Agent PN', lam: 'AP LAM / S9' };
+const NOM_MISSION: Record<Mission, string> = { asp: 'Annonce', pn: 'Agent PN', lam: 'AP LAM / S9', rso: 'RSO' };
 
 /**
  * Sur l'accueil général, touche la carte d'une mission. Si l'appli a déjà ouvert d'elle-même la mission du jour,

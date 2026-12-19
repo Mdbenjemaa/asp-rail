@@ -14,8 +14,8 @@ import { codeActif, COLONNES_MATERIEL, type Code, type DonneesAdmin, type Materi
 
 type Filtre = 'chez' | 'voir' | 'rendus' | 'tous';
 const NOM_ADMIN = 'asp-admin-nom';
-const METIERS: Metier[] = ['tous', 'asp', 'chaine', 'pn', 'lam'];
-const COURT_METIER: Record<Metier, string> = { tous: 'Tous', asp: 'Annonce', chaine: 'Chaîne', pn: 'Agent PN', lam: 'LAM / S9' };
+const METIERS: Metier[] = ['tous', 'asp', 'chaine', 'pn', 'lam', 'rso'];
+const COURT_METIER: Record<Metier, string> = { tous: 'Tous', asp: 'Annonce', chaine: 'Chaîne', pn: 'Agent PN', lam: 'LAM / S9', rso: 'RSO' };
 const aujourdhui = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;

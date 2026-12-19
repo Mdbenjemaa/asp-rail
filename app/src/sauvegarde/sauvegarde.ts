@@ -1,5 +1,5 @@
 /**
- * Sauvegarde des missions en cours : chaque chantier, mission PN, mission LAM ou poste pas encore clôturé est copié
+ * Sauvegarde des missions en cours : chaque chantier, mission PN, mission LAM, mission RSO ou poste pas encore clôturé est copié
  * sur le serveur, lié au code d'accès, pour ne rien perdre si le téléphone casse. La copie est retirée à la clôture
  * (le dossier part alors à l'entreprise) ou quand la mission est supprimée. Sur un nouveau téléphone, avec le même
  * code, l'accueil propose de les récupérer. Rien en mode démo.
@@ -14,8 +14,9 @@ import { loadPref, savePref } from '../lib/me';
 import { magasin } from '../lib/magasin';
 import { SB_KEY, SB_URL } from '../lib/server';
 import { enregistrerMission, missionParId, titreMission, useToutesMissions, type Mission } from '../pn/mission';
+import { enregistrerMissionRso, missionRsoParId, titreMissionRso, useToutesMissionsRso, type MissionRso } from '../rso/mission';
 
-export type TypeSauvegarde = 'asp' | 'pn' | 'lam' | 'chaine';
+export type TypeSauvegarde = 'asp' | 'pn' | 'lam' | 'rso' | 'chaine';
 interface Element {
   id: string;
   updated: number;
@@ -73,7 +74,7 @@ async function rpc<T>(nom: string, corps: Record<string, unknown>): Promise<T> {
 }
 
 const titre = (type: TypeSauvegarde, el: Element) =>
-  type === 'asp' ? titreChantier(el as Chantier) : type === 'pn' ? titreMission(el as Mission) : type === 'lam' ? titreMissionLam(el as MissionLam) : titrePoste(el as Poste);
+  type === 'asp' ? titreChantier(el as Chantier) : type === 'pn' ? titreMission(el as Mission) : type === 'lam' ? titreMissionLam(el as MissionLam) : type === 'rso' ? titreMissionRso(el as MissionRso) : titrePoste(el as Poste);
 
 let enVol = false;
 async function synchroniser(listes: Record<TypeSauvegarde, Element[]>) {
@@ -119,9 +120,10 @@ export function useSauvegarde() {
   const chantiers = useTousLesChantiers();
   const pn = useToutesMissions();
   const lam = useToutesMissionsLam();
+  const rso = useToutesMissionsRso();
   const postes = useTousLesPostes();
   useEffect(() => {
-    const listes = { asp: chantiers, pn, lam, chaine: postes };
+    const listes = { asp: chantiers, pn, lam, rso, chaine: postes };
     const t = setTimeout(() => void synchroniser(listes), ATTENTE_MS);
     const enLigne = () => void synchroniser(listes);
     window.addEventListener('online', enLigne);
@@ -129,7 +131,7 @@ export function useSauvegarde() {
       clearTimeout(t);
       window.removeEventListener('online', enLigne);
     };
-  }, [chantiers, pn, lam, postes]);
+  }, [chantiers, pn, lam, rso, postes]);
 }
 
 export interface Sauvegarde {
@@ -141,7 +143,7 @@ export interface Sauvegarde {
 }
 
 const surCeTelephone = (s: Sauvegarde) =>
-  s.type === 'asp' ? !!chantierParId(s.ref) : s.type === 'pn' ? !!missionParId(s.ref) : s.type === 'lam' ? !!missionLamParId(s.ref) : !!posteParId(s.ref);
+  s.type === 'asp' ? !!chantierParId(s.ref) : s.type === 'pn' ? !!missionParId(s.ref) : s.type === 'lam' ? !!missionLamParId(s.ref) : s.type === 'rso' ? !!missionRsoParId(s.ref) : !!posteParId(s.ref);
 
 /** Les missions sauvegardées pour ce code qui ne sont pas sur ce téléphone (nouveau téléphone, appli réinstallée). */
 export async function aRecuperer(): Promise<Sauvegarde[]> {
@@ -163,6 +165,7 @@ export function recuperer(list: Sauvegarde[]): number {
     if (s.type === 'asp') enregistrer(normaliser(d as Chantier));
     else if (s.type === 'pn') enregistrerMission(d as Mission);
     else if (s.type === 'lam') enregistrerMissionLam(d as MissionLam);
+    else if (s.type === 'rso') enregistrerMissionRso(d as MissionRso);
     else enregistrerPoste(d as Poste);
     n += 1;
   }

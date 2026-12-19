@@ -39,7 +39,7 @@ export function QuizScreen({ onBack, banque = 'asp', seance = false }: { onBack:
   if (!serie) {
     return (
       <div className="screen asp-screen" role="dialog" aria-label="Quiz">
-        <ScreenHead title="Quiz" sub={`${QUESTIONS.length} questions · ${banque === 'pn' ? 'agent PN, TES F' : banque === 'lam' ? 'AP LAM et AP S9' : 'annonce, TES M'}`} onBack={onBack} />
+        <ScreenHead title="Quiz" sub={`${QUESTIONS.length} questions · ${banque === 'pn' ? 'agent PN, TES F' : banque === 'lam' ? 'AP LAM et AP S9' : banque === 'rso' ? 'RSO' : 'annonce, TES M'}`} onBack={onBack} />
         <div className="screen-body asp-body">
           <div className="asp-mini-label">Thème</div>
           <div className="chips">
@@ -61,7 +61,7 @@ export function QuizScreen({ onBack, banque = 'asp', seance = false }: { onBack:
           <button className="btn wide" disabled={!erreurs.length} onClick={() => lancer(QUESTIONS.filter((q) => erreurs.includes(q.id)))}>
             Revoir mes erreurs ({erreurs.length})
           </button>
-          <p className="muted small">Une question bien répondue sort de « mes erreurs ». {dApres(banque === 'pn' ? 'pn' : banque === 'lam' ? 'lam' : 'asp')}.</p>
+          <p className="muted small">Une question bien répondue sort de « mes erreurs ». {dApres(banque)}.</p>
         </div>
       </div>
     );

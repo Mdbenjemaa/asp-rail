@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { sb } from './client';
 import { partagerFichier } from '../asp/partage';
 
-type TypeMission = 'asp' | 'pn' | 'lam' | 'chaine';
+type TypeMission = 'asp' | 'pn' | 'lam' | 'rso' | 'chaine';
 
 interface ArchiveAdmin {
   id: string;
@@ -22,12 +22,13 @@ interface ArchiveAdmin {
   recu_le: string;
 }
 
-const TYPE: Record<TypeMission, string> = { asp: 'ASP', pn: 'Agent PN', lam: 'AP LAM / S9', chaine: 'Chaîne' };
+const TYPE: Record<TypeMission, string> = { asp: 'ASP', pn: 'Agent PN', lam: 'AP LAM / S9', rso: 'RSO', chaine: 'Chaîne' };
 const FILTRES: [TypeMission | 'tous', string][] = [
   ['tous', 'Tous'],
   ['asp', 'ASP'],
   ['pn', 'PN'],
   ['lam', 'LAM/S9'],
+  ['rso', 'RSO'],
   ['chaine', 'Chaîne'],
 ];
 const quand = (iso: string) =>

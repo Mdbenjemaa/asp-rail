@@ -1,6 +1,6 @@
 /**
- * Les quatre sortes de mission vues par la clôture : chantier de l'ASP, mission PN, mission LAM / S9, poste dans la
- * chaîne. Pour chacune : son titre, si elle est finie, comment créer son dossier PDF, et comment la marquer clôturée.
+ * Les cinq sortes de mission vues par la clôture : chantier de l'ASP, mission PN, mission LAM / S9, mission RSO, poste
+ * dans la chaîne. Pour chacune : son titre, si elle est finie, comment créer son dossier PDF, et comment la marquer clôturée.
  */
 import { useMemo } from 'react';
 import { calculChantier, titreChantier, type Chantier } from '../asp/chantier';
@@ -14,11 +14,12 @@ import { loadLine } from '../lib/data';
 import { cleMission, photosPourPdf, supprimerPhotosDe, type PhotoPdf } from '../lib/photos';
 import { newId } from '../lib/collection';
 import { enregistrerMission, missionParId, titreMission, useToutesMissions, type Mission } from '../pn/mission';
+import { enregistrerMissionRso, missionRsoParId, titreMissionRso, useToutesMissionsRso, type MissionRso } from '../rso/mission';
 import { aCloturer, nomDossier, type Cloture, type TypeMission } from './cloture';
 import { ajouterDossier, type Dossier } from './dossiers';
 import { envoyerDossier } from './envoi';
 
-type Une = { type: 'asp'; x: Chantier } | { type: 'pn'; x: Mission } | { type: 'lam'; x: MissionLam } | { type: 'chaine'; x: Poste };
+type Une = { type: 'asp'; x: Chantier } | { type: 'pn'; x: Mission } | { type: 'lam'; x: MissionLam } | { type: 'rso'; x: MissionRso } | { type: 'chaine'; x: Poste };
 
 export function trouver(type: TypeMission, id: string): Une | null {
   if (type === 'asp') {
@@ -33,12 +34,16 @@ export function trouver(type: TypeMission, id: string): Une | null {
     const x = missionLamParId(id);
     return x ? { type, x } : null;
   }
+  if (type === 'rso') {
+    const x = missionRsoParId(id);
+    return x ? { type, x } : null;
+  }
   const x = posteParId(id);
   return x ? { type, x } : null;
 }
 
 export function titreDe(u: Une): string {
-  return u.type === 'asp' ? titreChantier(u.x) : u.type === 'pn' ? titreMission(u.x) : u.type === 'lam' ? titreMissionLam(u.x) : titrePoste(u.x);
+  return u.type === 'asp' ? titreChantier(u.x) : u.type === 'pn' ? titreMission(u.x) : u.type === 'lam' ? titreMissionLam(u.x) : u.type === 'rso' ? titreMissionRso(u.x) : titrePoste(u.x);
 }
 
 export const estFinie = (u: Une) => (u.type === 'asp' ? finie(u.x.deroule) : u.x.fin !== null);
@@ -120,6 +125,26 @@ export function preparation(u: Une): Preparation {
       },
     };
   }
+  if (u.type === 'rso') {
+    const m = u.x;
+    return {
+      titre: titreMissionRso(m),
+      docId: m.id,
+      defautNom: '',
+      second: { titre: 'Représentant de la MOE travaux', defautNom: m.moe },
+      intro: pasFinie
+        ? 'La fin de mission n’est pas notée : elle restera « non notée » dans le dossier.'
+        : 'Le dossier reprend l’ISF, les phases, les attestations reçues et rendues, les ARF délivrées et restituées, les dépêches et les aléas.',
+      preparer: async () => {
+        const [{ journalRsoPdf }, ligne, photos] = await Promise.all([
+          import('../rso/pdf'),
+          m.lieu.ligne ? loadLine(m.lieu.ligne).catch(() => null) : Promise.resolve(null),
+          photosPourPdf(cleMission('rso', m.id), m.date),
+        ]);
+        return enDossier((info) => journalRsoPdf(missionRsoParId(m.id) ?? m, info, ligne), photos);
+      },
+    };
+  }
   const p = u.x;
   return {
     titre: titrePoste(p),
@@ -143,6 +168,7 @@ function marquer(u: Une, cloture: Cloture): boolean {
   }
   if (u.type === 'pn') return enregistrerMission({ ...u.x, cloture });
   if (u.type === 'lam') return enregistrerMissionLam({ ...u.x, cloture });
+  if (u.type === 'rso') return enregistrerMissionRso({ ...u.x, cloture });
   return enregistrerPoste({ ...u.x, cloture });
 }
 
@@ -187,6 +213,7 @@ export function useACloturer(): ACloturer[] {
   const chantiers = useTousLesChantiers();
   const pn = useToutesMissions();
   const lam = useToutesMissionsLam();
+  const rso = useToutesMissionsRso();
   const postes = useTousLesPostes();
   return useMemo(() => {
     const j = today();
@@ -194,13 +221,14 @@ export function useACloturer(): ACloturer[] {
       ...chantiers.map((x) => ({ type: 'asp' as const, x })),
       ...pn.map((x) => ({ type: 'pn' as const, x })),
       ...lam.map((x) => ({ type: 'lam' as const, x })),
+      ...rso.map((x) => ({ type: 'rso' as const, x })),
       ...postes.map((x) => ({ type: 'chaine' as const, x })),
     ];
     return tout
       .filter((u) => aCloturer(u.x, estFinie(u), j))
       .map((u) => ({ type: u.type, id: u.x.id, titre: titreDe(u), date: u.x.date, finie: estFinie(u) }))
       .sort((a, b) => a.date.localeCompare(b.date));
-  }, [chantiers, pn, lam, postes]);
+  }, [chantiers, pn, lam, rso, postes]);
 }
 
 /** Missions archivées : identifiant → sorte de mission (pour ouvrir leur archive au lieu de l'écran de saisie). */
@@ -208,13 +236,15 @@ export function useArchivees(): Map<string, TypeMission> {
   const chantiers = useTousLesChantiers();
   const pn = useToutesMissions();
   const lam = useToutesMissionsLam();
+  const rso = useToutesMissionsRso();
   const postes = useTousLesPostes();
   return useMemo(() => {
     const m = new Map<string, TypeMission>();
     for (const x of chantiers) if (x.cloture) m.set(x.id, 'asp');
     for (const x of pn) if (x.cloture) m.set(x.id, 'pn');
     for (const x of lam) if (x.cloture) m.set(x.id, 'lam');
+    for (const x of rso) if (x.cloture) m.set(x.id, 'rso');
     for (const x of postes) if (x.cloture) m.set(x.id, 'chaine');
     return m;
-  }, [chantiers, pn, lam, postes]);
+  }, [chantiers, pn, lam, rso, postes]);
 }

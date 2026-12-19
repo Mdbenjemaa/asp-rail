@@ -825,7 +825,7 @@ test('accueil général : bonjour, choix de la mission avec ce qui est en cours,
   await expect(accueil.getByRole('region', { name: 'Mon planning ETF' })).toBeVisible();
   await expect(accueil.getByRole('heading', { name: 'Choisis ta mission' })).toBeVisible();
   const cartes = accueil.locator('.ac-mission');
-  await expect(cartes).toHaveCount(3);
+  await expect(cartes).toHaveCount(4);
   await expect(cartes.nth(0)).toContainText('Annonce');
   await expect(cartes.nth(0)).toContainText('Dernière');
   // Le chantier du jour et où en est l'annonce, sur la carte de l'annonce.

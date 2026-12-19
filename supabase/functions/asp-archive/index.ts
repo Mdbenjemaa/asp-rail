@@ -15,7 +15,7 @@ const cors = {
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
 const MAX = 10 * 1024 * 1024;
-const TYPES = new Set(['asp', 'pn', 'lam', 'chaine']);
+const TYPES = new Set(['asp', 'pn', 'lam', 'rso', 'chaine']);
 const texte = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max) : '');
 
 function decoder(b64: string): Uint8Array | null {

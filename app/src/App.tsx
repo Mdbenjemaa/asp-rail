@@ -603,7 +603,7 @@ export default function App() {
     setPile([]);
     setTab('carte');
   };
-  const ouvrirCreation = (quoi: 'chantier' | 'pn' | 'lam') => {
+  const ouvrirCreation = (quoi: 'chantier' | 'pn' | 'lam' | 'rso') => {
     // Créer, c'est aussi entrer dans la mission : on y revient en fermant l'écran de création.
     ouvrirMission(quoi === 'chantier' ? 'asp' : quoi);
     const r = creer(quoi);
@@ -613,6 +613,7 @@ export default function App() {
   const nouveau = () => ouvrirCreation('chantier');
   const nouvelleMissionLam = () => ouvrirCreation('lam');
   const nouvelleMissionPn = () => ouvrirCreation('pn');
+  const nouvelleMissionRso = () => ouvrirCreation('rso');
   const activite = useActivite();
 
   const showSet = (set: AccesSet) => {
@@ -932,6 +933,7 @@ export default function App() {
         onNew={nouveau}
         onNewMission={nouvelleMissionPn}
         onNewMissionLam={nouvelleMissionLam}
+        onNewMissionRso={nouvelleMissionRso}
         onMenu={() => setPanel('menu')}
         onWhere={() => {
           toMap();
@@ -1023,7 +1025,11 @@ export default function App() {
       )}
       {panel === 'partage' && (
         <Modal title="Chantier partagé" onClose={() => setPanel('none')}>
-          <PanneauPartage ctx={ctx} activite={activite} onVoir={ctx.onVoirPoint} />
+          {activite === 'rso' ? (
+            <p className="ds-hint">La mission RSO ne se partage pas encore sur un chantier partagé. Choisis une autre mission pour rejoindre ou partager.</p>
+          ) : (
+            <PanneauPartage ctx={ctx} activite={activite} onVoir={ctx.onVoirPoint} />
+          )}
         </Modal>
       )}
       {panel === 'menu' && (

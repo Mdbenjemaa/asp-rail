@@ -101,7 +101,8 @@ function useMaPresence(): () => Presence {
         if (x) partagee = { activite: 'lam', d: donneesLam(x, null) };
       }
     }
-    return choisirPresence(cands, activite, partagee);
+    // La mission RSO n'est pas encore partagée sur un chantier partagé.
+    return choisirPresence(cands, activite === 'rso' ? null : activite, partagee);
   }, [moi, chantiers, actif, missions, lams, postes, activite]);
 }
 

@@ -16,7 +16,7 @@ import { envoyerDossier } from './envoi';
 import { cloturer, preparation, trouver, useACloturer } from './missions';
 import { cleMission, MAX_PHOTOS_DOSSIER, usePhotos } from '../lib/photos';
 
-const ICONE: Record<TypeMission, 'vest' | 'tracks' | 'train' | 'flag'> = { asp: 'vest', pn: 'tracks', lam: 'train', chaine: 'flag' };
+const ICONE: Record<TypeMission, 'vest' | 'tracks' | 'train' | 'people' | 'flag'> = { asp: 'vest', pn: 'tracks', lam: 'train', rso: 'people', chaine: 'flag' };
 const quand = (t: number) => `${new Date(t).toLocaleDateString('fr-FR')} à ${new Date(t).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`;
 
 function etatEnvoi(d: Dossier, entreprise: string | null): { texte: string; classe: 'ok' | 'todo' | 'stop' } {
