@@ -1,7 +1,8 @@
 /**
- * Documents côté administrateur : les sacs à documents des chantiers et les dossiers personnels des agents. Lecture,
- * dépôt dans l'espace de stockage privé (droits de l'admin), nouvelle version, retrait ; qui a lu, qui n'a pas lu ;
- * les échéances qui remontent dans « À surveiller ». Les règles sont des fonctions pures (testées).
+ * Documents côté administrateur : les sacs à documents des chantiers, leurs agents et leurs responsables, et les
+ * dossiers personnels des agents. Lecture, dépôt dans l'espace de stockage privé (droits de l'admin), nouvelle
+ * version, retrait ; qui a lu ou signé, qui pas encore ; la feuille d'émargement ; les échéances qui remontent dans
+ * « À surveiller ». Les règles sont des fonctions pures (testées).
  */
 import { reduirePhoto } from '../lib/photos';
 import { dateCourte, jourLocal, validite, type Categorie, type CategorieChantier, type CategoriePerso, type TypeFichier } from '../documents/documents';
@@ -44,6 +45,28 @@ export interface DocumentAdmin {
   par_agent: boolean;
   cree_le: string;
   retire_le: string | null;
+  /** À faire signer par les agents. */
+  a_signer?: boolean;
+  /** Déposé depuis son téléphone par ce responsable de chantier (son code). */
+  par_code?: string | null;
+}
+
+/** Un agent inscrit à un chantier ; « responsable » : il y partage les documents depuis son téléphone. */
+export interface MembreAdmin {
+  chantier_id: string;
+  code_id: string;
+  entreprise_id: string;
+  responsable: boolean;
+  ajoute_le: string;
+}
+
+export interface SignatureAdmin {
+  document_id: string;
+  code_id: string;
+  nom: string;
+  signe_le: string;
+  /** L'image (PNG en data URL), lue seulement pour la feuille d'émargement. */
+  signature?: string;
 }
 
 export interface LectureAdmin {
@@ -67,6 +90,27 @@ export function agentsConcernes(codes: Code[], now: number): Code[] {
   return codes.filter((c) => !c.demo && !c.coupe_le && !(c.expire_le && Date.parse(c.expire_le) <= now));
 }
 
+/** Les agents d'un chantier : ses inscrits encore actifs (pas les codes démo, coupés ou finis). */
+export function agentsDuChantier(chantierId: string, membres: MembreAdmin[], codes: Code[], now: number): Code[] {
+  const inscrits = new Set(membres.filter((m) => m.chantier_id === chantierId).map((m) => m.code_id));
+  return agentsConcernes(codes, now).filter((c) => inscrits.has(c.id));
+}
+
+/** Qui a signé un document (avec l'heure), et qui ne l'a pas encore signé parmi les agents concernés. */
+export function signataires(docId: string, signatures: SignatureAdmin[], agents: Code[]): { signe: SignatureAdmin[]; pasSigne: Code[] } {
+  const signe = signatures.filter((l) => l.document_id === docId).sort((a, b) => b.signe_le.localeCompare(a.signe_le));
+  const ont = new Set(signe.map((l) => l.code_id));
+  return { signe, pasSigne: agents.filter((a) => !ont.has(a.id)).sort((a, b) => a.nom.localeCompare(b.nom, 'fr')) };
+}
+
+/** « Signé par 4 sur 6 » pour une ligne de document à signer. */
+export function texteSignataires(n: { signe: unknown[]; pasSigne: unknown[] }): string {
+  const total = n.signe.length + n.pasSigne.length;
+  if (!total) return 'Aucun agent inscrit';
+  if (!n.pasSigne.length) return `Signé par tous (${total})`;
+  return `Signé par ${n.signe.length} sur ${total}`;
+}
+
 /** Qui a lu un document (avec l'heure), et qui ne l'a pas encore lu parmi les agents concernés. */
 export function lecteurs(docId: string, lectures: LectureAdmin[], agents: Code[]): { lu: LectureAdmin[]; pasLu: Code[] } {
   const lu = lectures.filter((l) => l.document_id === docId).sort((a, b) => b.lu_le.localeCompare(a.lu_le));
@@ -77,7 +121,7 @@ export function lecteurs(docId: string, lectures: LectureAdmin[], agents: Code[]
 /** « Lu par 4 sur 6 » pour une ligne de document. */
 export function texteLecteurs(n: { lu: unknown[]; pasLu: unknown[] }): string {
   const total = n.lu.length + n.pasLu.length;
-  if (!total) return 'Aucun agent actif';
+  if (!total) return 'Aucun agent inscrit';
   if (!n.pasLu.length) return `Lu par tous (${total})`;
   return `Lu par ${n.lu.length} sur ${total}`;
 }
@@ -141,6 +185,8 @@ export interface DepotAdmin {
   fichier: File;
   /** Nouvelle version : le document remplacé, retiré une fois la nouvelle version enregistrée. */
   remplace?: DocumentAdmin;
+  /** À faire signer par les agents. */
+  a_signer?: boolean;
   par: string;
 }
 
@@ -178,6 +224,7 @@ export async function deposerAdmin(x: DepotAdmin): Promise<DocumentAdmin> {
     type,
     taille: corps.size,
     remplace_id: x.remplace?.id ?? null,
+    a_signer: !!x.a_signer,
     ajoute_par: x.par.slice(0, 120) || 'Administrateur',
   };
   const { data, error } = await s.from('asp_documents').insert(ligne).select('*').single();
@@ -221,6 +268,39 @@ export async function toutesLignes<T>(page: (de: number, a: number) => PromiseLi
 export function chargerLectures(ids: string[]): Promise<LectureAdmin[]> {
   if (!ids.length) return Promise.resolve([]);
   return toutesLignes<LectureAdmin>((de, a) => sb().from('asp_doc_lectures').select('document_id, code_id, nom, lu_le').in('document_id', ids).order('lu_le').range(de, a));
+}
+
+/** Les signatures des documents donnés (sans l'image, sauf pour la feuille d'émargement). */
+export function chargerSignatures(ids: string[], image = false): Promise<SignatureAdmin[]> {
+  if (!ids.length) return Promise.resolve([]);
+  const colonnes = `document_id, code_id, nom, signe_le${image ? ', signature' : ''}`;
+  return toutesLignes<SignatureAdmin>((de, a) => sb().from('asp_doc_signatures').select(colonnes).in('document_id', ids).order('signe_le').range(de, a) as never);
+}
+
+/** Inscrit des agents à un chantier (ceux déjà inscrits gardent leur rôle). */
+export async function inscrire(entreprise: string, chantierId: string, codes: string[]): Promise<MembreAdmin[]> {
+  if (!codes.length) return [];
+  const { data, error } = await sb()
+    .from('asp_doc_membres')
+    .upsert(
+      codes.map((code_id) => ({ chantier_id: chantierId, code_id, entreprise_id: entreprise })),
+      { onConflict: 'chantier_id,code_id', ignoreDuplicates: true },
+    )
+    .select('*');
+  if (error) throw new Error('Inscription impossible. Vérifie le réseau.');
+  return (data ?? []) as MembreAdmin[];
+}
+
+/** Rend un agent responsable du chantier, ou plus. */
+export async function changerResponsable(m: MembreAdmin, responsable: boolean): Promise<void> {
+  const { error } = await sb().from('asp_doc_membres').update({ responsable }).eq('chantier_id', m.chantier_id).eq('code_id', m.code_id);
+  if (error) throw new Error('Modification impossible.');
+}
+
+/** Retire un agent du chantier : il ne voit plus ses documents (ses lectures et signatures restent). */
+export async function desinscrire(m: MembreAdmin): Promise<void> {
+  const { error } = await sb().from('asp_doc_membres').delete().eq('chantier_id', m.chantier_id).eq('code_id', m.code_id);
+  if (error) throw new Error('Retrait impossible.');
 }
 
 /** Supprime un chantier rangé : ses fichiers, puis le chantier et ses documents. */

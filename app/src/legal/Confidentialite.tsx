@@ -52,9 +52,10 @@ export function Confidentialite({ onClose }: { onClose: () => void }) {
             retirée à la clôture de la mission ou quand tu la supprimes.
           </li>
           <li>
-            <b>Les documents</b> : quand tu indiques avoir lu un document de chantier (« J’ai lu »), ton nom et l’heure sont notés pour ton
-            entreprise. Les documents que tu ajoutes à ton dossier (habilitations, accès aux emprises) sont gardés pour toi et l’administrateur
-            de ton entreprise seulement.
+            <b>Les documents</b> : quand tu indiques avoir lu un document de chantier (« J’ai lu ») ou que tu le signes au doigt, ton nom, l’heure
+            et ta signature sont notés pour ton entreprise ; le responsable du chantier voit qui a lu et signé (pas l’image de la signature). Les
+            documents de ton dossier (habilitations, accès aux emprises) sont gardés pour toi et l’administrateur de ton entreprise ; le
+            responsable d’un de tes chantiers voit seulement ceux qu’un responsable t’a envoyés.
           </li>
           <li>
             <b>Une erreur de l’appli</b> que tu signales par mail à l’équipe de l’appli.
@@ -89,7 +90,8 @@ export function Confidentialite({ onClose }: { onClose: () => void }) {
           <li>Ton code et tes téléphones : jusqu’à la suppression du code, qui efface aussi ta sauvegarde.</li>
           <li>Dossiers de fin de mission : la durée fixée par ton entreprise pour ses archives.</li>
           <li>Sauvegarde des missions en cours : jusqu’à leur clôture.</li>
-          <li>Documents de ton dossier : jusqu’à ce que toi ou l’administrateur les retire, ou la suppression de ton code.</li>
+          <li>Documents de ton dossier : jusqu’à ce que toi, l’administrateur ou le responsable qui te les a envoyés les retire, ou la suppression de ton code.</li>
+          <li>Lectures et signatures des documents : tant que le document ou le chantier existe, ou jusqu’à la suppression de ton code.</li>
         </ul>
 
         <h3>Tes droits</h3>

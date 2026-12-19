@@ -7,7 +7,7 @@ import type { Activite } from '../partage/session';
 import { sb } from './client';
 import { dateLocale, echeanceDe, fmtDate, retourEnRetard, texteEcheance, type Materiel } from '../materiel/materiel';
 import { NOM_MOTIF, titreDate, type Motif } from '../equipes/equipes';
-import { alertesDocuments, toutesLignes, type DocChantierAdmin, type DocumentAdmin } from './docs';
+import { alertesDocuments, toutesLignes, type DocChantierAdmin, type DocumentAdmin, type MembreAdmin } from './docs';
 
 export interface Code {
   id: string;
@@ -114,10 +114,12 @@ export interface DonneesAdmin {
   /** Sacs à documents des chantiers, et documents en place (chantiers et dossiers des agents). */
   docChantiers: DocChantierAdmin[];
   documents: DocumentAdmin[];
+  /** Agents et responsables de chaque chantier. */
+  docMembres: MembreAdmin[];
   lu: number;
 }
 
-export const VIDE: DonneesAdmin = { codes: [], materiel: [], eqJournal: [], appareils: [], sessions: [], presences: [], journal: [], partages: [], docChantiers: [], documents: [], lu: 0 };
+export const VIDE: DonneesAdmin = { codes: [], materiel: [], eqJournal: [], appareils: [], sessions: [], presences: [], journal: [], partages: [], docChantiers: [], documents: [], docMembres: [], lu: 0 };
 
 /** Tout ce que montre l'espace administrateur pour une entreprise. Lève une erreur si les codes sont illisibles. */
 export async function chargerDonnees(entreprise: string): Promise<DonneesAdmin> {
@@ -129,6 +131,7 @@ export async function chargerDonnees(entreprise: string): Promise<DonneesAdmin> 
     toutesLignes<DocumentAdmin>((de, a) => s.from('asp_documents').select('*').eq('entreprise_id', entreprise).is('retire_le', null).order('cree_le', { ascending: false }).range(de, a)).catch(
       () => [] as DocumentAdmin[],
     ),
+    toutesLignes<MembreAdmin>((de, a) => s.from('asp_doc_membres').select('*').eq('entreprise_id', entreprise).range(de, a)).catch(() => [] as MembreAdmin[]),
   ]);
   const [c, a, se, mat, eqj] = await Promise.all([
     s.from('asp_codes').select('*').eq('entreprise_id', entreprise).order('cree_le', { ascending: false }),
@@ -151,7 +154,7 @@ export async function chargerDonnees(entreprise: string): Promise<DonneesAdmin> 
         s.from('asp_partages').select('id, session_id, activite, nom, entreprise, maj, donnees').in('session_id', sid).order('maj', { ascending: false }),
       ])
     : [vide, vide, vide];
-  const [dc, documents] = await docs;
+  const [dc, documents, docMembres] = await docs;
   return {
     codes,
     materiel: mat.error ? [] : ((mat.data ?? []) as unknown as MaterielAdmin[]),
@@ -163,6 +166,7 @@ export async function chargerDonnees(entreprise: string): Promise<DonneesAdmin> 
     partages: pa.error ? [] : ((pa.data ?? []) as PartageAdmin[]),
     docChantiers: dc.error ? [] : ((dc.data ?? []) as DocChantierAdmin[]),
     documents,
+    docMembres,
     lu: Date.now(),
   };
 }

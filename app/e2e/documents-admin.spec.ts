@@ -35,9 +35,20 @@ test('administrateur : sac à documents d’un chantier, qui a lu, ajout et nouv
   const documents: Record<string, unknown>[] = [
     { ...base, id: 'd1', chantier_id: 'ch1', code_id: null, categorie: 'isf', titre: 'ISF n° 1 · Activité voie', reference: 'Indice 1', valide_au: jour(60), chemin: 'e1/chantiers/ch1/d1.pdf', nom_fichier: 'isf-1.pdf', cree_le: iso(9000) },
     { ...base, id: 'd2', chantier_id: 'ch1', code_id: null, categorie: 'ppsps', titre: 'PPSPS Entreprise Test', reference: null, valide_au: jour(-2), chemin: 'e1/chantiers/ch1/d2.pdf', nom_fichier: 'ppsps.pdf', cree_le: iso(9000) },
+    { ...base, id: 'd3', chantier_id: 'ch1', code_id: null, categorie: 'autre', titre: 'Accueil sécurité', reference: null, valide_au: null, chemin: 'e1/chantiers/ch1/d3.pdf', nom_fichier: 'accueil.pdf', cree_le: iso(3000), a_signer: true, par_code: 'c2', ajoute_par: 'Paul Martin' },
     { ...base, id: 'p1', chantier_id: null, code_id: 'c1', categorie: 'habilitation', titre: 'Carte TES annonceur', reference: 'TES-0000', valide_au: jour(-3), chemin: 'e1/agents/c1/p1.jpg', nom_fichier: 'tes.jpg', type: 'image/jpeg', cree_le: iso(20000), par_agent: true },
+    { ...base, id: 'p2', chantier_id: null, code_id: 'c1', categorie: 'emprise', titre: 'Accès emprises 2027', reference: null, valide_au: jour(300), chemin: 'e1/agents/c1/p2.pdf', nom_fichier: 'acces.pdf', cree_le: iso(2000), a_signer: true, par_code: 'c2', ajoute_par: 'Paul Martin' },
   ];
   const lectures = [{ document_id: 'd1', code_id: 'c2', nom: 'Paul Martin', lu_le: iso(600) }];
+  const signatures = [
+    { document_id: 'd3', code_id: 'c2', nom: 'Paul Martin', signe_le: iso(500) },
+    { document_id: 'p2', code_id: 'c1', nom: 'Léa Durand', signe_le: iso(400) },
+  ];
+  // Paul est responsable du chantier ; Léa y est inscrite.
+  const membres: Record<string, unknown>[] = [
+    { chantier_id: 'ch1', code_id: 'c1', entreprise_id: 'e1', responsable: false, ajoute_le: iso(9000) },
+    { chantier_id: 'ch1', code_id: 'c2', entreprise_id: 'e1', responsable: true, ajoute_le: iso(9000) },
+  ];
   const envois: { table: string; methode: string; corps: Record<string, unknown> }[] = [];
   const fichiers: string[] = [];
   const ligneTable = (table: string, liste: Record<string, unknown>[]) => async (r: import('@playwright/test').Route) => {
@@ -62,6 +73,23 @@ test('administrateur : sac à documents d’un chantier, qui a lu, ajout et nouv
   await page.route('**/rest/v1/asp_doc_chantiers**', ligneTable('chantiers', chantiers));
   await page.route('**/rest/v1/asp_documents**', ligneTable('docs', documents));
   await page.route('**/rest/v1/asp_doc_lectures**', (r) => r.fulfill({ json: lectures }));
+  await page.route('**/rest/v1/asp_doc_signatures**', (r) => r.fulfill({ json: signatures }));
+  await page.route('**/rest/v1/asp_doc_membres**', async (r) => {
+    const req = r.request();
+    const q = new URL(req.url()).searchParams;
+    if (req.method() === 'POST') {
+      const lignes = (req.postDataJSON() as Record<string, unknown>[]).map((x) => ({ ...x, responsable: false, ajoute_le: new Date().toISOString() }));
+      envois.push({ table: 'membres', methode: 'POST', corps: { lignes } });
+      membres.push(...lignes);
+      return r.fulfill({ json: lignes });
+    }
+    if (req.method() === 'PATCH') {
+      envois.push({ table: 'membres', methode: 'PATCH', corps: { ...req.postDataJSON(), code_id: q.get('code_id') } });
+      return r.fulfill({ status: 204 });
+    }
+    if (req.method() === 'DELETE') return r.fulfill({ status: 204 });
+    return r.fulfill({ json: membres });
+  });
   await page.route('**/storage/v1/object/**', (r) => {
     const req = r.request();
     if (req.method() === 'POST') {
@@ -88,6 +116,37 @@ test('administrateur : sac à documents d’un chantier, qui a lu, ajout et nouv
   await expect(sac).toContainText('Ligne 830 000 · Entre Lieusaint et Melun');
   const isf = sac.getByRole('button', { name: /^ISF n° 1 · Activité voie/ });
   await expect(isf).toContainText('Lu par 1 sur 2');
+  // Les agents du chantier : Paul responsable, Léa inscrite.
+  const agentsCh = sac.getByRole('list', { name: 'Agents de RVB Test · Lieusaint – Melun' });
+  await expect(agentsCh.getByRole('listitem')).toHaveText([/Paul Martin/, /Léa Durand/]);
+  await expect(agentsCh.getByRole('listitem').first().getByRole('checkbox', { name: 'Responsable' })).toBeChecked();
+  // L'accueil sécurité, déposé par Paul depuis son téléphone, à signer : Paul a signé, Léa pas encore.
+  const accueil = sac.getByRole('button', { name: /^Accueil sécurité/ });
+  await expect(accueil).toContainText('à signer');
+  await expect(accueil).toContainText('par Paul Martin');
+  await expect(accueil).toContainText('Signé par 1 sur 2');
+  await accueil.click();
+  await expect(sac.getByRole('list', { name: 'Ont signé « Accueil sécurité »' })).toContainText('Paul Martin');
+  await expect(sac.locator('.adm-pas-lu')).toHaveText('Léa Durand');
+  // La feuille d'émargement : signée par Paul, cadre vide pour Léa.
+  await page.route('**/rest/v1/asp_doc_signatures?select=document_id*signature*', (r) =>
+    r.fulfill({ json: [{ ...signatures[0], signature: `data:image/png;base64,${readFileSync('e2e/fixtures/signature.png').toString('base64')}` }] }),
+  );
+  await sac.getByRole('button', { name: 'Feuille d’émargement (PDF)' }).click();
+  const apercu = page.getByRole('dialog', { name: /^Aperçu du PDF/ });
+  await expect(apercu).toContainText(/Emargement-Accueil-securite/);
+  await shot(page, '85d-admin-emargement');
+  const dl = page.waitForEvent('download');
+  await apercu.getByRole('button', { name: 'Partager ou enregistrer' }).click();
+  const feuille = await dl;
+  await expect(apercu).toHaveCount(0);
+  expect(feuille.suggestedFilename()).toMatch(/^Emargement-Accueil-securite-.*\.pdf$/);
+  if (process.env.SHOTS) await feuille.saveAs('e2e-shots/emargement.pdf');
+  await shot(page, '85c-admin-signatures');
+  // Léa devient responsable aussi.
+  await agentsCh.getByRole('listitem').filter({ hasText: 'Léa Durand' }).getByRole('checkbox', { name: 'Responsable' }).check();
+  await expect(page.locator('.adm-msg')).toContainText('Léa Durand est maintenant responsable du chantier.');
+  expect(envois.find((e) => e.table === 'membres' && e.methode === 'PATCH')!.corps).toMatchObject({ responsable: true, code_id: 'eq.c1' });
   await isf.click();
   await expect(sac.getByRole('list', { name: 'Ont lu « ISF n° 1 · Activité voie »' })).toContainText('Paul Martin');
   await expect(sac.locator('.adm-pas-lu')).toHaveText('Léa Durand');
@@ -122,15 +181,17 @@ test('administrateur : sac à documents d’un chantier, qui a lu, ajout et nouv
   await aj.getByLabel('Sorte de document').selectOption('csf');
   await aj.getByLabel('Nom du document').fill('CSF du chantier');
   await aj.getByLabel('Fin de validité (facultatif)').fill(jour(120));
+  await aj.getByLabel('À faire signer').check();
   await aj.getByLabel(/^Fichier/).setInputFiles('e2e/fixtures/document-test.pdf');
   await shot(page, '86-admin-ajout-doc');
   await aj.getByRole('button', { name: 'Déposer le document' }).click();
   await expect(page.locator('.adm-msg')).toContainText('« CSF du chantier » déposé dans le sac.');
   await expect(sac.getByRole('heading', { name: 'CSF', exact: true })).toBeVisible();
+  expect(envois.filter((e) => e.table === 'docs' && e.methode === 'POST').at(-1)!.corps).toMatchObject({ categorie: 'csf', a_signer: true });
   await sac.getByRole('button', { name: 'Fermer' }).first().click();
 
   // La liste des sacs, et un nouveau sac.
-  await expect(page.getByRole('list', { name: 'Sacs à documents des chantiers' })).toContainText('3 documents · 1 périmé');
+  await expect(page.getByRole('list', { name: 'Sacs à documents des chantiers' })).toContainText('4 documents · 2 agents dont 2 responsables · 1 périmé');
   await page.getByRole('button', { name: 'Nouveau sac à documents' }).click();
   const ns = page.getByRole('dialog', { name: 'Nouveau sac à documents' });
   await ns.getByLabel('Nom du chantier').fill('Suite rapide Test');
@@ -143,8 +204,18 @@ test('administrateur : sac à documents d’un chantier, qui a lu, ajout et nouv
   await ns.getByRole('button', { name: 'Créer le sac' }).click();
   await expect(page.locator('.adm-msg')).toContainText('Sac « Suite rapide Test » créé');
   expect(envois.find((e) => e.table === 'chantiers' && e.methode === 'POST')!.corps).toMatchObject({ entreprise_id: 'e1', nom: 'Suite rapide Test', ligne: '752000', cree_par: email });
-  await expect(page.getByRole('dialog', { name: 'Suite rapide Test' })).toContainText('Le sac est vide');
-  await page.getByRole('dialog', { name: 'Suite rapide Test' }).getByRole('button', { name: 'Fermer' }).first().click();
+  const nouveau = page.getByRole('dialog', { name: 'Suite rapide Test' });
+  await expect(nouveau).toContainText('Le sac est vide');
+  // Personne n'y est inscrit : on inscrit tout le monde d'un coup.
+  await expect(nouveau).toContainText('Aucun agent inscrit : personne ne voit ce sac.');
+  await nouveau.getByRole('button', { name: 'Inscrire tous (2)' }).click();
+  await expect(page.locator('.adm-msg')).toContainText('2 agents inscrits au chantier.');
+  expect(envois.find((e) => e.table === 'membres' && e.methode === 'POST')!.corps.lignes).toEqual([
+    { chantier_id: 'chn2', code_id: 'c1', entreprise_id: 'e1', responsable: false, ajoute_le: expect.any(String) },
+    { chantier_id: 'chn2', code_id: 'c2', entreprise_id: 'e1', responsable: false, ajoute_le: expect.any(String) },
+  ]);
+  await expect(nouveau.getByRole('list', { name: 'Agents de Suite rapide Test' }).getByRole('listitem')).toHaveCount(2);
+  await nouveau.getByRole('button', { name: 'Fermer' }).first().click();
   await shot(page, '87-admin-sacs');
 
   // Fiche de Léa : son dossier personnel, et l'ajout d'une autorisation d'accès.
@@ -153,6 +224,7 @@ test('administrateur : sac à documents d’un chantier, qui a lu, ajout et nouv
   const dossier = page.getByRole('list', { name: 'Dossier de Léa Durand' });
   await expect(dossier).toContainText('Carte TES annonceur · TES-0000');
   await expect(dossier).toContainText(/Périmé depuis le .* · ajouté par l’agent/);
+  await expect(dossier).toContainText(/Accès emprises 2027.*envoyé par Paul Martin · signé le/);
   await page.getByRole('button', { name: 'Ajouter à son dossier' }).click();
   const ad = page.getByRole('dialog', { name: 'Dossier de Léa Durand' });
   await ad.getByLabel('Sorte de document').selectOption('emprise');

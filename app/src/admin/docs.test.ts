@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agentsConcernes, alertesDocuments, chantierVisible, lecteurs, nomPropre, texteLecteurs, typeFichier, type DocChantierAdmin, type DocumentAdmin } from './docs';
+import { agentsConcernes, alertesDocuments, chantierVisible, lecteurs, nomPropre, texteLecteurs, typeFichier, type DocChantierAdmin, type DocumentAdmin, agentsDuChantier, signataires, texteSignataires } from './docs';
 import type { Code } from './donnees';
 
 const NOW = Date.parse('2026-12-07T10:00:00+01:00');
@@ -57,7 +57,20 @@ describe('sacs à documents (admin)', () => {
     expect(l.pasLu.map((x) => x.nom)).toEqual(['Léa Durand']);
     expect(texteLecteurs(l)).toBe('Lu par 1 sur 2');
     expect(texteLecteurs({ lu: [1, 2], pasLu: [] })).toBe('Lu par tous (2)');
-    expect(texteLecteurs({ lu: [], pasLu: [] })).toBe('Aucun agent actif');
+    expect(texteLecteurs({ lu: [], pasLu: [] })).toBe('Aucun agent inscrit');
+  });
+
+  it('agents d’un chantier : ses inscrits actifs ; qui a signé, qui pas encore', () => {
+    const codes = [code('a', 'Léa Durand'), code('b', 'Paul Martin'), code('c', 'Coupé', { coupe_le: '2026-12-01T00:00:00Z' }), code('d', 'Ailleurs')];
+    const m = (chantier_id: string, code_id: string, responsable = false) => ({ chantier_id, code_id, entreprise_id: 'e', responsable, ajoute_le: '2026-12-01T00:00:00Z' });
+    const agents = agentsDuChantier('ch1', [m('ch1', 'a', true), m('ch1', 'b'), m('ch1', 'c'), m('ch2', 'd')], codes, NOW);
+    expect(agents.map((c) => c.id)).toEqual(['a', 'b']);
+    const s = signataires('d1', [{ document_id: 'd1', code_id: 'a', nom: 'Léa Durand', signe_le: '2026-12-02T19:41:00Z' }], agents);
+    expect(s.signe.map((x) => x.nom)).toEqual(['Léa Durand']);
+    expect(s.pasSigne.map((x) => x.nom)).toEqual(['Paul Martin']);
+    expect(texteSignataires(s)).toBe('Signé par 1 sur 2');
+    expect(texteSignataires({ signe: [1], pasSigne: [] })).toBe('Signé par tous (1)');
+    expect(texteSignataires({ signe: [], pasSigne: [] })).toBe('Aucun agent inscrit');
   });
 
   it('« À surveiller » : dossier personnel périmé (urgent) ou à renouveler, document de chantier périmé', () => {

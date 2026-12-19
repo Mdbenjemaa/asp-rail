@@ -286,3 +286,10 @@
 .lect-image { display: block; width: 100%; max-width: 900px; height: auto; background: #fff; }
 .apercu-pages.grand .lect-image { width: 200%; max-width: none; flex: none; }
 .lect-lu { display: inline-flex; align-items: center; justify-content: center; gap: 6px; color: #b8f0c8 !important; font-weight: 600; }
+/* Documents : suivi du responsable et signature, dans le pied sombre du lecteur. */
+.lect-suivi { display: grid; gap: 6px; max-height: 32vh; overflow: auto; color: #e6e9ef; }
+.lect-suivi b { text-align: center; font-size: 15px; }
+.lect-suivi small { text-align: left !important; line-height: 1.35; }
+.lect-signer { margin: 0; color: #e6e9ef; }
+.lect-signer .mat-coche { color: #e6e9ef; }
+.doc-sous-titre { margin: 14px 0 6px; font-size: 16px; }

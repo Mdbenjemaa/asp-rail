@@ -192,6 +192,7 @@ export function AdminApp(p: { role: Role; msg: string | null; setMsg: (m: string
               onMsg={setMsg}
               majChantiers={(f) => setD((x) => ({ ...x, docChantiers: f(x.docChantiers) }))}
               majDocuments={majDocuments}
+              majMembres={(f) => setD((x) => ({ ...x, docMembres: f(x.docMembres) }))}
               fiche={sacFiche}
               setFiche={setSacFiche}
             />
