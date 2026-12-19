@@ -186,3 +186,4 @@ small.adm-orange, .adm-lignes small.adm-orange { color: #b45309; font-weight: 70
 .adm-doc .adm-pastille.gris { background: var(--surface); }
 .adm-dossier li { flex-direction: column; gap: 3px; }
 .adm-dossier small { white-space: normal; }
+.adm-coche { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; }

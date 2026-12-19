@@ -1,7 +1,9 @@
 /**
- * Écrans « Documents » de l'agent : la liste des chantiers en cours de son entreprise (leur sac à documents) et son
+ * Écrans « Documents » de l'agent : la liste des chantiers en cours où il est inscrit (leur sac à documents) et son
  * dossier personnel ; le sac d'un chantier, rangé par catégorie ; son dossier, où il ajoute ses habilitations et son
- * autorisation d'accès aux emprises. Sur l'accueil, une ligne qui dit ce qui demande l'attention.
+ * autorisation d'accès aux emprises. Les documents « à signer » se signent au doigt. Le responsable d'un chantier y
+ * partage des documents, voit qui a lu et signé, et envoie à un agent du chantier son habilitation ou son accès aux
+ * emprises. Sur l'accueil, une ligne qui dit ce qui demande l'attention.
  */
 import { useEffect, useRef, useState } from 'react';
 import type { Ctx } from '../asp/contexte';
@@ -20,20 +22,38 @@ import { useSemaines } from '../planning/store';
 import {
   alertes,
   aLire,
+  aSigner,
+  CATEGORIES_CHANTIER,
   CATEGORIES_PERSO,
   parCategorie,
   texteAlertes,
   texteLu,
   textePeriode,
+  texteSigne,
+  texteSuivi,
   texteTaille,
   trierChantiers,
   validite,
+  type Categorie,
   type CategoriePerso,
   type ChantierDocs,
   type DocAgent,
+  type MembreChantier,
 } from './documents';
 import { Lecteur } from './Lecteur';
-import { deposer, rafraichirDocuments, retirerPerso, suit, suivre, useAlerteDocuments, useDocuments, useDocumentsVivants, useSuivis } from './stock';
+import {
+  deposer,
+  partager,
+  rafraichirDocuments,
+  retirerPartage,
+  retirerPerso,
+  suit,
+  suivre,
+  useAlerteDocuments,
+  useDocuments,
+  useDocumentsVivants,
+  useSuivis,
+} from './stock';
 
 const aujourdhui = () => {
   const d = new Date();
@@ -41,23 +61,26 @@ const aujourdhui = () => {
 };
 const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? 's' : ''}`;
 
-/** Ligne d'un document : titre, référence, validité, et ce qui est à faire. */
-function LigneDoc({ d, onOpen, garde }: { d: DocAgent; onOpen: () => void; garde: boolean }) {
+/** Ligne d'un document : titre, référence, validité, et ce qui est à faire. `pour` : le document d'un autre agent
+ * (vu par le responsable), dont on dit s'il l'a lu ou signé. */
+function LigneDoc({ d, onOpen, garde, pour }: { d: DocAgent; onOpen: () => void; garde: boolean; pour?: string }) {
   const v = validite(d.valide_au, aujourdhui());
-  // « À lire » est dans la pastille ; la ligne dit seulement s'il s'agit d'une nouvelle version, ou quand il a été lu.
-  const sous = [d.reference, v?.texte, d.chantier_id ? (d.lu_le ? texteLu(d.lu_le) : d.remplace ? 'Nouvelle version' : null) : null, garde ? 'Sur le téléphone' : null]
-    .filter(Boolean)
-    .join(' · ');
-  const alerte = v?.niveau === 'perime' ? 'mat-ico-alerte' : v?.niveau === 'bientot' || aLire(d) ? 'mat-ico-proche' : '';
+  const suivi = texteSuivi(d);
+  // « À lire » ou « À signer » est dans la pastille ; la ligne dit s'il s'agit d'une nouvelle version, ou quand il a
+  // été lu ou signé ; pour le responsable, combien d'agents l'ont lu ou signé.
+  const etat = d.signe_le ? texteSigne(d.signe_le) : d.a_signer ? (pour ? `Pas encore signé par ${pour}` : null) : d.chantier_id && d.lu_le ? texteLu(d.lu_le) : null;
+  const sous = [d.reference, v?.texte, suivi?.texte, etat ?? (d.remplace ? 'Nouvelle version' : null), garde ? 'Sur le téléphone' : null].filter(Boolean).join(' · ');
+  const aFaire = !pour && aSigner(d) ? 'À signer' : !pour && aLire(d) ? 'À lire' : null;
+  const alerte = v?.niveau === 'perime' ? 'mat-ico-alerte' : v?.niveau === 'bientot' || aFaire ? 'mat-ico-proche' : '';
   return (
     <Ligne
       icon={d.type === 'application/pdf' ? 'file' : 'camera'}
       badgeClass={alerte}
       title={d.titre}
       sub={sous || texteTaille(d.taille)}
-      end={aLire(d) ? <b className="doc-pastille">À lire</b> : v?.niveau === 'perime' ? <b className="doc-pastille rouge">Périmé</b> : undefined}
+      end={aFaire ? <b className="doc-pastille">{aFaire}</b> : v?.niveau === 'perime' ? <b className="doc-pastille rouge">Périmé</b> : undefined}
       onClick={onOpen}
-      label={`${d.titre}${sous ? ` : ${sous}` : ''}${aLire(d) ? ' · à lire' : ''}`}
+      label={`${d.titre}${sous ? ` : ${sous}` : ''}${aFaire ? ` · ${aFaire.toLowerCase()}` : ''}`}
     />
   );
 }
@@ -110,12 +133,15 @@ export function DocumentsOnglet({ ctx }: { ctx: Ctx }) {
           <Icon name="alert" size={20} /> {alerte}
         </p>
       )}
-      <Section title={`Chantiers en cours (${e.chantiers.length})`}>
+      <Section title={`Mes chantiers en cours (${e.chantiers.length})`}>
         {!e.chantiers.length ? (
-          <p className="ds-hint doc-vide">Aucun chantier en cours pour l’instant. L’administrateur de ton entreprise y dépose les ISF, CSF, PPSPS, plans de prévention…</p>
+          <p className="ds-hint doc-vide">
+            Aucun chantier pour toi pour l’instant. Quand ton entreprise t’inscrit à un chantier, ses documents (ISF, CSF, PPSPS, accueil sécurité…) arrivent ici.
+          </p>
         ) : (
           trierChantiers(e.chantiers, suivis).map((c) => {
             const n = c.documents.filter(aLire).length;
+            const ns = c.documents.filter(aSigner).length;
             const suivi = suivis.includes(c.id);
             return (
               <Ligne
@@ -123,10 +149,16 @@ export function DocumentsOnglet({ ctx }: { ctx: Ctx }) {
                 icon="file"
                 badgeClass={suivi ? 'brand' : ''}
                 title={c.nom}
-                sub={[c.ligne ? `Ligne ${fmtLine(c.ligne)}` : null, textePeriode(c), pluriel(c.documents.length, 'document'), suivi ? 'Gardé sur le téléphone' : null]
+                sub={[
+                  c.responsable ? 'Tu es responsable' : null,
+                  c.ligne ? `Ligne ${fmtLine(c.ligne)}` : null,
+                  textePeriode(c),
+                  pluriel(c.documents.length, 'document'),
+                  suivi ? 'Gardé sur le téléphone' : null,
+                ]
                   .filter(Boolean)
                   .join(' · ')}
-                end={n ? <b className="doc-pastille">{n} à lire</b> : undefined}
+                end={ns ? <b className="doc-pastille">{ns} à signer</b> : n ? <b className="doc-pastille">{n} à lire</b> : undefined}
                 onClick={() => ctx.open({ k: 'doc-chantier', id: c.id })}
               />
             );
@@ -184,7 +216,9 @@ export function DocumentsOnglet({ ctx }: { ctx: Ctx }) {
           />
         )}
       </Section>
-      <p className="ds-foot">Les documents de chantier sont déposés par l’administrateur de ton entreprise. Ils ne remplacent pas les originaux remis au briefing.</p>
+      <p className="ds-foot">
+        Les documents de chantier sont déposés par ton entreprise ou par le responsable du chantier. Ils ne remplacent pas les originaux remis au briefing.
+      </p>
       {fichesCada && <MesFichesCada onClose={() => setFichesCada(false)} onToast={ctx.onToast} />}
     </main>
   );
@@ -207,6 +241,8 @@ export function ChantierDocsEcran({ ctx, id, hidden }: { ctx: Ctx; id: string; h
   const e = useDocumentsVivants();
   const suivis = useSuivis();
   const [ouvert, setOuvert] = useState<DocAgent | null>(null);
+  const [partage, setPartage] = useState<{ remplace?: DocAgent } | null>(null);
+  const [membre, setMembre] = useState<string | null>(null);
   const c: ChantierDocs | undefined = e.chantiers.find((x) => x.id === id);
   // Ouvrir un chantier le suit d'office (ses documents restent lisibles sans réseau) ; l'agent peut ensuite l'arrêter.
   const present = !!c;
@@ -223,12 +259,30 @@ export function ChantierDocsEcran({ ctx, id, hidden }: { ctx: Ctx; id: string; h
   const suivi = suivis.includes(c.id);
   const garde = new Set(e.gardes);
   const aLireN = c.documents.filter(aLire).length;
+  const aSignerN = c.documents.filter(aSigner).length;
+  const retirer = async (d: DocAgent) => {
+    if (!window.confirm(`Retirer « ${d.titre} » ? Les agents ne le verront plus et le fichier sera effacé.`)) return;
+    try {
+      await retirerPartage(d);
+      setOuvert(null);
+      ctx.onToast(`« ${d.titre} » retiré.`);
+    } catch (x) {
+      ctx.onToast(x instanceof Error ? x.message : 'Retrait impossible.');
+    }
+  };
+  const membreOuvert = c.membres.find((m) => m.id === membre) ?? null;
   return (
     <Ecran label={`Documents · ${c.nom}`} title={c.nom} onBack={ctx.back} hidden={hidden}>
       <p className="ds-hint doc-intro">
         {[c.ligne ? `Ligne ${fmtLine(c.ligne)}` : null, c.lieu, textePeriode(c)].filter(Boolean).join(' · ') || 'Sac à documents du chantier'}
-        {aLireN ? ` · ${pluriel(aLireN, 'document')} à lire` : ' · tout est lu'}
+        {aSignerN ? ` · ${pluriel(aSignerN, 'document')} à signer` : ''}
+        {aLireN ? ` · ${pluriel(aLireN, 'document')} à lire` : aSignerN ? '' : ' · tout est lu'}
       </p>
+      {c.responsable && (
+        <button className="ds-btn primary wide" onClick={() => setPartage({})}>
+          <Icon name="plus" size={20} /> Partager un document
+        </button>
+      )}
       <div className="ds-list doc-suivre">
         <Interrupteur
           checked={suivi}
@@ -245,7 +299,64 @@ export function ChantierDocsEcran({ ctx, id, hidden }: { ctx: Ctx; id: string; h
           ))}
         </Section>
       ))}
-      {ouvert && <Lecteur doc={ouvert} onClose={() => setOuvert(null)} onToast={ctx.onToast} />}
+      {c.responsable && (
+        <Section title={`Agents du chantier (${c.membres.length})`}>
+          {c.membres.map((m) => {
+            const ns = c.documents.filter((d) => d.a_signer && !d.suivi?.find((x) => x.code_id === m.id)?.signe_le).length;
+            const nl = c.documents.filter((d) => !d.a_signer && !d.suivi?.find((x) => x.code_id === m.id)?.lu_le).length;
+            return (
+              <Ligne
+                key={m.id}
+                icon="people"
+                badgeClass={ns || nl ? 'mat-ico-proche' : 'navy'}
+                title={m.nom}
+                sub={[
+                  m.responsable ? 'Responsable' : null,
+                  ns ? `${ns} à signer` : null,
+                  nl ? `${nl} à lire` : null,
+                  !ns && !nl ? 'À jour' : null,
+                  m.documents.length ? `${pluriel(m.documents.length, 'document')} envoyé${m.documents.length > 1 ? 's' : ''}` : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+                onClick={() => setMembre(m.id)}
+              />
+            );
+          })}
+          <p className="ds-hint">Ton entreprise inscrit les agents au chantier. Touche un agent pour lui envoyer son habilitation ou son accès aux emprises.</p>
+        </Section>
+      )}
+      {ouvert && (
+        <Lecteur
+          doc={ouvert}
+          onClose={() => setOuvert(null)}
+          onToast={ctx.onToast}
+          pied={
+            c.responsable ? (
+              <SuiviResponsable
+                d={ouvert}
+                membres={c.membres}
+                onVersion={() => {
+                  setPartage({ remplace: ouvert });
+                  setOuvert(null);
+                }}
+              />
+            ) : undefined
+          }
+          onRetirer={c.responsable ? () => void retirer(ouvert) : undefined}
+          texteRetirer="Retirer du chantier"
+        />
+      )}
+      {partage && (
+        <FormPartage
+          titre={partage.remplace ? 'Nouvelle version' : 'Partager un document'}
+          chantier={c}
+          remplace={partage.remplace}
+          onClose={() => setPartage(null)}
+          onToast={ctx.onToast}
+        />
+      )}
+      {membreOuvert && <MembreFiche c={c} m={membreOuvert} onClose={() => setMembre(null)} onToast={ctx.onToast} />}
     </Ecran>
   );
 }
@@ -342,7 +453,10 @@ export function MonDossierEcran({ ctx, hidden }: { ctx: Ctx; hidden?: boolean })
   };
   return (
     <Ecran label="Mon dossier" title="Mon dossier" onBack={ctx.back} hidden={hidden}>
-      <p className="ds-hint doc-intro">Tes habilitations, ton autorisation d’accès aux emprises… Visibles par toi et l’administrateur de ton entreprise, et gardées sur ce téléphone.</p>
+      <p className="ds-hint doc-intro">
+        Tes habilitations, ton autorisation d’accès aux emprises… Visibles par toi et ton entreprise, et gardées sur ce téléphone. Le responsable d’un de tes chantiers peut
+        aussi t’en envoyer, à signer.
+      </p>
       <button className="ds-btn primary wide" onClick={() => setAjout(true)}>
         <Icon name="plus" size={20} /> Ajouter un document
       </button>
@@ -357,6 +471,214 @@ export function MonDossierEcran({ ctx, hidden }: { ctx: Ctx; hidden?: boolean })
       {ouvert && <Lecteur doc={ouvert} onClose={() => setOuvert(null)} onToast={ctx.onToast} onRetirer={ouvert.par_agent ? () => void retirer(ouvert) : undefined} />}
       {ajout && <AjoutPerso onClose={() => setAjout(false)} onToast={ctx.onToast} />}
     </Ecran>
+  );
+}
+
+/** Pour le responsable, dans le lecteur : qui a lu ou signé, qui pas encore ; nouvelle version. */
+function SuiviResponsable({ d, membres, onVersion }: { d: DocAgent; membres: MembreChantier[]; onVersion?: () => void }) {
+  const s = texteSuivi(d);
+  const nom = new Map(membres.map((m) => [m.id, m.nom]));
+  const faits = (d.suivi ?? []).filter((x) => (d.a_signer ? x.signe_le : x.lu_le));
+  const pas = (d.suivi ?? []).filter((x) => !(d.a_signer ? x.signe_le : x.lu_le));
+  return (
+    <div className="lect-suivi">
+      {s && <b>{s.texte}</b>}
+      {faits.length > 0 && (
+        <small>
+          {faits.map((x) => `${nom.get(x.code_id) ?? 'Agent'} (${(d.a_signer ? texteSigne(x.signe_le!) : texteLu(x.lu_le!)).replace(/^(Lu|Signé) le /, '')})`).join(', ')}
+        </small>
+      )}
+      {pas.length > 0 && <small>Pas encore {d.a_signer ? 'signé' : 'lu'} : {pas.map((x) => nom.get(x.code_id) ?? 'Agent').join(', ')}</small>}
+      {onVersion && (
+        <button className="ds-btn" onClick={onVersion}>
+          Déposer une nouvelle version
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Le responsable partage un document dans le chantier, ou l'envoie dans le dossier d'un agent du chantier. */
+function FormPartage(p: { titre: string; chantier: ChantierDocs; agent?: MembreChantier; remplace?: DocAgent; onClose: () => void; onToast: (t: string) => void }) {
+  const perso = !!p.agent;
+  const cats = perso ? CATEGORIES_PERSO : CATEGORIES_CHANTIER;
+  const [categorie, setCategorie] = useState<Categorie>(p.remplace?.categorie ?? (perso ? 'habilitation' : 'autre'));
+  const [titre, setTitre] = useState(p.remplace?.titre ?? '');
+  const [reference, setReference] = useState('');
+  const [fin, setFin] = useState('');
+  const [signer, setSigner] = useState(p.remplace?.a_signer ?? true);
+  const [fichier, setFichier] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+  const photo = useRef<HTMLInputElement>(null);
+  const autre = useRef<HTMLInputElement>(null);
+  const valider = async () => {
+    if (!fichier) return;
+    setBusy(true);
+    try {
+      await partager({
+        chantier: p.chantier.id,
+        agent: p.agent?.id,
+        remplace: p.remplace?.id,
+        categorie,
+        titre: titre.trim() || (cats.find((c) => c.id === categorie)?.nom ?? 'Document'),
+        reference,
+        valide_au: fin,
+        a_signer: signer,
+        fichier,
+      });
+      p.onToast(p.agent ? `Document envoyé à ${p.agent.nom}.` : p.remplace ? 'Nouvelle version partagée : les agents la voient.' : 'Document partagé avec les agents du chantier.');
+      p.onClose();
+    } catch (e) {
+      p.onToast(e instanceof Error ? e.message : 'Document non partagé.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal title={p.titre} onClose={p.onClose}>
+      <p className="ds-hint">
+        {p.agent ? `Dans le dossier de ${p.agent.nom}.` : `Pour les agents du chantier « ${p.chantier.nom} ».`}
+        {p.remplace ? ` Remplace « ${p.remplace.titre} », qui est retiré.` : ''}
+      </p>
+      {!p.remplace && (
+        <>
+          <label className="field-label" htmlFor="part-cat">
+            Sorte de document
+          </label>
+          <select id="part-cat" className="asp-input" value={categorie} onChange={(e) => setCategorie(e.target.value as Categorie)}>
+            {cats.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.nom}
+              </option>
+            ))}
+          </select>
+        </>
+      )}
+      <label className="field-label" htmlFor="part-titre">
+        Nom du document
+      </label>
+      <input
+        id="part-titre"
+        className="asp-input"
+        value={titre}
+        onChange={(e) => setTitre(e.target.value)}
+        placeholder={perso ? 'Ex. : autorisation d’accès 2027' : 'Ex. : accueil sécurité du chantier'}
+        maxLength={160}
+      />
+      <label className="field-label" htmlFor="part-ref">
+        Référence ou indice (facultatif)
+      </label>
+      <input id="part-ref" className="asp-input" value={reference} onChange={(e) => setReference(e.target.value)} maxLength={80} />
+      <label className="field-label" htmlFor="part-fin">
+        Fin de validité (facultatif)
+      </label>
+      <input id="part-fin" className="asp-input" type="date" value={fin} onChange={(e) => setFin(e.target.value)} />
+      <div className="ds-list">
+        <Interrupteur
+          checked={signer}
+          onChange={setSigner}
+          label="À faire signer"
+          hint={signer ? (p.agent ? `${p.agent.nom} le lit puis signe au doigt.` : 'Chaque agent le lit puis signe au doigt.') : 'Les agents confirment seulement « J’ai lu ».'}
+        />
+      </div>
+      <div className="doc-fichier">
+        {fichier ? (
+          <p className="doc-choisi">
+            <Icon name={fichier.type === 'application/pdf' ? 'file' : 'camera'} size={20} /> {fichier.name || 'Photo'} · {texteTaille(fichier.size)}
+          </p>
+        ) : (
+          <p className="muted small">Le PDF du document, ou une photo nette.</p>
+        )}
+        <div className="doc-fichier-btns">
+          <button className="ds-btn" onClick={() => photo.current?.click()} disabled={busy}>
+            <Icon name="camera" size={20} /> Prendre une photo
+          </button>
+          <button className="ds-btn" onClick={() => autre.current?.click()} disabled={busy}>
+            <Icon name="file" size={20} /> Choisir un fichier
+          </button>
+        </div>
+        <input ref={photo} type="file" accept="image/*" capture="environment" hidden aria-label="Photo du document" onChange={(e) => setFichier(e.target.files?.[0] ?? null)} />
+        <input ref={autre} type="file" accept="image/*,application/pdf" hidden aria-label="Fichier du document" onChange={(e) => setFichier(e.target.files?.[0] ?? null)} />
+      </div>
+      <button className="ds-btn primary wide" onClick={() => void valider()} disabled={!fichier || busy}>
+        {busy ? 'Envoi…' : p.agent ? `Envoyer à ${p.agent.nom}` : p.remplace ? 'Partager la nouvelle version' : 'Partager avec le chantier'}
+      </button>
+    </Modal>
+  );
+}
+
+/** Pour le responsable : un agent du chantier, où il en est, et ce qui lui a été envoyé. */
+function MembreFiche({ c, m, onClose, onToast }: { c: ChantierDocs; m: MembreChantier; onClose: () => void; onToast: (t: string) => void }) {
+  const [envoi, setEnvoi] = useState<{ remplace?: DocAgent } | null>(null);
+  const [ouvert, setOuvert] = useState<DocAgent | null>(null);
+  const reste = c.documents.filter((d) => !d.suivi?.find((x) => x.code_id === m.id)?.[d.a_signer ? 'signe_le' : 'lu_le']);
+  const retirer = async (d: DocAgent) => {
+    if (!window.confirm(`Retirer « ${d.titre} » du dossier de ${m.nom} ? Le fichier sera effacé.`)) return;
+    try {
+      await retirerPartage(d);
+      setOuvert(null);
+      onToast(`« ${d.titre} » retiré du dossier de ${m.nom}.`);
+    } catch (x) {
+      onToast(x instanceof Error ? x.message : 'Retrait impossible.');
+    }
+  };
+  return (
+    <Modal title={m.nom} onClose={onClose}>
+      <h3 className="doc-sous-titre">Documents du chantier</h3>
+      <p className="ds-hint">
+        {reste.length
+          ? `Pas encore fait : ${reste.map((d) => `${d.titre} (${d.a_signer ? 'à signer' : 'à lire'})`).join(', ')}.`
+          : 'Tout est lu et signé.'}
+      </p>
+      <h3 className="doc-sous-titre">Envoyés dans son dossier</h3>
+      {!m.documents.length ? (
+        <p className="ds-hint">Rien pour l’instant.</p>
+      ) : (
+        <div className="ds-list">
+          {m.documents.map((d) => (
+            <LigneDoc key={d.id} d={d} garde={false} pour={m.nom} onOpen={() => setOuvert(d)} />
+          ))}
+        </div>
+      )}
+      <button className="ds-btn primary wide" onClick={() => setEnvoi({})}>
+        <Icon name="plus" size={20} /> Envoyer une habilitation ou un accès
+      </button>
+      <p className="muted small">Le document va dans son dossier personnel. Il le voit sur son téléphone, et le signe si tu le demandes.</p>
+      {envoi && (
+        <FormPartage
+          titre={envoi.remplace ? 'Nouvelle version' : `Envoyer à ${m.nom}`}
+          chantier={c}
+          agent={m}
+          remplace={envoi.remplace}
+          onClose={() => setEnvoi(null)}
+          onToast={onToast}
+        />
+      )}
+      {ouvert && (
+        <Lecteur
+          doc={ouvert}
+          consultation
+          onClose={() => setOuvert(null)}
+          onToast={onToast}
+          pied={
+            <div className="lect-suivi">
+              <b>{ouvert.a_signer ? (ouvert.signe_le ? `${texteSigne(ouvert.signe_le)} par ${m.nom}` : `Pas encore signé par ${m.nom}`) : `Dans le dossier de ${m.nom}`}</b>
+              <button
+                className="ds-btn"
+                onClick={() => {
+                  setEnvoi({ remplace: ouvert });
+                  setOuvert(null);
+                }}
+              >
+                Déposer une nouvelle version
+              </button>
+            </div>
+          }
+          onRetirer={() => void retirer(ouvert)}
+          texteRetirer="Retirer de son dossier"
+        />
+      )}
+    </Modal>
   );
 }
 

@@ -1,7 +1,8 @@
 /**
- * Documents : le sac à documents de chaque chantier (ISF, CSF, PPSPS, plan de prévention, livret des accès…), rempli
- * par l'admin et ouvert par tous les agents de l'entreprise ; et le dossier personnel de chaque agent (habilitations,
- * autorisation d'accès aux emprises). Ici : les types et les règles (fonctions pures, testées).
+ * Documents : le sac à documents de chaque chantier (ISF, CSF, PPSPS, plan de prévention, accueil sécurité…), rempli
+ * par l'admin ou par les responsables du chantier, et ouvert par les agents inscrits au chantier ; et le dossier
+ * personnel de chaque agent (habilitations, autorisation d'accès aux emprises). Un document peut être « à signer ».
+ * Ici : les types et les règles (fonctions pures, testées).
  */
 
 export type CategorieChantier = 'isf' | 'csf' | 'ppsps' | 'pdp' | 'acces' | 'plan' | 'autre';
@@ -47,6 +48,27 @@ export interface DocAgent {
   cree_le: string;
   /** « J'ai lu » de cet agent (documents de chantier). */
   lu_le: string | null;
+  /** Déposé par un responsable de chantier depuis son téléphone. */
+  par_responsable: boolean;
+  /** L'agent doit le signer ; et quand il l'a signé. */
+  a_signer: boolean;
+  signe_le: string | null;
+  /** Pour le responsable du chantier : où en est chaque agent du chantier. */
+  suivi?: SuiviAgent[];
+}
+
+export interface SuiviAgent {
+  code_id: string;
+  lu_le: string | null;
+  signe_le: string | null;
+}
+
+/** Un agent du chantier, tel que le voit le responsable : et ce que les responsables lui ont envoyé. */
+export interface MembreChantier {
+  id: string;
+  nom: string;
+  responsable: boolean;
+  documents: DocAgent[];
 }
 
 export interface ChantierDocs {
@@ -56,7 +78,11 @@ export interface ChantierDocs {
   lieu: string | null;
   du: string | null;
   au: string | null;
+  /** Je suis responsable de ce chantier : je partage ses documents. */
+  responsable: boolean;
   documents: DocAgent[];
+  /** Les agents du chantier (seulement pour son responsable). */
+  membres: MembreChantier[];
 }
 
 /** Jour local AAAA-MM-JJ d'un instant (heure du téléphone ou de l'ordinateur). */
@@ -97,8 +123,24 @@ export function texteLu(iso: string): string {
   return `Lu le ${deux(d.getDate())}/${deux(d.getMonth() + 1)}/${d.getFullYear()} à ${deux(d.getHours())}h${deux(d.getMinutes())}`;
 }
 
-/** Un document de chantier que l'agent n'a pas encore marqué « J'ai lu ». */
-export const aLire = (d: DocAgent) => d.chantier_id !== null && !d.lu_le;
+/** « Signé le 07/12/2026 à 20h41 » (heure du téléphone). */
+export const texteSigne = (iso: string) => texteLu(iso).replace(/^Lu/, 'Signé');
+
+/** Un document de chantier que l'agent n'a pas encore marqué « J'ai lu » (ceux à signer comptent à part). */
+export const aLire = (d: DocAgent) => d.chantier_id !== null && !d.a_signer && !d.lu_le;
+/** Un document que l'agent doit signer et n'a pas encore signé. */
+export const aSigner = (d: DocAgent) => d.a_signer && !d.signe_le;
+
+/** Pour le responsable : « Signé par 3 sur 5 », « Lu par tous (4) »… et le nombre d'agents qui n'ont pas fini. */
+export function texteSuivi(d: DocAgent): { texte: string; reste: number } | null {
+  const s = d.suivi;
+  if (!s) return null;
+  const total = s.length;
+  if (!total) return { texte: 'Aucun agent inscrit', reste: 0 };
+  const faits = s.filter((x) => (d.a_signer ? x.signe_le : x.lu_le)).length;
+  const verbe = d.a_signer ? 'Signé' : 'Lu';
+  return { texte: faits === total ? `${verbe} par tous (${total})` : `${verbe} par ${faits} sur ${total}`, reste: total - faits };
+}
 
 /** Documents rangés par catégorie, dans l'ordre des catégories ; dans chacune, les plus récents d'abord. */
 export function parCategorie<T extends { categorie: Categorie; cree_le: string }>(docs: T[], perso = false): { categorie: Categorie; nom: string; docs: T[] }[] {
@@ -113,6 +155,8 @@ export function parCategorie<T extends { categorie: Categorie; cree_le: string }
 }
 
 export interface Alertes {
+  /** Documents à signer : chantiers où je suis inscrit, et mon dossier. */
+  aSigner: number;
   /** Documents à lire dans les chantiers suivis. */
   aLire: number;
   /** Documents de chantier suivis périmés. */
@@ -126,6 +170,7 @@ export function alertes(chantiers: ChantierDocs[], perso: DocAgent[], suivis: st
   const suivi = chantiers.filter((c) => suivis.includes(c.id)).flatMap((c) => c.documents);
   const niv = (d: DocAgent) => validite(d.valide_au, aujourdhui)?.niveau;
   return {
+    aSigner: [...chantiers.flatMap((c) => c.documents), ...perso].filter(aSigner).length,
     aLire: suivi.filter(aLire).length,
     perimesChantier: suivi.filter((d) => niv(d) === 'perime').length,
     perimesPerso: perso.filter((d) => niv(d) === 'perime').length,
@@ -136,6 +181,7 @@ export function alertes(chantiers: ChantierDocs[], perso: DocAgent[], suivis: st
 /** Une ligne pour l'accueil : ce qui demande l'attention, ou null. */
 export function texteAlertes(a: Alertes): string | null {
   const t: string[] = [];
+  if (a.aSigner) t.push(`${a.aSigner} document${a.aSigner > 1 ? 's' : ''} à signer`);
   if (a.aLire) t.push(`${a.aLire} document${a.aLire > 1 ? 's' : ''} à lire`);
   if (a.perimesPerso) t.push(`${a.perimesPerso} document${a.perimesPerso > 1 ? 's' : ''} personnel${a.perimesPerso > 1 ? 's' : ''} périmé${a.perimesPerso > 1 ? 's' : ''}`);
   if (a.bientotPerso) t.push(`${a.bientotPerso} à renouveler bientôt`);
@@ -190,5 +236,28 @@ export function lireDoc(x: unknown): DocAgent | null {
     par_agent: o.par_agent === true,
     cree_le: s(o.cree_le)!,
     lu_le: s(o.lu_le),
+    par_responsable: o.par_responsable === true,
+    a_signer: o.a_signer === true,
+    signe_le: s(o.signe_le),
+    ...(Array.isArray(o.suivi)
+      ? {
+          suivi: (o.suivi as (Record<string, unknown> | null)[]).flatMap((x) =>
+            x && typeof x.code_id === 'string' ? [{ code_id: x.code_id, lu_le: s(x.lu_le), signe_le: s(x.signe_le) }] : [],
+          ),
+        }
+      : {}),
   };
+}
+
+/** Lecture d'un chantier reçu du serveur : null s'il est mal formé. */
+export function lireChantier(x: unknown): ChantierDocs | null {
+  if (!x || typeof x !== 'object') return null;
+  const c = x as Record<string, unknown>;
+  if (typeof c.id !== 'string' || typeof c.nom !== 'string') return null;
+  const s = (v: unknown) => (typeof v === 'string' ? v : null);
+  const docs = (v: unknown) => (Array.isArray(v) ? v : []).map(lireDoc).filter((d): d is DocAgent => !!d);
+  const membres = (Array.isArray(c.membres) ? (c.membres as (Record<string, unknown> | null)[]) : []).flatMap((m) =>
+    m && typeof m.id === 'string' && typeof m.nom === 'string' ? [{ id: m.id, nom: m.nom, responsable: m.responsable === true, documents: docs(m.documents) }] : [],
+  );
+  return { id: c.id, nom: c.nom, ligne: s(c.ligne), lieu: s(c.lieu), du: s(c.du), au: s(c.au), responsable: c.responsable === true, documents: docs(c.documents), membres };
 }

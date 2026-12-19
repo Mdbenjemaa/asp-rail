@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aGarder, aLire, alertes, lireDoc, parCategorie, texteAlertes, textePeriode, texteTaille, trierChantiers, validite, type ChantierDocs, type DocAgent } from './documents';
+import { aGarder, aLire, alertes, aSigner, lireChantier, lireDoc, parCategorie, texteAlertes, textePeriode, texteSuivi, texteTaille, trierChantiers, validite, type ChantierDocs, type DocAgent } from './documents';
 
 const doc = (o: Partial<DocAgent>): DocAgent => ({
   id: 'd',
@@ -17,9 +17,12 @@ const doc = (o: Partial<DocAgent>): DocAgent => ({
   par_agent: false,
   cree_le: '2026-12-01T10:00:00Z',
   lu_le: null,
+  par_responsable: false,
+  a_signer: false,
+  signe_le: null,
   ...o,
 });
-const chantier = (id: string, documents: DocAgent[]): ChantierDocs => ({ id, nom: id, ligne: null, lieu: null, du: null, au: null, documents });
+const chantier = (id: string, documents: DocAgent[]): ChantierDocs => ({ id, nom: id, ligne: null, lieu: null, du: null, au: null, responsable: false, documents, membres: [] });
 
 describe('documents', () => {
   it('validité : périmé, dernier jour, bientôt (30 jours), valable, sans date', () => {
@@ -54,9 +57,33 @@ describe('documents', () => {
     const chantiers = [chantier('suivi', [doc({ id: '1' }), doc({ id: '2', lu_le: 'x', valide_au: '2026-12-01' })]), chantier('autre', [doc({ id: '3' })])];
     const perso = [doc({ id: 'p1', chantier_id: null, categorie: 'habilitation', valide_au: '2026-12-20' }), doc({ id: 'p2', chantier_id: null, categorie: 'emprise', valide_au: '2026-11-30' })];
     const a = alertes(chantiers, perso, ['suivi'], '2026-12-07');
-    expect(a).toEqual({ aLire: 1, perimesChantier: 1, perimesPerso: 1, bientotPerso: 1 });
+    expect(a).toEqual({ aSigner: 0, aLire: 1, perimesChantier: 1, perimesPerso: 1, bientotPerso: 1 });
     expect(texteAlertes(a)).toBe('1 document à lire · 1 document personnel périmé · 1 à renouveler bientôt · 1 document de chantier périmé');
-    expect(texteAlertes({ aLire: 0, perimesChantier: 0, perimesPerso: 0, bientotPerso: 0 })).toBeNull();
+    expect(texteAlertes({ aSigner: 0, aLire: 0, perimesChantier: 0, perimesPerso: 0, bientotPerso: 0 })).toBeNull();
+  });
+
+  it('à signer : chantiers (suivis ou non) et dossier ; un document à signer ne compte pas « à lire »', () => {
+    const chantiers = [chantier('suivi', [doc({ id: '1', a_signer: true }), doc({ id: '2', a_signer: true, signe_le: 'x' })]), chantier('autre', [doc({ id: '3', a_signer: true })])];
+    const perso = [doc({ id: 'p1', chantier_id: null, categorie: 'emprise', a_signer: true })];
+    expect(aSigner(chantiers[0].documents[0])).toBe(true);
+    expect(aLire(chantiers[0].documents[0])).toBe(false);
+    const a = alertes(chantiers, perso, ['suivi'], '2026-12-07');
+    expect(a.aSigner).toBe(3);
+    expect(a.aLire).toBe(0);
+    expect(texteAlertes(a)).toBe('3 documents à signer');
+  });
+
+  it('suivi du responsable : signé ou lu par combien d’agents', () => {
+    const suivi = [
+      { code_id: 'a', lu_le: 'x', signe_le: 'x' },
+      { code_id: 'b', lu_le: 'x', signe_le: null },
+      { code_id: 'c', lu_le: null, signe_le: null },
+    ];
+    expect(texteSuivi(doc({ a_signer: true, suivi }))).toEqual({ texte: 'Signé par 1 sur 3', reste: 2 });
+    expect(texteSuivi(doc({ suivi }))).toEqual({ texte: 'Lu par 2 sur 3', reste: 1 });
+    expect(texteSuivi(doc({ suivi: suivi.slice(0, 1) }))).toEqual({ texte: 'Lu par tous (1)', reste: 0 });
+    expect(texteSuivi(doc({ suivi: [] }))?.texte).toBe('Aucun agent inscrit');
+    expect(texteSuivi(doc({}))).toBeNull();
   });
 
   it('gardés sur le téléphone : chantiers suivis et dossier personnel ; chantiers suivis en tête', () => {
@@ -76,5 +103,10 @@ describe('documents', () => {
     expect(lireDoc({ id: 'a', titre: 'T', categorie: 'isf', nom_fichier: 'f.pdf', cree_le: 'x', type: 'text/html', taille: 'gros' })).toMatchObject({ type: 'application/pdf', taille: 0, lu_le: null });
     expect(lireDoc({ id: 'a' })).toBeNull();
     expect(lireDoc(null)).toBeNull();
+    const d = lireDoc({ id: 'a', titre: 'T', categorie: 'autre', nom_fichier: 'f.pdf', cree_le: 'x', a_signer: true, signe_le: 'y', suivi: [{ code_id: 'c', lu_le: null }, null, { lu_le: 'x' }] });
+    expect(d).toMatchObject({ a_signer: true, signe_le: 'y', par_responsable: false, suivi: [{ code_id: 'c', lu_le: null, signe_le: null }] });
+    const c = lireChantier({ id: 'c', nom: 'Ch', responsable: true, documents: [{ id: 'a' }], membres: [{ id: 'm', nom: 'Léa', documents: [] }, { nom: 'sans id' }] });
+    expect(c).toMatchObject({ responsable: true, documents: [], membres: [{ id: 'm', nom: 'Léa', responsable: false, documents: [] }] });
+    expect(lireChantier({ id: 'c' })).toBeNull();
   });
 });

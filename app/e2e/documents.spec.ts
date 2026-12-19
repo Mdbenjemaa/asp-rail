@@ -8,14 +8,14 @@ test('documents (démo) : sac d’un chantier, lecture et « J’ai lu », sans 
   // Sur l'accueil, seulement ce qui demande l'attention ; un point sur l'onglet Documents.
   const accueil = page.getByRole('main', { name: 'Accueil', exact: true });
   const ligne = accueil.getByRole('button', { name: /^Documents/ });
-  await expect(ligne).toContainText('1 document personnel périmé · 1 à renouveler bientôt');
+  await expect(ligne).toContainText('2 documents à signer · 1 document personnel périmé · 1 à renouveler bientôt');
   const nav = page.getByRole('navigation', { name: 'Navigation principale' });
-  await expect(nav.getByRole('button', { name: 'Documents' }).locator('.ds-nav-dot')).toHaveAttribute('aria-label', /document personnel périmé/);
+  await expect(nav.getByRole('button', { name: 'Documents' }).locator('.ds-nav-dot')).toHaveAttribute('aria-label', /documents à signer/);
   await expect(accueil.getByRole('button', { name: /^Mes archives/ })).toHaveCount(0);
   await ligne.click();
 
   const docs = page.getByRole('main', { name: 'Documents' });
-  await expect(docs).toContainText('Chantiers en cours (2)');
+  await expect(docs).toContainText('Mes chantiers en cours (2)');
   await expect(docs).toContainText('1 document personnel périmé');
   // Ce que les missions ont produit : dossiers de fin de mission, fiches CADA, fiches de matériel.
   const produit = docs;
@@ -25,14 +25,14 @@ test('documents (démo) : sac d’un chantier, lecture et « J’ai lu », sans 
   await shot(page, '80-documents');
   await produit.getByRole('button', { name: /^Fiches de matériel/ }).scrollIntoViewIfNeeded();
   await shot(page, '80b-documents-missions');
-  await docs.getByRole('heading', { name: /^Chantiers en cours/ }).scrollIntoViewIfNeeded();
+  await docs.getByRole('heading', { name: /^Mes chantiers en cours/ }).scrollIntoViewIfNeeded();
   await docs.getByRole('button', { name: /^RVB Démo · Lieusaint – Melun/ }).click();
 
   const sac = page.getByRole('dialog', { name: 'Documents · RVB Démo · Lieusaint – Melun' });
   await expect(sac).toContainText('Ligne 830 000');
   // Ouvert une fois : suivi d'office, ses documents se gardent sur le téléphone.
   await expect(sac.getByRole('checkbox', { name: /Garder sur ce téléphone/ })).toBeChecked();
-  await expect(sac).toContainText(/7 sur 7 lisibles sans réseau/, { timeout: 20_000 });
+  await expect(sac).toContainText(/8 sur 8 lisibles sans réseau/, { timeout: 20_000 });
   for (const t of ['ISF', 'CSF', 'PPSPS', 'Plan de prévention', 'Livret des accès', 'Plans et situation']) await expect(sac.getByRole('heading', { name: t, exact: true })).toBeVisible();
   const isf = sac.getByRole('button', { name: /^ISF n° 2 · Activité voie : Indice 2 · Valable jusqu’au .* · Nouvelle version · Sur le téléphone · à lire/ });
   await expect(isf).toContainText('À lire');
@@ -81,4 +81,94 @@ test('documents (démo) : sac d’un chantier, lecture et « J’ai lu », sans 
   await page.getByRole('dialog', { name: 'Document : Carte SECUFER' }).getByRole('button', { name: 'Retirer de mon dossier' }).click();
   await expect(page.locator('.ds-snack')).toContainText('Document retiré de ton dossier.');
   await expect(ajoute).toHaveCount(0);
+});
+
+test('documents (démo) : signer l’accueil sécurité, partager comme responsable, envoyer une habilitation à un agent, la signer', async ({ page }) => {
+  page.on('dialog', (d) => void d.accept());
+  await openApp(page, { home: true, general: true, storage: DEMO });
+  await page.getByRole('main', { name: 'Accueil', exact: true }).getByRole('button', { name: /^Documents/ }).click();
+  const docs = page.getByRole('main', { name: 'Documents' });
+  const rvb = docs.getByRole('button', { name: /^RVB Démo · Lieusaint – Melun/ });
+  await expect(rvb).toContainText('Tu es responsable');
+  await expect(rvb).toContainText('1 à signer');
+  await rvb.click();
+
+  const sac = page.getByRole('dialog', { name: 'Documents · RVB Démo · Lieusaint – Melun' });
+  await expect(sac).toContainText('1 document à signer');
+  const accueil = sac.getByRole('button', { name: /^Accueil sécurité du chantier/ });
+  await expect(accueil).toContainText('À signer');
+  // Responsable : combien l'ont signé.
+  await expect(accueil).toContainText('Signé par 1 sur 3');
+  await accueil.click();
+
+  // Lire puis signer au doigt.
+  const lecteur = page.getByRole('dialog', { name: 'Document : Accueil sécurité du chantier' });
+  await expect(lecteur.locator('.lect-page.dessinee').first()).toBeVisible({ timeout: 20_000 });
+  await expect(lecteur.getByRole('button', { name: 'J’ai lu ce document' })).toHaveCount(0);
+  await expect(lecteur).toContainText('Pas encore signé : Agent démo, Sacha Exemple');
+  await lecteur.getByRole('button', { name: 'Signer ce document' }).click();
+  const signer = lecteur.getByRole('button', { name: 'Je signe' });
+  await expect(signer).toBeDisabled();
+  await lecteur.getByLabel('J’ai lu et compris ce document').check();
+  const pad = lecteur.getByLabel('Ta signature');
+  const b = (await pad.boundingBox())!;
+  await page.mouse.move(b.x + 20, b.y + b.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(b.x + b.width / 2, b.y + 10, { steps: 8 });
+  await page.mouse.move(b.x + b.width - 20, b.y + b.height - 10, { steps: 8 });
+  await page.mouse.up();
+  await shot(page, '89-signer-document');
+  await signer.click();
+  await expect(page.locator('.ds-snack')).toContainText('Signature enregistrée');
+  await expect(lecteur).toContainText(/Signé le \d\d\/\d\d\/\d{4} à \d\dh\d\d/);
+  await lecteur.getByRole('button', { name: 'Fermer le document' }).click();
+  await expect(sac.getByRole('button', { name: /^Accueil sécurité du chantier : .*Signé par 2 sur 3/ })).toBeVisible();
+
+  // Partager un document à signer avec les agents du chantier.
+  await sac.getByRole('button', { name: 'Partager un document' }).click();
+  const part = page.getByRole('dialog', { name: 'Partager un document' });
+  await part.getByLabel('Sorte de document').selectOption('isf');
+  await part.getByLabel('Nom du document').fill('ISF n° 4 · Nuit');
+  await expect(part.getByRole('checkbox', { name: /À faire signer/ })).toBeChecked();
+  await part.getByLabel('Fichier du document').setInputFiles('e2e/fixtures/document-test.pdf');
+  await shot(page, '90-partager-document');
+  await part.getByRole('button', { name: 'Partager avec le chantier' }).click();
+  await expect(page.locator('.ds-snack')).toContainText('Document partagé avec les agents du chantier.');
+  await expect(sac.getByRole('button', { name: /^ISF n° 4 · Nuit/ })).toContainText('À signer');
+
+  // Les agents du chantier : envoyer à Camille son accès aux emprises, à signer.
+  await sac.getByRole('button', { name: /^Camille Démo/ }).click();
+  const camille = page.getByRole('dialog', { name: 'Camille Démo' });
+  await expect(camille).toContainText('Tout est lu et signé.');
+  await camille.getByRole('button', { name: 'Envoyer une habilitation ou un accès' }).click();
+  const envoi = page.getByRole('dialog', { name: 'Envoyer à Camille Démo' });
+  await envoi.getByLabel('Sorte de document').selectOption('emprise');
+  await envoi.getByLabel('Nom du document').fill('Autorisation d’accès 2027');
+  await envoi.getByLabel('Fichier du document').setInputFiles('e2e/fixtures/document-test.pdf');
+  await envoi.getByRole('button', { name: 'Envoyer à Camille Démo' }).click();
+  await expect(page.locator('.ds-snack')).toContainText('Document envoyé à Camille Démo.');
+  await expect(camille.getByRole('button', { name: /^Autorisation d’accès 2027 : Pas encore signé par Camille Démo/ })).toBeVisible();
+  await shot(page, '91-agent-du-chantier');
+  await camille.getByRole('button', { name: 'Fermer' }).first().click();
+
+  // Mon dossier : l'autorisation envoyée par le responsable, à signer.
+  await sac.getByRole('button', { name: 'Retour' }).click();
+  await docs.getByRole('button', { name: /^Habilitations et accès aux emprises/ }).click();
+  const dossier = page.getByRole('dialog', { name: 'Mon dossier' });
+  const emprise = dossier.getByRole('button', { name: /^Autorisation d’accès 2027 : Envoyée par le responsable/ });
+  await expect(emprise).toContainText('À signer');
+  await emprise.click();
+  const lect2 = page.getByRole('dialog', { name: 'Document : Autorisation d’accès 2027' });
+  await expect(lect2.getByRole('button', { name: 'Retirer de mon dossier' })).toHaveCount(0);
+  await lect2.getByRole('button', { name: 'Signer ce document' }).click();
+  await lect2.getByLabel('J’ai lu et compris ce document').check();
+  const pad2 = (await lect2.getByLabel('Ta signature').boundingBox())!;
+  await page.mouse.move(pad2.x + 30, pad2.y + 30);
+  await page.mouse.down();
+  await page.mouse.move(pad2.x + 150, pad2.y + 60, { steps: 6 });
+  await page.mouse.up();
+  await lect2.getByRole('button', { name: 'Je signe' }).click();
+  await expect(lect2).toContainText(/Signé le/);
+  await lect2.getByRole('button', { name: 'Fermer le document' }).click();
+  await expect(dossier.getByRole('button', { name: /^Autorisation d’accès 2027 : .*Signé le/ })).toBeVisible();
 });

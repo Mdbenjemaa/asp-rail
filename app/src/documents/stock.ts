@@ -1,8 +1,9 @@
 /**
  * Documents de l'agent, côté téléphone : la liste (lue sur le serveur, gardée pour les moments sans réseau), les
  * chantiers qu'il suit (leurs documents sont téléchargés et gardés sur le téléphone, et leurs nouveautés comptent dans
- * les alertes), les fichiers eux-mêmes (IndexedDB), « J'ai lu » (envoyé dès que le réseau revient) et son dossier
- * personnel (dépôt d'une photo ou d'un PDF, retrait de ce qu'il a déposé).
+ * les alertes), les fichiers eux-mêmes (IndexedDB), « J'ai lu » et les signatures (envoyés dès que le réseau
+ * revient) et son dossier personnel (dépôt d'une photo ou d'un PDF, retrait de ce qu'il a déposé). Le responsable d'un
+ * chantier y partage des documents, ou en envoie un dans le dossier d'un agent du chantier.
  */
 import { useEffect, useSyncExternalStore } from 'react';
 import { estDemo, loadAccess } from '../access/gate';
@@ -11,11 +12,12 @@ import { loadPref, savePref } from '../lib/me';
 import { magasin } from '../lib/magasin';
 import { reduirePhoto } from '../lib/photos';
 import { SB_KEY, SB_URL } from '../lib/server';
-import { aGarder, alertes, jourLocal, lireDoc, texteAlertes, type CategoriePerso, type ChantierDocs, type DocAgent, type TypeFichier } from './documents';
+import { aGarder, alertes, jourLocal, lireChantier, lireDoc, texteAlertes, type Categorie, type CategoriePerso, type ChantierDocs, type DocAgent, type TypeFichier } from './documents';
 
 const CACHE = 'asp-documents-v1';
 const SUIVIS = 'asp-docs-suivis';
 const LUS_EN_ATTENTE = 'asp-docs-lus-attente';
+const SIGNES_EN_ATTENTE = 'asp-docs-signes-attente';
 
 interface Liste {
   chantiers: ChantierDocs[];
@@ -79,12 +81,7 @@ async function fonction<T>(corps: Record<string, unknown>, delai = 30_000): Prom
 }
 
 function lireListe(r: { chantiers?: unknown; perso?: unknown }): Omit<Liste, 'lu'> {
-  const chantiers = ((Array.isArray(r.chantiers) ? r.chantiers : []) as (Record<string, unknown> | null)[]).flatMap((c) => {
-    if (!c || typeof c.id !== 'string' || typeof c.nom !== 'string') return [];
-    const s = (v: unknown) => (typeof v === 'string' ? v : null);
-    const documents = (Array.isArray(c.documents) ? c.documents : []).map(lireDoc).filter((d): d is DocAgent => !!d);
-    return [{ id: c.id, nom: c.nom, ligne: s(c.ligne), lieu: s(c.lieu), du: s(c.du), au: s(c.au), documents }];
-  });
+  const chantiers = (Array.isArray(r.chantiers) ? r.chantiers : []).map(lireChantier).filter((c): c is ChantierDocs => !!c);
   const perso = (Array.isArray(r.perso) ? r.perso : []).map(lireDoc).filter((d): d is DocAgent => !!d);
   return { chantiers, perso };
 }
@@ -98,15 +95,23 @@ export function rafraichirDocuments(): Promise<void> {
     maj({ chargement: true });
     try {
       await envoyerLusEnAttente(code);
+      await envoyerSignesEnAttente(code);
       const r = await rpc<{ ok: boolean; raison?: string; chantiers?: unknown; perso?: unknown }>('asp_docs', { p_code: code });
       if (!r.ok) {
         maj({ erreur: r.raison === 'acces' ? 'Code d’accès refusé : documents non mis à jour.' : 'Documents : mise à jour impossible.' });
         return;
       }
       const l: Liste = { ...lireListe(r), lu: Date.now(), code };
-      // Un « J'ai lu » pas encore parti reste affiché comme lu.
+      // Un « J'ai lu » ou une signature pas encore partis restent affichés.
       const attente = loadPref<Record<string, string>>(LUS_EN_ATTENTE, {});
-      for (const c of l.chantiers) c.documents = c.documents.map((d) => (attente[d.id] && !d.lu_le ? { ...d, lu_le: attente[d.id] } : d));
+      const signes = loadPref<Record<string, { t: string }>>(SIGNES_EN_ATTENTE, {});
+      const garde = (d: DocAgent): DocAgent => ({
+        ...d,
+        lu_le: d.lu_le ?? attente[d.id] ?? (d.chantier_id ? signes[d.id]?.t : undefined) ?? null,
+        signe_le: d.signe_le ?? signes[d.id]?.t ?? null,
+      });
+      for (const c of l.chantiers) c.documents = c.documents.map(garde);
+      l.perso = l.perso.map(garde);
       savePref(CACHE, l);
       maj({ ...l, erreur: null });
     } catch {
@@ -126,8 +131,9 @@ export function rafraichirDocuments(): Promise<void> {
 function majDoc(id: string, f: (d: DocAgent) => DocAgent) {
   const e = etat.get();
   const chantiers = e.chantiers.map((c) => ({ ...c, documents: c.documents.map((d) => (d.id === id ? f(d) : d)) }));
-  savePref(CACHE, { chantiers, perso: e.perso, lu: e.lu, code: e.code });
-  maj({ chantiers });
+  const perso = e.perso.map((d) => (d.id === id ? f(d) : d));
+  savePref(CACHE, { chantiers, perso, lu: e.lu, code: e.code });
+  maj({ chantiers, perso });
 }
 
 /** Marque un document de chantier comme lu ; sans réseau, l'envoi attend la prochaine mise à jour. */
@@ -151,6 +157,34 @@ async function envoyerLusEnAttente(code: string) {
       delete reste[id];
       savePref(LUS_EN_ATTENTE, reste);
       if (r.ok && r.lu_le) majDoc(id, (d) => ({ ...d, lu_le: r.lu_le! }));
+    }
+  }
+}
+
+/* ---------- Signatures ---------- */
+
+/** Signe un document « à signer » (la signature vaut lecture) ; sans réseau, l'envoi attend la prochaine mise à jour. */
+export async function signer(doc: DocAgent, png: string): Promise<void> {
+  const code = loadAccess()?.code;
+  if (!code || doc.signe_le) return;
+  const t = new Date().toISOString();
+  majDoc(doc.id, (d) => ({ ...d, signe_le: t, lu_le: d.chantier_id ? (d.lu_le ?? t) : d.lu_le }));
+  savePref(SIGNES_EN_ATTENTE, { ...loadPref<Record<string, { png: string; t: string }>>(SIGNES_EN_ATTENTE, {}), [doc.id]: { png, t } });
+  await envoyerSignesEnAttente(code).catch(() => undefined);
+  // Relue : le responsable voit aussitôt sa propre signature dans le suivi.
+  void rafraichirDocuments();
+}
+
+async function envoyerSignesEnAttente(code: string) {
+  const attente = loadPref<Record<string, { png: string; t: string }>>(SIGNES_EN_ATTENTE, {});
+  for (const [id, x] of Object.entries(attente)) {
+    const r = await rpc<{ ok: boolean; raison?: string; signe_le?: string }>('asp_doc_signer', { p_code: code, p_doc: id, p_signature: x.png });
+    // Envoyée, ou refusée pour de bon (document retiré, signature illisible) : on ne la garde plus en attente.
+    if (r.ok || r.raison === 'document' || r.raison === 'signature') {
+      const reste = loadPref<Record<string, unknown>>(SIGNES_EN_ATTENTE, {});
+      delete reste[id];
+      savePref(SIGNES_EN_ATTENTE, reste);
+      if (r.ok && r.signe_le) majDoc(id, (d) => ({ ...d, signe_le: r.signe_le! }));
     }
   }
 }
@@ -262,24 +296,30 @@ export interface Depot {
   fichier: File;
 }
 
-/** L'agent met une photo (réduite) ou un PDF dans son dossier. Lève une erreur au texte lisible. */
-export async function deposer(x: Depot): Promise<void> {
-  const code = loadAccess()?.code;
-  if (!code) throw new Error('Code d’accès manquant.');
+/** Un PDF tel quel, ou une photo réduite en JPEG. Lève une erreur au texte lisible. */
+async function preparer(fichier: File): Promise<{ octets: ArrayBuffer; type: TypeFichier; nom: string }> {
   let octets: ArrayBuffer;
   let type: TypeFichier;
-  let nom = x.fichier.name || 'document';
-  if (x.fichier.type === 'application/pdf' || /\.pdf$/i.test(nom)) {
-    octets = await x.fichier.arrayBuffer();
+  let nom = fichier.name || 'document';
+  if (fichier.type === 'application/pdf' || /\.pdf$/i.test(nom)) {
+    octets = await fichier.arrayBuffer();
     type = 'application/pdf';
   } else {
-    const r = await reduirePhoto(x.fichier, 1800);
+    const r = await reduirePhoto(fichier, 1800);
     if (!r) throw new Error('Photo illisible : reprends-la avec l’appareil photo.');
     octets = r.jpeg;
     type = 'image/jpeg';
     nom = nom.replace(/\.[^.]*$/, '') + '.jpg';
   }
   if (octets.byteLength > MAX_DEPOT) throw new Error('Fichier trop lourd : 10 Mo au plus.');
+  return { octets, type, nom };
+}
+
+/** L'agent met une photo (réduite) ou un PDF dans son dossier. Lève une erreur au texte lisible. */
+export async function deposer(x: Depot): Promise<void> {
+  const code = loadAccess()?.code;
+  if (!code) throw new Error('Code d’accès manquant.');
+  const { octets, type, nom } = await preparer(x.fichier);
   const meta = { categorie: x.categorie, titre: x.titre.trim(), reference: x.reference.trim(), valide_au: x.valide_au, nom_fichier: nom, type };
   if (estDemo()) {
     const doc = (await demoDocs('deposer', meta)) as DocAgent;
@@ -303,6 +343,71 @@ export async function deposer(x: Depot): Promise<void> {
   await rafraichirDocuments();
 }
 
+export interface Partage {
+  chantier: string;
+  /** Dans le dossier de cet agent du chantier (habilitation, accès aux emprises…), sinon dans le sac du chantier. */
+  agent?: string;
+  /** Nouvelle version de ce document (retiré une fois la nouvelle enregistrée). */
+  remplace?: string;
+  categorie: Categorie;
+  titre: string;
+  reference: string;
+  valide_au: string;
+  a_signer: boolean;
+  fichier: File;
+}
+
+const raisonPartage: Record<string, string> = {
+  responsable: 'Tu n’es plus responsable de ce chantier.',
+  agent: 'Cet agent n’est plus inscrit au chantier.',
+  trop: 'Trop de documents : retires-en un d’abord.',
+  taille: 'Fichier trop lourd : 10 Mo au plus.',
+  document: 'Ce document a déjà été retiré.',
+  demo: 'Pas en démonstration.',
+  acces: 'Code d’accès refusé.',
+};
+
+/** Le responsable partage un document dans son chantier, ou l'envoie à un agent du chantier. */
+export async function partager(x: Partage): Promise<void> {
+  const code = loadAccess()?.code;
+  if (!code) throw new Error('Code d’accès manquant.');
+  const { octets, type, nom } = await preparer(x.fichier);
+  const meta = {
+    chantier: x.chantier,
+    agent: x.agent ?? null,
+    remplace: x.remplace ?? null,
+    categorie: x.categorie,
+    titre: x.titre.trim(),
+    reference: x.reference.trim(),
+    valide_au: x.valide_au,
+    a_signer: x.a_signer,
+    nom_fichier: nom,
+    type,
+  };
+  if (estDemo()) {
+    await demoDocs('partager', meta);
+    await rafraichirDocuments();
+    return;
+  }
+  if (!navigator.onLine) throw new Error('Pas de réseau : réessaie quand le téléphone capte.');
+  const r = await fonction<{ ok: boolean; raison?: string }>({ action: 'partager', code, ...meta, fichier: base64(octets) }, 90_000);
+  if (!r.ok) throw new Error(raisonPartage[r.raison ?? ''] ?? 'Le serveur a refusé le document.');
+  await rafraichirDocuments();
+}
+
+/** Le responsable retire un document de son chantier, ou qu'il a envoyé à un agent. */
+export async function retirerPartage(doc: DocAgent): Promise<void> {
+  const code = loadAccess()?.code;
+  if (!code) throw new Error('Code d’accès manquant.');
+  if (estDemo()) await demoDocs('retirer', { doc: doc.id });
+  else {
+    if (!navigator.onLine) throw new Error('Pas de réseau : réessaie quand le téléphone capte.');
+    const r = await fonction<{ ok: boolean; raison?: string }>({ action: 'retirer', code, doc: doc.id });
+    if (!r.ok) throw new Error(r.raison === 'document' ? 'Retrait refusé : ce document n’est plus là, ou il n’est pas à toi de le retirer.' : 'Retrait impossible.');
+  }
+  await rafraichirDocuments();
+}
+
 /** L'agent retire un document qu'il a déposé lui-même. */
 export async function retirerPerso(doc: DocAgent): Promise<void> {
   const code = loadAccess()?.code;
@@ -318,7 +423,7 @@ export async function retirerPerso(doc: DocAgent): Promise<void> {
 
 /** À la sortie de la démo (ou d'un code) : plus rien des documents sur le téléphone. */
 export function oublierDocuments() {
-  for (const k of [CACHE, SUIVIS, LUS_EN_ATTENTE]) {
+  for (const k of [CACHE, SUIVIS, LUS_EN_ATTENTE, SIGNES_EN_ATTENTE]) {
     try {
       localStorage.removeItem(k);
     } catch {

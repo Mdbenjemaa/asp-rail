@@ -1,8 +1,9 @@
 /**
  * Espace administrateur, documents. Onglet « Chantiers » › « Documents » : un sac à documents par chantier (ISF, CSF,
- * PPSPS, plan de prévention, livret des accès…) que tous les agents de l'entreprise ouvrent dans l'appli, avec qui a
- * lu quoi et quand ; nouvelle version, retrait, chantier rangé. Dans la fiche d'un agent : son dossier personnel
- * (habilitations, accès aux emprises), rempli par lui ou par l'admin.
+ * PPSPS, plan de prévention, accueil sécurité…) que les agents inscrits au chantier ouvrent dans l'appli ; ses
+ * responsables y partagent aussi des documents depuis leur téléphone. Qui a lu ou signé quoi et quand, feuille
+ * d'émargement en PDF ; nouvelle version, retrait, chantier rangé. Dans la fiche d'un agent : son dossier personnel
+ * (habilitations, accès aux emprises), rempli par lui, par l'admin ou par un responsable de ses chantiers.
  */
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -23,23 +24,33 @@ import {
   type DocAgent,
 } from '../documents/documents';
 import { Lecteur } from '../documents/Lecteur';
+import { partagerFichier } from '../asp/partage';
 import { fmtLine } from '../lib/format';
 import { sb } from './client';
 import type { Teinte } from './commun';
 import {
   agentsConcernes,
+  agentsDuChantier,
+  changerResponsable,
   chantierVisible,
   chargerLectures,
+  chargerSignatures,
   deposerAdmin,
+  desinscrire,
+  inscrire,
   lecteurs,
   retirerAdmin,
+  signataires,
   supprimerChantierDocs,
   telechargerAdmin,
   texteLecteurs,
+  texteSignataires,
   typeFichier,
   type DocChantierAdmin,
   type DocumentAdmin,
   type LectureAdmin,
+  type MembreAdmin,
+  type SignatureAdmin,
 } from './docs';
 import type { Code, DonneesAdmin } from './donnees';
 import { Pastille } from './Pastille';
@@ -66,6 +77,9 @@ function versLecteur(d: DocumentAdmin): DocAgent & { chemin: string } {
     par_agent: d.par_agent,
     cree_le: d.cree_le,
     lu_le: null,
+    par_responsable: !!d.par_code,
+    a_signer: !!d.a_signer,
+    signe_le: null,
     chemin: d.chemin,
   };
 }
@@ -85,13 +99,14 @@ function FormDocument(p: {
   /** Nouvelle version : catégorie et nom repris de l'ancien document. */
   ancien?: DocumentAdmin;
   onClose: () => void;
-  onValider: (x: { categorie: CategorieChantier | CategoriePerso; titre: string; reference: string; valide_au: string; fichier: File }) => Promise<void>;
+  onValider: (x: { categorie: CategorieChantier | CategoriePerso; titre: string; reference: string; valide_au: string; a_signer: boolean; fichier: File }) => Promise<void>;
 }) {
   const cats = p.perso ? CATEGORIES_PERSO : CATEGORIES_CHANTIER;
   const [categorie, setCategorie] = useState<CategorieChantier | CategoriePerso>(p.ancien?.categorie ?? cats[0].id);
   const [titre, setTitre] = useState(p.ancien?.titre ?? '');
   const [reference, setReference] = useState('');
   const [fin, setFin] = useState('');
+  const [aSigner, setASigner] = useState(!!p.ancien?.a_signer);
   const [fichier, setFichier] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -111,7 +126,7 @@ function FormDocument(p: {
           if (!fichier || !titre.trim()) return;
           setBusy(true);
           setErr(null);
-          p.onValider({ categorie, titre, reference, valide_au: fin, fichier })
+          p.onValider({ categorie, titre, reference, valide_au: fin, a_signer: aSigner, fichier })
             .then(p.onClose)
             .catch((x: unknown) => setErr(x instanceof Error ? x.message : 'Document non enregistré.'))
             .finally(() => setBusy(false));
@@ -153,6 +168,16 @@ function FormDocument(p: {
         </label>
         <input id="adm-doc-fin" className="asp-input" type="date" value={fin} onChange={(e) => setFin(e.target.value)} />
         <small className="muted">{p.perso ? 'Un mois avant, l’agent et toi êtes prévenus.' : 'Une fois la date passée, le document est signalé périmé.'}</small>
+        <label className="adm-coche">
+          <input type="checkbox" checked={aSigner} onChange={(e) => setASigner(e.target.checked)} /> À faire signer
+        </label>
+        <small className="muted">
+          {aSigner
+            ? p.perso
+              ? 'L’agent le lit sur son téléphone puis signe au doigt.'
+              : 'Chaque agent du chantier le lit puis signe au doigt (accueil sécurité…).'
+            : 'Les agents confirment seulement « J’ai lu ».'}
+        </small>
         <label className="adm-label" htmlFor="adm-doc-fichier">
           Fichier (PDF ou photo, 20 Mo au plus)
         </label>
@@ -186,6 +211,7 @@ interface Props {
   onMsg: (m: string) => void;
   majChantiers: Maj<DocChantierAdmin>;
   majDocuments: Maj<DocumentAdmin>;
+  majMembres: Maj<MembreAdmin>;
   fiche: string | null;
   setFiche: (id: string | null) => void;
 }
@@ -222,6 +248,8 @@ export function DocumentsChantiers(p: Props) {
         <div className="ds-list" role="list" aria-label="Sacs à documents des chantiers">
           {liste.map((c) => {
             const docs = d.documents.filter((x) => x.chantier_id === c.id);
+            const inscrits = d.docMembres.filter((m) => m.chantier_id === c.id);
+            const resp = inscrits.filter((m) => m.responsable).length;
             const perimes = docs.filter((x) => validite(x.valide_au, jour)?.niveau === 'perime').length;
             const visible = chantierVisible(c, jour);
             return (
@@ -236,6 +264,7 @@ export function DocumentsChantiers(p: Props) {
                       c.ligne ? `Ligne ${fmtLine(c.ligne)}` : null,
                       textePeriode(c),
                       pluriel(docs.length, 'document'),
+                      inscrits.length ? `${inscrits.length} agent${inscrits.length > 1 ? 's' : ''}${resp ? ` dont ${resp} responsable${resp > 1 ? 's' : ''}` : ''}` : 'aucun agent inscrit',
                       perimes ? `${perimes} périmé${perimes > 1 ? 's' : ''}` : null,
                       !visible && !c.range_le ? 'fini : plus montré aux agents' : null,
                     ]
@@ -252,8 +281,9 @@ export function DocumentsChantiers(p: Props) {
         </div>
       )}
       <p className="ds-hint">
-        Tous les agents de l’entreprise voient les sacs en cours dans l’appli (Documents) et peuvent les garder sur leur téléphone pour les lire sans réseau. Quand un
-        agent appuie sur « J’ai lu », son nom et l’heure s’affichent ici. Un sac disparaît des téléphones 7 jours après la fin du chantier, ou quand tu le ranges.
+        Seuls les agents inscrits à un chantier voient son sac dans l’appli (Documents), et peuvent le garder sur leur téléphone pour le lire sans réseau. Ses
+        responsables y partagent aussi des documents depuis leur téléphone, et envoient aux agents du chantier leur habilitation ou leur accès aux emprises. Quand un
+        agent lit ou signe, son nom et l’heure s’affichent ici. Un sac disparaît des téléphones 7 jours après la fin du chantier, ou quand tu le ranges.
       </p>
       {creer && (
         <FormSac
@@ -279,6 +309,7 @@ export function DocumentsChantiers(p: Props) {
           onMsg={p.onMsg}
           majChantiers={p.majChantiers}
           majDocuments={p.majDocuments}
+          majMembres={p.majMembres}
         />
       )}
     </div>
@@ -369,26 +400,33 @@ function FicheSac(p: {
   onMsg: (m: string) => void;
   majChantiers: Maj<DocChantierAdmin>;
   majDocuments: Maj<DocumentAdmin>;
+  majMembres: Maj<MembreAdmin>;
 }) {
   const { c, d, now } = p;
   const jour = jourLocal(now);
   const docs = d.documents.filter((x) => x.chantier_id === c.id);
   const ids = docs.map((x) => x.id).join(',');
-  const agents = agentsConcernes(d.codes, now);
+  const agents = agentsDuChantier(c.id, d.docMembres, d.codes, now);
   const [lectures, setLectures] = useState<LectureAdmin[] | null>(null);
+  const [signatures, setSignatures] = useState<SignatureAdmin[] | null>(null);
   const [detail, setDetail] = useState<string | null>(null);
   const [ajout, setAjout] = useState<DocumentAdmin | true | null>(null);
   const [lire, setLire] = useState<DocumentAdmin | null>(null);
   const [modifier, setModifier] = useState(false);
   const visible = chantierVisible(c, jour);
 
-  // Les « J'ai lu » : relus à l'ouverture, quand les documents changent, puis toutes les 30 secondes.
+  // Les « J'ai lu » et les signatures : relus à l'ouverture, quand les documents changent, puis toutes les 30 secondes.
   useEffect(() => {
     let fini = false;
-    const relire = () =>
-      chargerLectures(ids ? ids.split(',') : [])
-        .then((l) => !fini && setLectures(l))
+    const relire = () => {
+      const l = ids ? ids.split(',') : [];
+      void chargerLectures(l)
+        .then((x) => !fini && setLectures(x))
         .catch(() => !fini && setLectures([]));
+      void chargerSignatures(l)
+        .then((x) => !fini && setSignatures(x))
+        .catch(() => !fini && setSignatures([]));
+    };
     void relire();
     const t = setInterval(() => document.visibilityState === 'visible' && void relire(), 30_000);
     return () => {
@@ -397,7 +435,7 @@ function FicheSac(p: {
     };
   }, [ids]);
 
-  const deposer = async (x: { categorie: CategorieChantier | CategoriePerso; titre: string; reference: string; valide_au: string; fichier: File }, ancien?: DocumentAdmin) => {
+  const deposer = async (x: { categorie: CategorieChantier | CategoriePerso; titre: string; reference: string; valide_au: string; a_signer: boolean; fichier: File }, ancien?: DocumentAdmin) => {
     const doc = await deposerAdmin({ ...x, entreprise: p.entreprise, chantier_id: c.id, remplace: ancien, par: p.par });
     p.majDocuments((l) => [doc, ...l.filter((y) => y.id !== ancien?.id)]);
     setDetail(doc.id);
@@ -440,9 +478,11 @@ function FicheSac(p: {
         <section className="adm-bloc" aria-label="Le chantier">
           <b>{[c.ligne ? `Ligne ${fmtLine(c.ligne)}` : null, c.lieu].filter(Boolean).join(' · ') || 'Chantier'}</b>
           <small>
-            {[textePeriode(c), c.range_le ? `rangé le ${ajouteLe(c.range_le)}` : visible ? 'montré à tous les agents de l’entreprise' : 'fini : plus montré aux agents'].filter(Boolean).join(' · ')}
+            {[textePeriode(c), c.range_le ? `rangé le ${ajouteLe(c.range_le)}` : visible ? 'montré aux agents inscrits' : 'fini : plus montré aux agents'].filter(Boolean).join(' · ')}
           </small>
         </section>
+
+        <AgentsChantier c={c} d={d} now={now} entreprise={p.entreprise} onMsg={p.onMsg} majMembres={p.majMembres} />
 
         <button className="ds-btn primary wide" onClick={() => setAjout(true)}>
           <Icon name="plus" size={20} /> Ajouter un document
@@ -456,18 +496,29 @@ function FicheSac(p: {
               {g.docs.map((x) => {
                 const v = validite(x.valide_au, jour);
                 const l = lectures ? lecteurs(x.id, lectures, agents) : null;
-                const teinte: Teinte = !l ? 'gris' : !l.pasLu.length ? 'vert' : l.lu.length ? 'orange' : 'rouge';
+                const sg = x.a_signer && signatures ? signataires(x.id, signatures, agents) : null;
+                const fait = sg ? { n: sg.signe.length, reste: sg.pasSigne.length } : l ? { n: l.lu.length, reste: l.pasLu.length } : null;
+                const teinte: Teinte = !fait ? 'gris' : !fait.reste ? 'vert' : fait.n ? 'orange' : 'rouge';
                 const ouvert = detail === x.id;
+                const qui = x.par_code ? d.codes.find((y) => y.id === x.par_code)?.nom : null;
                 return (
                   <li key={x.id} className={`adm-doc ${ouvert ? 'ouvert' : ''}`}>
                     <button className="adm-doc-tete" aria-expanded={ouvert} onClick={() => setDetail(ouvert ? null : x.id)}>
                       <span className="adm-doc-txt">
                         <b>{x.titre}</b>
                         <small className={v?.niveau === 'perime' ? 'adm-rouge' : v?.niveau === 'bientot' ? 'adm-orange' : ''}>
-                          {[x.reference, v?.texte, x.remplace_id ? 'nouvelle version' : null, `déposé le ${ajouteLe(x.cree_le)}`].filter(Boolean).join(' · ')}
+                          {[
+                            x.reference,
+                            v?.texte,
+                            x.a_signer ? 'à signer' : null,
+                            x.remplace_id ? 'nouvelle version' : null,
+                            `déposé le ${ajouteLe(x.cree_le)}${x.par_code ? ` par ${qui ?? 'un responsable'}` : ''}`,
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
                         </small>
                       </span>
-                      <Pastille t={teinte}>{l ? texteLecteurs(l) : '…'}</Pastille>
+                      <Pastille t={teinte}>{x.a_signer ? (sg ? texteSignataires(sg) : '…') : l ? texteLecteurs(l) : '…'}</Pastille>
                     </button>
                     {ouvert && (
                       <div className="adm-doc-detail">
@@ -479,7 +530,31 @@ function FicheSac(p: {
                             Nouvelle version
                           </button>
                         </div>
-                        {l && (
+                        {x.a_signer && (
+                          <button className="ds-btn wide" onClick={() => void emargement(x, c.nom, agents, p.par, p.onMsg)}>
+                            <Icon name="file" size={18} /> Feuille d’émargement (PDF)
+                          </button>
+                        )}
+                        {sg && (
+                          <>
+                            <h4>Ont signé ({sg.signe.length})</h4>
+                            {sg.signe.length ? (
+                              <ul className="adm-lignes" aria-label={`Ont signé « ${x.titre} »`}>
+                                {sg.signe.map((y) => (
+                                  <li key={y.code_id}>
+                                    <span>{y.nom}</span>
+                                    <small>{texteLu(y.signe_le).replace(/^Lu /, '')}</small>
+                                  </li>
+                                ))}
+                              </ul>
+                            ) : (
+                              <p className="adm-vide">Personne pour l’instant.</p>
+                            )}
+                            <h4>Pas encore signé ({sg.pasSigne.length})</h4>
+                            {sg.pasSigne.length ? <p className="adm-pas-lu">{sg.pasSigne.map((y) => y.nom).join(', ')}</p> : <p className="adm-vide">Tout le monde l’a signé.</p>}
+                          </>
+                        )}
+                        {l && !sg && (
                           <>
                             <h4>Ont lu ({l.lu.length})</h4>
                             {l.lu.length ? (
@@ -542,6 +617,108 @@ function FicheSac(p: {
   );
 }
 
+/* ---------- Agents et responsables d'un chantier ---------- */
+
+function AgentsChantier(p: { c: DocChantierAdmin; d: DonneesAdmin; now: number; entreprise: string; onMsg: (m: string) => void; majMembres: Maj<MembreAdmin> }) {
+  const { c, d, now } = p;
+  const membres = d.docMembres.filter((m) => m.chantier_id === c.id);
+  const actifs = agentsConcernes(d.codes, now);
+  const nom = new Map(d.codes.map((x) => [x.id, x.nom]));
+  const inscrits = new Set(membres.map((m) => m.code_id));
+  const libres = actifs.filter((x) => !inscrits.has(x.id)).sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
+  const [choix, setChoix] = useState('');
+  const [busy, setBusy] = useState(false);
+  const tries = [...membres].sort((a, b) => Number(b.responsable) - Number(a.responsable) || (nom.get(a.code_id) ?? '').localeCompare(nom.get(b.code_id) ?? '', 'fr'));
+  const ajouter = async (codes: string[]) => {
+    setBusy(true);
+    try {
+      const l = await inscrire(p.entreprise, c.id, codes);
+      p.majMembres((x) => [...x, ...l.filter((m) => !x.some((y) => y.chantier_id === m.chantier_id && y.code_id === m.code_id))]);
+      setChoix('');
+      p.onMsg(codes.length > 1 ? `${l.length} agents inscrits au chantier.` : `${nom.get(codes[0]) ?? 'Agent'} inscrit au chantier.`);
+    } catch (e) {
+      p.onMsg(e instanceof Error ? e.message : 'Inscription impossible.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const responsable = async (m: MembreAdmin, oui: boolean) => {
+    // La case change tout de suite ; elle revient si le serveur refuse.
+    const poser = (v: boolean) => p.majMembres((x) => x.map((y) => (y.chantier_id === m.chantier_id && y.code_id === m.code_id ? { ...y, responsable: v } : y)));
+    poser(oui);
+    try {
+      await changerResponsable(m, oui);
+      p.onMsg(oui ? `${nom.get(m.code_id)} est maintenant responsable du chantier.` : `${nom.get(m.code_id)} n’est plus responsable du chantier.`);
+    } catch (e) {
+      poser(!oui);
+      p.onMsg(e instanceof Error ? e.message : 'Modification impossible.');
+    }
+  };
+  const retirer = async (m: MembreAdmin) => {
+    if (!window.confirm(`Retirer ${nom.get(m.code_id) ?? 'cet agent'} du chantier ? Ses documents ne lui seront plus montrés (ses lectures et signatures restent).`)) return;
+    try {
+      await desinscrire(m);
+      p.majMembres((x) => x.filter((y) => !(y.chantier_id === m.chantier_id && y.code_id === m.code_id)));
+    } catch (e) {
+      p.onMsg(e instanceof Error ? e.message : 'Retrait impossible.');
+    }
+  };
+  return (
+    <section aria-label="Agents du chantier">
+      <h3 className="adm-sous-titre">Agents du chantier ({membres.length})</h3>
+      {!membres.length ? (
+        <p className="adm-vide">Aucun agent inscrit : personne ne voit ce sac. Inscris les agents du chantier, et choisis un ou plusieurs responsables.</p>
+      ) : (
+        <ul className="adm-lignes" aria-label={`Agents de ${c.nom}`}>
+          {tries.map((m) => (
+            <li key={m.code_id}>
+              <span>{nom.get(m.code_id) ?? 'Code supprimé'}</span>
+              <span className="adm-actions">
+                <label className="adm-coche">
+                  <input type="checkbox" checked={m.responsable} onChange={(e) => void responsable(m, e.target.checked)} /> Responsable
+                </label>
+                <button className="ds-btn text danger" onClick={() => void retirer(m)} aria-label={`Retirer ${nom.get(m.code_id) ?? 'cet agent'} du chantier`}>
+                  <Icon name="trash" size={16} />
+                </button>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {libres.length > 0 && (
+        <div className="adm-actions">
+          <select className="asp-input" value={choix} onChange={(e) => setChoix(e.target.value)} aria-label="Agent à inscrire">
+            <option value="">Inscrire un agent…</option>
+            {libres.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.nom}
+              </option>
+            ))}
+          </select>
+          <button className="ds-btn" disabled={!choix || busy} onClick={() => void ajouter([choix])}>
+            Inscrire
+          </button>
+          <button className="ds-btn text" disabled={busy} onClick={() => void ajouter(libres.map((x) => x.id))}>
+            Inscrire tous ({libres.length})
+          </button>
+        </div>
+      )}
+      <small className="muted">Un responsable partage des documents dans ce chantier depuis son téléphone, voit qui a lu et signé, et envoie aux agents du chantier leur habilitation ou leur accès aux emprises.</small>
+    </section>
+  );
+}
+
+/** Feuille d'émargement d'un document à signer : chaque agent du chantier, la date et sa signature. */
+async function emargement(x: DocumentAdmin, chantier: string, agents: { id: string; nom: string }[], par: string, onMsg: (m: string) => void) {
+  try {
+    const [sig, { feuilleEmargement }] = await Promise.all([chargerSignatures([x.id], true), import('./emargement')]);
+    const f = feuilleEmargement({ document: x, chantier, signatures: sig, agents, par });
+    await partagerFichier(f, f.name);
+  } catch {
+    onMsg('Feuille d’émargement impossible : vérifie le réseau.');
+  }
+}
+
 /* ---------- Fiche d'un agent : son dossier personnel ---------- */
 
 export function DossierAgent(p: { c: Code; d: DonneesAdmin; now: number; par: string; entreprise: string; onMsg: (m: string) => void; majDocuments: Maj<DocumentAdmin> }) {
@@ -550,6 +727,21 @@ export function DossierAgent(p: { c: Code; d: DonneesAdmin; now: number; par: st
   const docs = d.documents.filter((x) => x.code_id === c.id);
   const [ajout, setAjout] = useState(false);
   const [lire, setLire] = useState<DocumentAdmin | null>(null);
+  const [signatures, setSignatures] = useState<SignatureAdmin[]>([]);
+  const aSignerIds = docs
+    .filter((x) => x.a_signer)
+    .map((x) => x.id)
+    .join(',');
+  useEffect(() => {
+    let fini = false;
+    if (aSignerIds)
+      void chargerSignatures(aSignerIds.split(','))
+        .then((x) => !fini && setSignatures(x))
+        .catch(() => undefined);
+    return () => {
+      fini = true;
+    };
+  }, [aSignerIds]);
   const retirer = async (x: DocumentAdmin) => {
     if (!window.confirm(`Retirer « ${x.titre} » du dossier de ${c.nom} ? Le fichier sera effacé.`)) return;
     try {
@@ -571,6 +763,8 @@ export function DossierAgent(p: { c: Code; d: DonneesAdmin; now: number; par: st
           {parCategorie(docs, true).flatMap((g) =>
             g.docs.map((x) => {
               const v = validite(x.valide_au, jour);
+              const sig = x.a_signer ? signatures.find((y) => y.document_id === x.id) : null;
+              const qui = x.par_code ? d.codes.find((y) => y.id === x.par_code)?.nom : null;
               return (
                 <li key={x.id}>
                   <button className="adm-lien" onClick={() => setLire(x)}>
@@ -579,7 +773,8 @@ export function DossierAgent(p: { c: Code; d: DonneesAdmin; now: number; par: st
                   </button>
                   <small className={v?.niveau === 'perime' ? 'adm-rouge' : v?.niveau === 'bientot' ? 'adm-orange' : ''}>
                     {v ? v.texte.replace(/ \(le .*\)$/, '') : g.nom}
-                    {x.par_agent ? ' · ajouté par l’agent' : ''}
+                    {x.par_agent ? ' · ajouté par l’agent' : x.par_code ? ` · envoyé par ${qui ?? 'un responsable'}` : ''}
+                    {x.a_signer ? (sig ? ` · ${texteLu(sig.signe_le).replace(/^Lu/, 'signé')}` : ' · pas encore signé') : ''}
                   </small>
                 </li>
               );

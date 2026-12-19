@@ -1,13 +1,15 @@
 /**
  * Lecteur d'un document (PDF ou photo), en plein écran, même sans réseau une fois le fichier gardé. Un long PDF
  * (un PPSPS de cent pages) se dessine au fil du défilement : seules les pages proches de l'écran existent en mémoire.
- * Toucher une page la grossit. En bas : « J'ai lu » (documents de chantier), partager ou enregistrer, retirer.
+ * Toucher une page la grossit. En bas : « J'ai lu » (documents de chantier) ou la signature au doigt (documents à
+ * signer), partager ou enregistrer, retirer ; et, pour le responsable du chantier, qui a lu ou signé.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { PadSignature } from '../asp/ExportPdf';
 import { envoyerFichier } from '../asp/partage';
 import { Icon } from '../components/parts';
-import { texteLu, validite, type DocAgent } from './documents';
-import { marquerLu, obtenirFichier } from './stock';
+import { texteLu, texteSigne, validite, type DocAgent } from './documents';
+import { marquerLu, obtenirFichier, signer } from './stock';
 
 type PdfDoc = { numPages: number; getPage: (n: number) => Promise<PdfPage> };
 type PdfPage = {
@@ -107,6 +109,10 @@ export function Lecteur(p: {
   texteRetirer?: string;
   /** Espace administrateur : le fichier vient de l'espace de stockage, et pas de « J'ai lu ». */
   charger?: (d: DocAgent) => Promise<File>;
+  /** Le document d'un autre agent (vu par le responsable) : ni « J'ai lu » ni signature. */
+  consultation?: boolean;
+  /** En bas, avant les boutons : le suivi et les actions du responsable. */
+  pied?: ReactNode;
 }) {
   const { doc, charger } = p;
   const defile = useRef<HTMLDivElement>(null);
@@ -118,6 +124,11 @@ export function Lecteur(p: {
   const [total, setTotal] = useState(0);
   const [grand, setGrand] = useState(false);
   const [lu, setLu] = useState(doc.lu_le);
+  const [signe, setSigne] = useState(doc.signe_le);
+  const [signature, setSignature] = useState<'ferme' | 'ouvert'>('ferme');
+  const [compris, setCompris] = useState(false);
+  const [png, setPng] = useState<string | null>(null);
+  const moi = !charger && !p.consultation;
   const v = validite(doc.valide_au, aujourdhui());
 
   useEffect(() => {
@@ -176,6 +187,14 @@ export function Lecteur(p: {
     void marquerLu(doc);
     p.onToast('Lecture notée. Ton entreprise voit que tu as lu ce document.');
   };
+  const jeSigne = () => {
+    if (!png || !compris) return;
+    const t = new Date().toISOString();
+    setSigne(t);
+    setSignature('ferme');
+    void signer(doc, png);
+    p.onToast('Signature enregistrée. Ton entreprise voit que tu as signé ce document.');
+  };
 
   return (
     <div className="apercu lecteur" role="dialog" aria-modal="true" aria-label={`Document : ${doc.titre}`}>
@@ -210,8 +229,31 @@ export function Lecteur(p: {
       )}
       <footer className="apercu-pied">
         {total > PAGES_MAX && <small>Les {PAGES_MAX} premières pages sont affichées : partage-le pour tout lire.</small>}
-        {doc.chantier_id &&
-          !charger &&
+        {moi &&
+          doc.a_signer &&
+          (signe ? (
+            <small className="lect-lu">
+              <Icon name="check" size={16} /> {texteSigne(signe)}
+            </small>
+          ) : signature === 'ouvert' ? (
+            <div className="mat-signer lect-signer">
+              <label className="mat-coche">
+                <input type="checkbox" checked={compris} onChange={(e) => setCompris(e.target.checked)} />
+                J’ai lu et compris ce document
+              </label>
+              <PadSignature onChange={setPng} label="Ta signature" />
+              <button className="ds-btn primary wide" onClick={jeSigne} disabled={!png || !compris}>
+                <Icon name="check" size={20} /> Je signe
+              </button>
+            </div>
+          ) : (
+            <button className="ds-btn primary wide" onClick={() => setSignature('ouvert')} disabled={etat !== 'pret'}>
+              <Icon name="check" size={20} /> Signer ce document
+            </button>
+          ))}
+        {moi &&
+          doc.chantier_id &&
+          !doc.a_signer &&
           (lu ? (
             <small className="lect-lu">
               <Icon name="check" size={16} /> {texteLu(lu)}
@@ -221,6 +263,7 @@ export function Lecteur(p: {
               <Icon name="check" size={20} /> J’ai lu ce document
             </button>
           ))}
+        {p.pied}
         <button className="ds-btn wide" onClick={() => void partager()} disabled={!fichier}>
           <Icon name="share" size={20} /> Partager ou enregistrer
         </button>
