@@ -39,6 +39,11 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      - name: Installer pdftotext pour les tests PDF
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends poppler-utils
+          command -v pdftotext
       - run: npx playwright install --with-deps chromium
       # Une reprise par test : deux tests sont sensibles à la charge de la machine (rapporté « flaky » par Playwright).
       - run: npm run e2e -- --trace off --retries=1
