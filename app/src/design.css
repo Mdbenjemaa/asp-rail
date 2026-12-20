@@ -68,7 +68,7 @@ button, a, label { touch-action: manipulation; }
 }
 /* Cinq onglets : un texte long (« Dérangement ») prend la place qu'il lui faut, et rapetisse sur les petits écrans. */
 .ds-nav-txt { padding: 0 4px; white-space: nowrap; font-size: clamp(10px, 3.1vw, 12.5px); letter-spacing: -0.01em; }
-.ds-nav-ico { position: relative; width: 60px; height: 32px; border-radius: 16px; display: grid; place-items: center; transition: background 0.2s; }
+.ds-nav-ico { position: relative; width: min(60px, 100%); height: 32px; border-radius: 16px; display: grid; place-items: center; transition: background 0.2s; }
 .ds-nav-btn[aria-current='page'] { color: var(--ink); font-weight: 700; }
 .ds-nav-btn[aria-current='page'] .ds-nav-ico { background: var(--brand); color: var(--brand-ink); }
 .ds-nav-dot { position: absolute; top: 2px; right: 14px; width: 9px; height: 9px; border-radius: 5px; background: #dc2626; box-shadow: 0 0 0 2px var(--bg); }
@@ -298,6 +298,7 @@ button, a, label { touch-action: manipulation; }
 .ds-empty h2 { margin: 0 0 8px; font-size: 22px; font-weight: 700; }
 .ds-empty p { margin: 0 auto 20px; max-width: 360px; color: var(--muted); font-size: 15.5px; line-height: 1.5; }
 .ds-new { margin-top: 12px; background: transparent; box-shadow: inset 0 0 0 1.5px var(--line); }
+.ds-new.danger-tonal { white-space: normal; line-height: 1.2; }
 .ds-foot { margin: 22px 6px 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
 
 /* ---------- Message (snackbar) : en haut, pour ne jamais couvrir l'action du bas, sous le pouce ---------- */
@@ -669,7 +670,8 @@ body:has(.modal-back) .ds-snack { pointer-events: none; }
 .cada-sur-place-tete { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .cada-sur-place .ds-hint { margin: 0; }
 .cada-sans-code, .cada-ajouts { display: grid; gap: 8px; margin: 0 0 12px; }
-.cada-accueil .ds-card { display: grid; gap: 10px; }
+.cada-accueil .ds-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.cada-accueil .ds-btn.primary.wide { white-space: normal; line-height: 1.2; }
 .cada-accueil .ds-hint { margin: 0; }
 .cada-ok { color: var(--ok-ink, #15803d); font-weight: 700; }
 .cada-attente { color: var(--warn-ink, #92400e); font-weight: 700; }
