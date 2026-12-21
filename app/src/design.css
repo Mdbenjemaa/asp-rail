@@ -122,6 +122,7 @@ button, a, label { touch-action: manipulation; }
 .ds-btn.big { min-height: var(--btn-h-big); font-size: 17px; }
 .ds-btn.wide { width: 100%; }
 .ds-btn.text { min-height: 44px; padding: 0 12px; background: none; color: var(--link); }
+.ds-btn.text.wrap { max-width: 100%; padding-block: 4px; white-space: normal; line-height: 1.2; text-align: center; }
 .ds-btn.danger { color: #dc2626; }
 .night .ds-btn.danger { color: #f87171; }
 .ds-btn:disabled { opacity: 0.4; }
