@@ -298,6 +298,24 @@ téléphone, brouillons, stockage plein), `lib/temps.ts` (heures et dates), `lib
 L'import d'un lien Google My Maps (« Mes accès ») passe par la fonction serveur `asp-mymaps`
 (`supabase/functions/asp-mymaps`, propre à ASP Rail) : le navigateur ne peut pas lire Google directement.
 
+### Base de données : recréer, tester, comparer
+
+```bash
+bash scripts/tester_base.sh                         # Supabase local (Docker) : migrations + tests de cloisonnement
+PROD_DB_URL='postgresql://…' bash scripts/ecart_schema.sh   # écart entre la production et le dépôt
+```
+
+`tester_base.sh` recrée la base depuis `supabase/migrations` dans un Supabase local, puis lance
+`supabase/tests/cloisonnement.test.sql` (pgTAP) : RLS partout, rien d'ouvert à `anon`, un administrateur ne voit,
+ne modifie ni ne crée rien dans une autre entreprise, un e-mail non confirmé ne donne aucun droit.
+`ecart_schema.sh` compare l'empreinte du schéma (`supabase/tests/empreinte.sql` : tables, colonnes, contraintes,
+index, fonctions et leurs droits, règles RLS, espaces de stockage) entre la production, lue en lecture seule, et la
+base recréée. **Toute modification de la base passe par une migration dans le dépôt.**
+
+Le workflow GitHub « Vérifier » (`.github/workflows/verifier.yml`) lance l'appli (lint, tests, construction, tests
+dans Chrome) et la base à chaque pull request, et chaque nuit compare la production au dépôt si le secret
+`PROD_DB_URL` est défini.
+
 ### Tests dans un navigateur
 
 `npm run e2e` (après `npm run build`) ouvre l'appli construite dans Chrome et, s'il est installé

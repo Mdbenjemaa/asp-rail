@@ -1,0 +1,76 @@
+# Vérifications automatiques d'ASP Rail, à chaque pull request et à chaque envoi sur main :
+#  - l'appli : lint, tests unitaires, construction, tests dans un vrai navigateur (dont le mode hors ligne) ;
+#  - la base : recréée depuis supabase/migrations dans un Supabase local, puis tests de cloisonnement entre
+#    entreprises (supabase/tests).
+# Chaque nuit (et à la demande), la base en production est comparée au dépôt si le secret PROD_DB_URL existe.
+name: Vérifier
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '30 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verifier-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  appli:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - name: Installer pdftotext pour les tests PDF
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends poppler-utils
+          command -v pdftotext
+      - run: npx playwright install --with-deps chromium
+      # Une reprise par test : deux tests sont sensibles à la charge de la machine (rapporté « flaky » par Playwright).
+      - run: npm run e2e -- --trace off --retries=1
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-resultats
+          path: app/e2e-results
+          retention-days: 7
+
+  base:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Base recréée depuis les migrations, tests de cloisonnement
+        run: bash scripts/tester_base.sh
+      - name: Écart avec la production
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        env:
+          PROD_DB_URL: ${{ secrets.PROD_DB_URL }}
+        run: |
+          if [ -z "$PROD_DB_URL" ]; then
+            echo "Secret PROD_DB_URL absent : comparaison avec la production sautée."
+            exit 0
+          fi
+          bash scripts/ecart_schema.sh
