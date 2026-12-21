@@ -1,6 +1,7 @@
 import { AttenteGps } from './AttenteGps';
 import type { CSSProperties } from 'react';
 import type { Manifest } from '../lib/data';
+import { SILENCE_GPS_MS } from '../lib/gps';
 import { fmtDist, fmtLine, fmtPk } from '../lib/format';
 import { lineChips, shortLineName } from '../lib/lineinfo';
 import type { Away } from '../lib/locate';
@@ -159,7 +160,7 @@ function LiveBanner({
       {issue ? (
         <div className="banner-warn">{issue} Le PK n’avance plus.</div>
       ) : (
-        fix && since >= 8 && <div className="banner-warn">GPS perdu depuis {since} s : le PK n’avance plus.</div>
+        fix && since * 1000 >= SILENCE_GPS_MS && <div className="banner-warn">GPS perdu depuis {since} s : le PK n’avance plus.</div>
       )}
       {awake && awake !== 'on' && (
         <div className="banner-note">Pense à couper la mise en veille de l’écran pendant le suivi.</div>

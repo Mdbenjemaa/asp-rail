@@ -1,5 +1,8 @@
 import type { LonLat } from './geo';
 
+/** Même délai d'affichage pour la carte et les indicateurs de l'accueil. */
+export const SILENCE_GPS_MS = 8_000;
+
 export interface Fix {
   lonlat: LonLat;
   /** Rayon de précision annoncé par le téléphone (m, 68 %). */

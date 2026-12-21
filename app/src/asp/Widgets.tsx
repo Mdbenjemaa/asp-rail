@@ -62,6 +62,8 @@ export function CaseOu({ etat, pos, onClick }: { etat: EtatDirect; pos: Direct |
               <AttenteGps />
             ) : etat === 'loin'
                 ? 'Aucune ligne à moins de 300 m'
+              : etat === 'donnees'
+                ? 'Données indisponibles'
               : etat === 'erreur'
                 ? 'GPS indisponible : touche pour réessayer'
                 : 'Touche pour avoir ligne et PK au mètre'}
@@ -100,7 +102,9 @@ export function CasePn({ etat, pos, onClick }: { etat: EtatDirect; pos: Direct |
       ) : (
         <span>
           <b>PN le plus proche</b>
-          <small>{etat === 'recherche' ? <AttenteGps court /> : etat === 'ok' ? 'Aucun PN connu sur cette ligne' : 'Avec ta position GPS'}</small>
+          <small>{etat === 'recherche' ? <AttenteGps court /> : etat === 'donnees' || (etat === 'ok' && !pos?.ficheDisponible)
+            ? 'Données indisponibles'
+            : etat === 'ok' ? 'Aucun PN connu sur cette ligne' : etat === 'erreur' ? 'GPS indisponible' : 'Avec ta position GPS'}</small>
         </span>
       )}
     </button>
@@ -109,9 +113,12 @@ export function CasePn({ etat, pos, onClick }: { etat: EtatDirect; pos: Direct |
 
 /** Contrôle de pose d'un DSh d'après la position : LGV, signal à moins de 30 m, PN proche. Indicatif. */
 export function CaseDsh({ etat, pos, onClick }: { etat: EtatDirect; pos: Direct | null; onClick: () => void }) {
-  const c = etat === 'ok' && pos ? controleDsh({ lgv: pos.lgv, signal: pos.signal, pn: pos.pn }) : null;
-  const titre = c ? (c.niveau === 'interdit' ? 'Interdit ici' : c.niveau === 'verifier' ? 'À vérifier' : 'Rien de proche') : 'Pose d’un DSh';
-  const detail = c ? (c.points[0]?.titre ?? 'Ni signal à 30 m, ni PN à 3 km') : etat === 'recherche' ? <AttenteGps court /> : 'Avec ta position GPS';
+  const resultat = etat === 'ok' && pos ? controleDsh(pos) : null;
+  const incomplet = etat === 'donnees' || resultat?.niveau === 'indisponible';
+  const c = incomplet ? null : resultat;
+  const titre = incomplet ? 'Données indisponibles' : c ? (c.niveau === 'interdit' ? 'Interdit ici' : c.niveau === 'verifier' ? 'À vérifier' : 'Rien de proche') : 'Pose d’un DSh';
+  const detail = incomplet ? 'Données indisponibles' : c ? (c.points[0]?.titre ?? 'Aucun élément proche répertorié')
+    : etat === 'recherche' ? <AttenteGps court /> : etat === 'erreur' ? 'GPS indisponible' : 'Avec ta position GPS';
   return (
     <button className={`ds-quick live ${c ? `on dsh-${c.niveau}` : ''}`} onClick={onClick} aria-label={`Contrôle pose DSh : ${titre}${c?.points[0] ? `, ${c.points[0].titre}` : ''}`}>
       <span className="ds-quick-top">
@@ -122,7 +129,7 @@ export function CaseDsh({ etat, pos, onClick }: { etat: EtatDirect; pos: Direct 
       </span>
       <span className="ds-quick-val">
         <small>Pose d’un DSh</small>
-        <b className="ds-quick-big ds-dsh-titre">{c ? titre : 'Contrôle'}</b>
+        <b className="ds-quick-big ds-dsh-titre">{incomplet ? 'Inconnu' : c ? titre : 'Contrôle'}</b>
         <small>{detail}</small>
       </span>
     </button>

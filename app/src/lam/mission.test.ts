@@ -144,14 +144,21 @@ describe('contrôle de pose d’un DSh', () => {
     expect(signalProche(undefined, 1)).toBeNull();
   });
 
+  it('ne conclut pas sans fiche de ligne et conserve une alerte LGV connue', () => {
+    const incomplet = { ficheDisponible: false, signal: null, pn: null };
+    expect(controleDsh({ ...incomplet, lgv: false }).niveau).toBe('indisponible');
+    expect(controleDsh({ ...incomplet, lgv: true }).niveau).toBe('interdit');
+    expect(controleDsh({ ...incomplet, ficheDisponible: true, lgv: false }).niveau).toBe('ok');
+  });
+
   it('LGV interdit ; signal à 30 m ou PN à 3 km à vérifier ; sinon rien de proche', () => {
     const sig = { nom: 'Sémaphore 47', pk: 47.035, distance: 15, devant: false };
-    expect(controleDsh({ lgv: true, signal: null, pn: null }).niveau).toBe('interdit');
-    const v = controleDsh({ lgv: false, signal: sig, pn: { nom: 'PN 26', distance: 353 } });
+    expect(controleDsh({ ficheDisponible: true, lgv: true, signal: null, pn: null }).niveau).toBe('interdit');
+    const v = controleDsh({ ficheDisponible: true, lgv: false, signal: sig, pn: { nom: 'PN 26', distance: 353 } });
     expect(v.niveau).toBe('verifier');
     expect(v.points.map((x) => x.titre)).toEqual(['Sémaphore 47 à 15 m', 'PN 26 à 353 m']);
-    expect(controleDsh({ lgv: false, signal: { ...sig, distance: 31 }, pn: { nom: 'PN 26', distance: 3200 } })).toEqual({ niveau: 'ok', points: [] });
-    expect(controleDsh({ lgv: false, signal: null, pn: { nom: 'PN 26', distance: 1250 } }).points[0].titre).toBe('PN 26 à 1,3 km');
+    expect(controleDsh({ ficheDisponible: true, lgv: false, signal: { ...sig, distance: 31 }, pn: { nom: 'PN 26', distance: 3200 } })).toEqual({ niveau: 'ok', points: [] });
+    expect(controleDsh({ ficheDisponible: true, lgv: false, signal: null, pn: { nom: 'PN 26', distance: 1250 } }).points[0].titre).toBe('PN 26 à 1,3 km');
   });
 });
 

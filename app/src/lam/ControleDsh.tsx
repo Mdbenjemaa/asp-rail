@@ -22,7 +22,9 @@ const A_VERIFIER = [
 export function ControleDsh(p: { ctx: Ctx; hidden?: boolean }) {
   const { etat, pos } = usePositionDirecte(!p.hidden);
   const [coches, setCoches] = useState<Record<number, boolean>>({});
-  const c = etat === 'ok' && pos ? controleDsh({ lgv: pos.lgv, signal: pos.signal, pn: pos.pn }) : null;
+  const resultat = etat === 'ok' && pos ? controleDsh(pos) : null;
+  const incomplet = etat === 'donnees' || resultat?.niveau === 'indisponible';
+  const c = incomplet ? null : resultat;
   const tout = A_VERIFIER.every((_, k) => coches[k]);
   return (
     <Ecran label="Pose d’un DSh" title="Puis-je poser un DSh ici ?" onBack={p.ctx.back} hidden={p.hidden}>
@@ -36,8 +38,10 @@ export function ControleDsh(p: { ctx: Ctx; hidden?: boolean }) {
         </section>
       ) : (
         <section className="ds-verdict quiet" aria-label="Ce que dit ta position">
-          <h2>{etat === 'recherche' ? 'Recherche de ta position…' : etat === 'loin' ? 'Aucune ligne à moins de 300 m' : 'Position GPS non autorisée'}</h2>
-          <p>{etat === 'arret' || etat === 'erreur' ? 'Autorise la position (bouton « Me repérer » sur la carte) pour les contrôles automatiques. Les contrôles à la main restent valables.' : 'Les contrôles à la main restent valables.'}</p>
+          <h2>{incomplet ? 'Données indisponibles' : etat === 'erreur' ? 'GPS indisponible' : etat === 'recherche' ? 'Recherche de ta position…' : etat === 'loin' ? 'Aucune ligne à moins de 300 m' : 'Position GPS non autorisée'}</h2>
+          <p>{incomplet ? 'La fiche de ligne est indisponible. Impossible de vérifier la proximité des signaux et des PN.'
+            : etat === 'erreur' ? 'La position GPS n’est plus à jour. Le contrôle automatique est suspendu.'
+            : etat === 'arret' ? 'Autorise la position (bouton « Me repérer » sur la carte) pour les contrôles automatiques. Les contrôles à la main restent valables.' : 'Les contrôles à la main restent valables.'}</p>
         </section>
       )}
       {c && c.points.length > 0 && (
@@ -60,7 +64,7 @@ export function ControleDsh(p: { ctx: Ctx; hidden?: boolean }) {
           </label>
         ))}
       </div>
-      {tout && c?.niveau !== 'interdit' && (
+      {tout && c && c.niveau !== 'interdit' && (
         <div className="ds-alert info" style={{ marginTop: 12 }}>
           <Icon name="check" size={22} />
           <span>
