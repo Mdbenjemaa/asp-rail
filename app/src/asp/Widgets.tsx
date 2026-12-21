@@ -11,7 +11,7 @@ import type { Direct, EtatDirect } from './direct';
 import { today } from './etat';
 import { controleDsh } from '../lam/mission';
 import { noterReponse, questionDuJour, useQuizStats, type Banque } from './quizStats';
-import { DA_MIN_GRANDE_VITESSE, distanceAnnonce } from './rules';
+import { calculAnnonce, DA_MIN_GRANDE_VITESSE } from './rules';
 
 /** Un compteur qui avance toutes les `ms` millisecondes (pour faire défiler), arrêté si l'écran est caché. */
 function useTic(ms: number, actif = true): number {
@@ -145,9 +145,18 @@ export function CaseCalcul({ pos, onClick }: { pos: Direct | null; onClick: () =
   const ici = pos?.vmax ?? null;
   const n = useTic(3500, ici === null);
   const v = ici ?? DEMO[n % DEMO.length];
-  const da = DA;
+  const calcul = pos?.lgv ? null : calculAnnonce(v, DA);
+  if (!calcul) {
+    return (
+      <button className="ds-quick" onClick={onClick}>
+        <b>Calcul rapide</b>
+        <small>Cette ligne ou cette vitesse sort du domaine du calcul.</small>
+      </button>
+    );
+  }
+  const { da, distance } = calcul;
   return (
-    <button className="ds-quick live" onClick={onClick} aria-label={`Calcul rapide : ${v} km/h, ${distanceAnnonce(v, da)} m à ${da} s`}>
+    <button className="ds-quick live" onClick={onClick} aria-label={`Calcul rapide : ${v} km/h, ${distance} m à ${da} s`}>
       <span className="ds-quick-top">
         <span className="ds-quick-ico">
           <Icon name="calc" />
@@ -157,7 +166,7 @@ export function CaseCalcul({ pos, onClick }: { pos: Direct | null; onClick: () =
       <span className="ds-quick-val">
         <small>{ici !== null ? `Ici : ${v} km/h` : `À ${v} km/h`}</small>
         <b className="ds-quick-big" key={v}>
-          {distanceAnnonce(v, da)} m
+          {distance} m
         </b>
         <small>Distance à {da} s d’annonce</small>
       </span>

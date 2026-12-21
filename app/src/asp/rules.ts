@@ -192,6 +192,14 @@ export function distanceAnnonce(vitesse: number, delai: number): number {
 
 /** Délai d'annonce minimal sur les lignes parcourues à plus de 160 km/h (sans dépasser 200, ou 220 pour les TGV). */
 export const DA_MIN_GRANDE_VITESSE = 10;
+export const VITESSE_MAX_CALCUL = 220;
+
+/** Le tableau, le calcul rapide et la fiche doivent retenir le même délai. */
+export function calculAnnonce(vitesse: number, base: number) {
+  if (!Number.isFinite(vitesse) || vitesse <= 0 || vitesse > VITESSE_MAX_CALCUL || !Number.isFinite(base) || base <= 0) return null;
+  const da = vitesse > 160 ? Math.max(base, DA_MIN_GRANDE_VITESSE) : base;
+  return { da, distance: distanceAnnonce(vitesse, da) };
+}
 
 /* ---------- Outils ---------- */
 
@@ -278,7 +286,7 @@ export function calculer(e: Entree): Resultat {
       texte: 'Sur une ligne à une seule voie banalisée, un document d’application local peut permettre de travailler sans interdiction avec de l’outillage de 2e catégorie.',
     });
   }
-  if (e.voies.some((v) => (v.vitesse ?? 0) > 220) || p.lgv) {
+  if (e.voies.some((v) => (v.vitesse ?? 0) > VITESSE_MAX_CALCUL) || p.lgv) {
     alertes.push({
       niveau: 'stop',
       texte: 'LGV ou vitesse de plus de 220 km/h : les particularités LGV s’appliquent ; ce calcul ne les couvre pas.',
@@ -328,15 +336,14 @@ export function calculer(e: Entree): Resultat {
   /* Délai et distance d'annonce, pour chaque voie et chaque sens. */
   const voies: ResultatVoie[] = [];
   for (const v of annoncees) {
+    const vitesse = v.vitesse ?? 0;
+    // Le moteur a déjà signalé le cas hors périmètre. Aucun point chiffré ne doit en être déduit.
+    if (p.lgv || vitesse > VITESSE_MAX_CALCUL) continue;
+    const calcul = da === null ? null : calculAnnonce(vitesse, da);
+    const daVoie = calcul?.da ?? da ?? 0;
+    const dist = calcul?.distance ?? 0;
+    const note = calcul && calcul.da !== da ? `Délai porté à ${calcul.da} s : voie parcourue à plus de 160 km/h.` : undefined;
     for (const s of sensDe(v)) {
-      const vitesse = v.vitesse ?? 0;
-      let daVoie = da ?? 0;
-      let note: string | undefined;
-      if (vitesse > 160 && da !== null && da < DA_MIN_GRANDE_VITESSE) {
-        daVoie = DA_MIN_GRANDE_VITESSE;
-        note = `Délai porté à ${DA_MIN_GRANDE_VITESSE} s : voie parcourue à plus de 160 km/h.`;
-      }
-      const dist = da === null || !vitesse ? 0 : distanceAnnonce(vitesse, daVoie);
       const amont = limiteAmont(s, e.pkDebut, e.pkFin);
       const paMin = dist ? pointAnnonce(s, amont, dist) : null;
       const rv: ResultatVoie = { voieId: v.id, voie: v.nom || 'Voie', sens: s, vitesse, da: daVoie, distance: dist, limiteAmont: amont, pointAnnonce: paMin, note };

@@ -1,12 +1,12 @@
 /** Calcul rapide : délai d'annonce (DD + MS) et distance d'annonce, plus le tableau complet des distances. */
 import { useState } from 'react';
-import { DA_MIN_GRANDE_VITESSE, distanceAnnonce } from './rules';
+import { calculAnnonce, VITESSE_MAX_CALCUL } from './rules';
 import { Pastilles } from './kit';
 import { Bloc, Nombre } from './ui';
 
 const VITESSES: [number, string][] = [40, 60, 80, 100, 120, 140, 160, 200, 220].map((v) => [v, String(v)]);
 const DELAIS = [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60];
-const LIGNES_TABLEAU = Array.from({ length: 28 }, (_, i) => 30 + i * 10);
+const LIGNES_TABLEAU = Array.from({ length: (VITESSE_MAX_CALCUL - 30) / 10 + 1 }, (_, i) => 30 + i * 10);
 
 /** Onglet « Calcul » : le résultat en haut, les réglages dessous, puis le tableau. */
 export function CalculRapide() {
@@ -14,8 +14,9 @@ export function CalculRapide() {
   const [dd, setDd] = useState<number | null>(5);
   const [ms, setMs] = useState<number>(5);
   const base = dd === null ? null : dd + ms;
-  const da = base === null ? null : v !== null && v > 160 ? Math.max(base, DA_MIN_GRANDE_VITESSE) : base;
-  const dist = da !== null && v ? distanceAnnonce(v, da) : null;
+  const calcul = v !== null && base !== null ? calculAnnonce(v, base) : null;
+  const da = calcul?.da ?? null;
+  const dist = calcul?.distance ?? null;
   return (
     <div className="ds-page" role="region" aria-label="Calcul rapide">
       <header className="ds-page-head">
@@ -41,17 +42,20 @@ export function CalculRapide() {
             Délai d’annonce<b>{da ?? '—'} s</b>
           </span>
         </div>
-        {base !== null && da !== base && <p className="ds-pa-note">Délai porté à {DA_MIN_GRANDE_VITESSE} s : vitesse de plus de 160 km/h.</p>}
-        <p className="ds-hint">
-          {v ?? '?'} km/h ÷ 3,6 × {da ?? '?'} s = {v && da ? (Math.round((v / 3.6) * da * 10) / 10).toLocaleString('fr-FR') : '?'} m, arrondi à la
-          dizaine supérieure.
-        </p>
+        {da !== null && da !== base && <p className="ds-pa-note">Délai porté à {da} s pour cette vitesse.</p>}
+        {v !== null && v > VITESSE_MAX_CALCUL ? (
+          <p role="alert" className="ds-pa-note">Calcul non couvert au-delà de {VITESSE_MAX_CALCUL} km/h.</p>
+        ) : da !== null && v !== null ? (
+          <p className="ds-hint">
+            {v} km/h ÷ 3,6 × {da} s = {(Math.round((v / 3.6) * da * 10) / 10).toLocaleString('fr-FR')} m, arrondi à la dizaine supérieure.
+          </p>
+        ) : <p className="ds-hint">Indique une vitesse positive et un délai.</p>}
       </div>
 
       <h2 className="ds-section-title">Vitesse maximale (km/h)</h2>
       <Pastilles scroll label="Vitesse maximale" value={v} options={VITESSES} onChange={setV} />
       <div className="ds-fields" style={{ marginTop: 10 }}>
-        <Nombre label="Autre vitesse" unit="km/h" value={v} max={400} onChange={setV} />
+        <Nombre label="Autre vitesse" unit="km/h" value={v} onChange={setV} />
       </div>
       <h2 className="ds-section-title">Délai de dégagement</h2>
       <Pastilles
@@ -80,7 +84,7 @@ export function CalculRapide() {
 
       <h2 className="ds-section-title">Tableau des distances (m)</h2>
       <Bloc>
-        <p className="muted small">Ligne : vitesse maximale. Colonne : délai d’annonce. Fais glisser le tableau.</p>
+        <p className="muted small">Chaque ligne indique une vitesse et chaque colonne un délai. Le tiret indique un délai non applicable.</p>
         <div className="asp-table-wrap">
           <table className="asp-table">
             <thead>
@@ -97,11 +101,15 @@ export function CalculRapide() {
               {LIGNES_TABLEAU.map((s) => (
                 <tr key={s} className={s === v ? 'on' : ''}>
                   <th>{s}</th>
-                  {DELAIS.map((d) => (
-                    <td key={d} className={s === v && d === da ? 'hit' : ''}>
-                      {distanceAnnonce(s, d)}
-                    </td>
-                  ))}
+                  {DELAIS.map((d) => {
+                    const valeur = calculAnnonce(s, d);
+                    const applicable = valeur?.da === d;
+                    return (
+                      <td key={d} className={s === v && d === da ? 'hit' : ''} aria-label={applicable ? undefined : 'Délai non applicable'}>
+                        {applicable ? valeur.distance : '—'}
+                      </td>
+                    );
+                  })}
                 </tr>
               ))}
             </tbody>

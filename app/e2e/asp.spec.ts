@@ -706,6 +706,24 @@ test('bouton retour du téléphone : étape précédente, puis fermeture, puis a
   await expect(page.locator('.asp-chantiers .ds-row')).toHaveCount(0);
 });
 
+test('Calcul ASP : le tableau et la saisie respectent les limites du moteur', async ({ page }) => {
+  await openApp(page, { home: true });
+  await page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('button', { name: 'Calcul' }).click();
+  const calcul = page.getByRole('region', { name: 'Calcul rapide' });
+  const ligne = calcul.getByRole('row').filter({ has: page.getByRole('rowheader', { name: '200', exact: true }) });
+  await expect(ligne.getByRole('cell').first()).toHaveText('—');
+  await expect(ligne.getByRole('cell').nth(1)).toHaveText('560');
+  await expect(calcul.getByRole('rowheader', { name: '300' })).toHaveCount(0);
+  const saisie = calcul.getByRole('textbox', { name: 'Autre vitesse' });
+  await saisie.fill('221');
+  await expect(calcul.getByRole('alert')).toContainText('Calcul non couvert');
+  await expect(calcul.locator('.ds-calc-num b')).toHaveText('—');
+  await saisie.fill('200');
+  await calcul.getByRole('radio', { name: 'Nul' }).click();
+  await expect(calcul.locator('.ds-calc-num b')).toHaveText('560');
+  await expect(ligne.locator('td.hit')).toHaveText('560');
+});
+
 test('onglets Calcul et Réviser : distance, mémo, quiz et cas pratique', async ({ page }) => {
   await openApp(page, { home: true });
   const nav = page.getByRole('navigation', { name: 'Navigation principale' });
