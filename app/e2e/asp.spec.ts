@@ -911,7 +911,9 @@ test('accueil en direct : position qui suit l’agent, distance à la vitesse de
   // Un écran ouvert par-dessus : le GPS de l'accueil s'arrête (il reprend au retour).
   await page.getByRole('button', { name: 'Nouveau chantier' }).first().click();
   await page.getByRole('dialog', { name: 'Nouveau chantier' }).getByRole('button', { name: 'Fermer' }).click();
-  await expect(page.getByRole('button', { name: /^Où suis-je : ligne 830 000/ })).toBeVisible({ timeout: 15_000 });
+  // La mesure prise avant le quiz peut déjà avoir expiré. Vérifier la reprise avec un nouveau PK.
+  await page.context().setGeolocation({ ...pointAtPk('830000', 28.718), accuracy: 4 });
+  await expect(page.getByRole('button', { name: /^Où suis-je : ligne 830 000, PK 28\+7\d{2}$/ })).toBeVisible({ timeout: 15_000 });
 });
 
 test('réglage Taille depuis l’accueil : boutons et texte plus grands, gardé après un rechargement', async ({ page }) => {

@@ -44,19 +44,27 @@ test('Accueil : une erreur GPS retire le direct et seule une nouvelle position l
   await expect(position).toContainText('En direct');
 });
 
-test('Accueil : une position trop ancienne expire même si le GPS ne retourne aucune erreur', async ({ page }) => {
+test('Accueil : une position trop ancienne est écartée et une mesure fraîche expire sans autre signal GPS', async ({ page }) => {
   await page.addInitScript(() => {
     const watch = navigator.geolocation.watchPosition.bind(navigator.geolocation);
     navigator.geolocation.watchPosition = (ok, _err, options) => {
       let premiere = true;
       return watch((fix) => {
-        if (premiere) ok(fix);
-        premiere = false;
+        // Simuler une position mise en cache avant la reprise de l’accueil.
+        if (premiere) {
+          premiere = false;
+          ok({ coords: fix.coords, timestamp: Date.now() - 12_000 } as GeolocationPosition);
+          return;
+        }
+        ok(fix);
       }, null, options);
     };
   });
   await openApp(page, { home: true });
   const position = page.getByRole('button', { name: /^Où suis-je/ });
+  await expect(position).toContainText('GPS indisponible');
+  await page.context().setGeolocation({ ...pointAtPk('830000', 29.2), accuracy: 5 });
+  await expect(position).toContainText('PK 29+');
   await expect(position).toContainText('En direct');
   await expect(position).toContainText('GPS indisponible', { timeout: 12_000 });
   await expect(position).not.toContainText('En direct');
