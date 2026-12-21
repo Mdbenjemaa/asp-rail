@@ -25,11 +25,18 @@ test('RSO : ISF, phase, attestations aux PK les plus restrictifs, ARF délivrée
   await expect(mission.getByRole('heading', { name: 'ISF en main, bonne version' })).toBeVisible();
   await mission.getByRole('button', { name: 'Début de mission', exact: true }).click();
 
-  // AVIC reçue : l'ARF devient possible.
+  // Une réception discordante reste consignée, sans ouvrir l’ARF avant correction.
   await mission.getByRole('button', { name: /^AVIC voie 1 : noter/ }).click();
   const att = page.getByRole('dialog', { name: 'AVIC reçue' });
+  await att.getByLabel('Voie portée sur l’attestation').fill('2');
   await att.getByLabel('Remise par').fill('CCh Martin');
   await att.getByRole('button', { name: /^Reçue à/ }).click();
+  await expect(mission.getByRole('heading', { name: /Vérifier les attestations/ })).toBeVisible();
+  await expect(mission.getByRole('button', { name: /Délivrer l’ARF/ })).toHaveCount(0);
+  await expect(mission.getByText('prête', { exact: true })).toHaveCount(0);
+  await mission.getByRole('button', { name: /^AVIC voie 1 : reçue/ }).click();
+  await att.getByLabel('Voie portée sur l’attestation').fill('1');
+  await att.getByRole('button', { name: /^Corriger à/ }).click();
   await mission.getByRole('button', { name: /Délivrer l’ARF · Dupont · TP Rail/ }).click();
   const arf = page.getByRole('dialog', { name: 'ARF · Dupont · TP Rail' });
   await expect(arf).toContainText('ISF 12 à reporter');
