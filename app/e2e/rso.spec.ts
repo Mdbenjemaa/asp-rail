@@ -33,10 +33,11 @@ test('RSO : ISF, phase, attestations aux PK les plus restrictifs, ARF délivrée
   await att.getByRole('button', { name: /^Reçue à/ }).click();
   await expect(mission.getByRole('heading', { name: /Vérifier les attestations/ })).toBeVisible();
   await expect(mission.getByRole('button', { name: /Délivrer l’ARF/ })).toHaveCount(0);
-  await expect(mission.getByText('prête', { exact: true })).toHaveCount(0);
+  await expect(mission.getByText('À valider', { exact: true })).toHaveCount(0);
   await mission.getByRole('button', { name: /^AVIC voie 1 : reçue/ }).click();
   await att.getByLabel('Voie portée sur l’attestation').fill('1');
   await att.getByRole('button', { name: /^Corriger à/ }).click();
+  await expect(mission.getByText('À valider', { exact: true })).toBeVisible();
   await mission.getByRole('button', { name: /Délivrer l’ARF · Dupont · TP Rail/ }).click();
   const arf = page.getByRole('dialog', { name: 'ARF · Dupont · TP Rail' });
   await expect(arf).toContainText('ISF 12 à reporter');

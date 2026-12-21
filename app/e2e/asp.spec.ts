@@ -715,6 +715,8 @@ test('Calcul ASP : le tableau et la saisie respectent les limites du moteur', as
   await expect(ligne.getByRole('cell').nth(1)).toHaveText('560');
   await expect(calcul.getByRole('rowheader', { name: '300' })).toHaveCount(0);
   const saisie = calcul.getByRole('textbox', { name: 'Autre vitesse' });
+  await saisie.fill('201');
+  await expect(calcul.getByRole('alert')).toContainText('TGV et matériels assimilés');
   await saisie.fill('221');
   await expect(calcul.getByRole('alert')).toContainText('Calcul non couvert');
   await expect(calcul.locator('.ds-calc-num b')).toHaveText('—');

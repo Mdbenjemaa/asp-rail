@@ -1,6 +1,6 @@
 /** Calcul rapide : délai d'annonce (DD + MS) et distance d'annonce, plus le tableau complet des distances. */
 import { useState } from 'react';
-import { calculAnnonce, VITESSE_MAX_CALCUL } from './rules';
+import { calculAnnonce, LIMITE_ORDINAIRE, RESTRICTION_TGV, VITESSE_MAX_CALCUL } from './rules';
 import { Pastilles } from './kit';
 import { Bloc, Nombre } from './ui';
 
@@ -42,6 +42,7 @@ export function CalculRapide() {
             Délai d’annonce<b>{da ?? '—'} s</b>
           </span>
         </div>
+        {v !== null && v > LIMITE_ORDINAIRE && v <= VITESSE_MAX_CALCUL && <p role="alert" className="ds-pa-note">{RESTRICTION_TGV}</p>}
         {da !== null && da !== base && <p className="ds-pa-note">Délai porté à {da} s pour cette vitesse.</p>}
         {v !== null && v > VITESSE_MAX_CALCUL ? (
           <p role="alert" className="ds-pa-note">Calcul non couvert au-delà de {VITESSE_MAX_CALCUL} km/h.</p>
@@ -84,7 +85,7 @@ export function CalculRapide() {
 
       <h2 className="ds-section-title">Tableau des distances (m)</h2>
       <Bloc>
-        <p className="muted small">Chaque ligne indique une vitesse et chaque colonne un délai. Le tiret indique un délai non applicable.</p>
+        <p className="muted small">{RESTRICTION_TGV} Le tiret indique un délai non applicable.</p>
         <div className="asp-table-wrap">
           <table className="asp-table">
             <thead>
@@ -116,8 +117,7 @@ export function CalculRapide() {
           </table>
         </div>
         <p className="muted small">
-          Au-delà de 160 km/h (et jusqu’à 200 km/h, 220 km/h pour les TGV), le délai d’annonce est d’au moins 10 s et seul l’outillage portatif est
-          permis sans interdiction.
+          Au-delà de 160 km/h, le calcul retient au moins 10 s. Consulte les prescriptions applicables à l’outillage et au chantier.
         </p>
       </Bloc>
     </div>

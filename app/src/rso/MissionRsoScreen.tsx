@@ -264,8 +264,8 @@ export function MissionRsoScreen(p: { id: string; hidden?: boolean; ctx: Ctx }) 
                     badgeClass={pret ? 'brand' : ''}
                     title={`${derniere ? 'Nouvelle ARF' : 'Délivrer l’ARF'} · ${nomRce(r)}`}
                     sub={blocage ?? (derniere?.restituee ? `ARF restituée à ${h(derniere.restituee)}` : 'Toutes les attestations sont reçues')}
-                    end={pret && !m.fin ? 'prête' : '—'}
-                    endClass={pret ? 'ok' : ''}
+                    end={pret && !m.fin ? 'À valider' : '—'}
+                    endClass={pret ? 'todo' : ''}
                     onClick={pret && !m.fin ? () => setFeuille({ k: 'arf', phase: ph.id, rce: r.id }) : undefined}
                   />
                 );

@@ -193,6 +193,8 @@ export function distanceAnnonce(vitesse: number, delai: number): number {
 /** Délai d'annonce minimal sur les lignes parcourues à plus de 160 km/h (sans dépasser 200, ou 220 pour les TGV). */
 export const DA_MIN_GRANDE_VITESSE = 10;
 export const VITESSE_MAX_CALCUL = 220;
+export const LIMITE_ORDINAIRE = 200;
+export const RESTRICTION_TGV = 'Au-delà de 200 et jusqu’à 220 km/h, ce calcul concerne uniquement les TGV et matériels assimilés, hors LGV. Vérifie le matériel et les consignes applicables.';
 
 /** Le tableau, le calcul rapide et la fiche doivent retenir le même délai. */
 export function calculAnnonce(vitesse: number, base: number) {
@@ -291,6 +293,8 @@ export function calculer(e: Entree): Resultat {
       niveau: 'stop',
       texte: 'LGV ou vitesse de plus de 220 km/h : les particularités LGV s’appliquent ; ce calcul ne les couvre pas.',
     });
+  } else if (e.voies.some((v) => (v.vitesse ?? 0) > LIMITE_ORDINAIRE)) {
+    alertes.push({ niveau: 'attention', texte: RESTRICTION_TGV });
   }
 
   /* Délai de dégagement. */

@@ -11,7 +11,7 @@ import type { Direct, EtatDirect } from './direct';
 import { today } from './etat';
 import { controleDsh } from '../lam/mission';
 import { noterReponse, questionDuJour, useQuizStats, type Banque } from './quizStats';
-import { calculAnnonce, DA_MIN_GRANDE_VITESSE } from './rules';
+import { calculAnnonce, DA_MIN_GRANDE_VITESSE, LIMITE_ORDINAIRE, VITESSE_MAX_CALCUL } from './rules';
 
 /** Un compteur qui avance toutes les `ms` millisecondes (pour faire défiler), arrêté si l'écran est caché. */
 function useTic(ms: number, actif = true): number {
@@ -116,7 +116,7 @@ export function CaseDsh({ etat, pos, onClick }: { etat: EtatDirect; pos: Direct 
   const resultat = etat === 'ok' && pos ? controleDsh(pos) : null;
   const incomplet = etat === 'donnees' || resultat?.niveau === 'indisponible';
   const c = incomplet ? null : resultat;
-  const titre = incomplet ? 'Données indisponibles' : c ? (c.niveau === 'interdit' ? 'Interdit ici' : c.niveau === 'verifier' ? 'À vérifier' : 'Rien de proche') : 'Pose d’un DSh';
+  const titre = incomplet ? 'Données indisponibles' : c ? (c.niveau === 'interdit' ? 'Interdit ici' : c.niveau === 'verifier' ? 'À vérifier' : 'Aucune alerte relevée') : 'Pose d’un DSh';
   const detail = incomplet ? 'Données indisponibles' : c ? (c.points[0]?.titre ?? 'Aucun élément proche répertorié')
     : etat === 'recherche' ? <AttenteGps court /> : etat === 'erreur' ? 'GPS indisponible' : 'Avec ta position GPS';
   return (
@@ -145,6 +145,9 @@ export function CaseCalcul({ pos, onClick }: { pos: Direct | null; onClick: () =
   const ici = pos?.vmax ?? null;
   const n = useTic(3500, ici === null);
   const v = ici ?? DEMO[n % DEMO.length];
+  if (!pos?.lgv && v > LIMITE_ORDINAIRE && v <= VITESSE_MAX_CALCUL) {
+    return <button className="ds-quick" onClick={onClick}><b>Calcul rapide</b><small>TGV et matériels assimilés uniquement. Vérifie les conditions.</small></button>;
+  }
   const calcul = pos?.lgv ? null : calculAnnonce(v, DA);
   if (!calcul) {
     return (

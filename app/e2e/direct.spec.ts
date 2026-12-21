@@ -12,13 +12,13 @@ test('LAM : une fiche indisponible ne doit jamais faire conclure à une absence 
   await changerMission(page, 'lam');
   const tuile = page.getByRole('button', { name: /^Contrôle pose DSh/ });
   await expect(tuile).toContainText('Données indisponibles');
-  await expect(tuile).not.toContainText('Rien de proche');
+  await expect(tuile).not.toContainText('Aucune alerte');
   await tuile.click();
   const controle = page.getByRole('dialog', { name: 'Pose d’un DSh' });
   await expect(controle).toContainText('Données indisponibles');
-  await expect(controle).not.toContainText('Ni LGV');
+  await expect(controle).not.toContainText('Aucune alerte');
   for (const caseACocher of await controle.getByRole('checkbox').all()) await caseACocher.check();
-  await expect(controle).not.toContainText('Contrôles faits');
+  await expect(controle).not.toContainText('Cases cochées');
   panne = false;
   await page.context().setGeolocation({ ...gps, accuracy: 5 });
   await expect(controle).toContainText('Sémaphore 47');

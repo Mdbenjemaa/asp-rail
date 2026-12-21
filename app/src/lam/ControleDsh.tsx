@@ -27,14 +27,14 @@ export function ControleDsh(p: { ctx: Ctx; hidden?: boolean }) {
   const c = incomplet ? null : resultat;
   const tout = A_VERIFIER.every((_, k) => coches[k]);
   return (
-    <Ecran label="Pose d’un DSh" title="Puis-je poser un DSh ici ?" onBack={p.ctx.back} hidden={p.hidden}>
+    <Ecran label="Pose d’un DSh" title="Vérifications avant la pose d’un DSh" onBack={p.ctx.back} hidden={p.hidden}>
       {c && pos ? (
         <section className={`ds-verdict ${c.niveau === 'interdit' ? 'fermeture' : c.niveau === 'verifier' ? 'ouverture' : 'normal'}`} aria-label="Ce que dit ta position">
           <span className="ds-tag">
             Ligne {fmtLine(pos.code)} · PK {fmtPk(pos.pk)}
           </span>
-          <h2>{c.niveau === 'interdit' ? 'Interdit ici' : c.niveau === 'verifier' ? 'À vérifier' : 'Rien de proche dans les données'}</h2>
-          <p>{c.niveau === 'ok' ? 'Ni LGV, ni signal à moins de 30 m, ni PN à moins de 3 km. Fais quand même les contrôles ci-dessous.' : 'Regarde le détail ci-dessous.'}</p>
+          <h2>{c.niveau === 'interdit' ? 'Interdit ici' : c.niveau === 'verifier' ? 'À vérifier' : 'Aucune alerte dans les données disponibles'}</h2>
+          <p>{c.niveau === 'ok' ? 'La position seule ne permet pas de confirmer la pose. Vérifie le schéma de ligne et les consignes.' : 'Regarde le détail ci-dessous.'}</p>
         </section>
       ) : (
         <section className="ds-verdict quiet" aria-label="Ce que dit ta position">
@@ -68,13 +68,13 @@ export function ControleDsh(p: { ctx: Ctx; hidden?: boolean }) {
         <div className="ds-alert info" style={{ marginTop: 12 }}>
           <Icon name="check" size={22} />
           <span>
-            <b>Contrôles faits</b>
-            Pose sur ordre du CCh par dépêche, avec autocontrôle.
+            <b>Cases cochées</b>
+            Ces cases ne valent pas autorisation de pose. Vérifie la fiche de travail et les consignes du CCh.
           </span>
         </div>
       )}
       <p className="ds-foot">
-        Indicatif, d’après les données ouvertes SNCF Réseau : le sens de la voie n’y est pas, et la zone d’annonce d’un PN se lit au schéma de ligne. Le schéma de ligne, la
+        Indicatif, d’après les données ouvertes SNCF Réseau : le sens de circulation n’est pas déterminé. Les 3 km servent à repérer les PN proches. Seul le schéma de ligne permet de vérifier la zone d’annonce. Le schéma de ligne, la
         situation géographique et la fiche de travail priment.
       </p>
     </Ecran>
