@@ -3,6 +3,8 @@
  */
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import App from '../App';
+import { proprietaireDe } from './proprietaire';
+import { changerDossierAgent } from '../documents/stock';
 import { PREVIEW } from '../lib/env';
 import { definirChef } from '../partage/session';
 import { installerDemo } from '../demo/demo';
@@ -21,6 +23,7 @@ const VERIF_MS = 60_000;
 /** Le code gardé, mis à jour après une vérification réussie. */
 const apresVerif = (stored: StoredAccess, r: Verification): StoredAccess => ({
   ...stored,
+  proprietaire: r.proprietaire,
   nom: r.nom ?? stored.nom,
   verifie: Date.now(),
   horsLigneH: r.horsLigneH ?? stored.horsLigneH,
@@ -37,8 +40,22 @@ export function Root() {
 
   useEffect(() => {
     const onHash = () => setAdmin(!PREVIEW && isAdminRoute(location.hash, location.search));
+    const autreOnglet = (e: StorageEvent) => {
+      if (e.key !== 'asp-acces' && e.key !== null) return;
+      try {
+        const avant = JSON.parse(e.oldValue ?? 'null');
+        const apres = loadAccess();
+        if (avant?.code !== apres?.code || proprietaireDe(avant) !== proprietaireDe(apres)) location.reload();
+      } catch {
+        location.reload();
+      }
+    };
     window.addEventListener('hashchange', onHash);
-    return () => window.removeEventListener('hashchange', onHash);
+    window.addEventListener('storage', autreOnglet);
+    return () => {
+      window.removeEventListener('hashchange', onHash);
+      window.removeEventListener('storage', autreOnglet);
+    };
   }, []);
 
   // Appli ouverte : le code est revérifié tout de suite, puis chaque minute et à chaque retour sur l'appli.
@@ -66,9 +83,13 @@ export function Root() {
       checkCode(stored.code)
         .then(
           (r) => {
-            if (cancel) return;
+            const courant = loadAccess();
+            if (cancel || courant?.code !== stored.code || courant.proprietaire !== stored.proprietaire) return;
             if (r.ok) {
-              saveAccess(apresVerif(stored, r));
+              const nouveau = apresVerif(stored, r);
+              if (stored.proprietaire && stored.proprietaire !== nouveau.proprietaire) return fermer('coupe');
+              saveAccess(nouveau);
+              if (proprietaireDe(stored) !== proprietaireDe(nouveau)) changerDossierAgent();
               retenirEntreprise(stored.code, r.entreprise);
               if (typeof r.chef === 'boolean' || r.demo) definirChef(!!(r.chef || r.demo));
             }
@@ -115,6 +136,7 @@ export function Root() {
       autoSubmit={!!linkCode || raison === 'expire'}
       onOk={(code, r) => {
         saveAccess(apresVerif({ code, nom: '', verifie: Date.now() }, r));
+        changerDossierAgent();
         retenirEntreprise(code, r.entreprise);
         // Code démo : chantier, missions et équipe fictifs, déjà sur un chantier partagé (faux serveur).
         if (r.demo) {
