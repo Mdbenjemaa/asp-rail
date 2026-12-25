@@ -73,6 +73,7 @@ export function Diagnostic(p: { ctx: Ctx; missionId?: string; onglet?: boolean; 
     <>
       {!verdict && (
         <>
+          <p className="ux-etape" role="status">Question {quand ? 2 : 1} sur 2</p>
           <h2 className="ds-q">{quand ? QUESTIONS[quand].titre : 'Quand constates-tu l’anomalie ?'}</h2>
           {!quand ? (
             <Tuiles
@@ -88,7 +89,7 @@ export function Diagnostic(p: { ctx: Ctx; missionId?: string; onglet?: boolean; 
           ) : (
             <>
               <Tuiles label="Ce que tu vois" value={vu} onChange={setVu} options={QUESTIONS[quand].options.map((o) => ({ id: o.id, title: o.title, sub: o.sub }))} />
-              <button className="ds-btn text" style={{ marginTop: 8 }} onClick={() => setQuand(null)}>
+              <button className="ds-btn text ux-retour-fiche" style={{ marginTop: 8 }} onClick={() => setQuand(null)}>
                 ← Changer la réponse précédente
               </button>
             </>

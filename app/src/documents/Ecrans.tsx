@@ -90,14 +90,12 @@ function EtatListe() {
   const e = useDocuments();
   const t = e.lu ? new Date(e.lu).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(' ', ' à ') : null;
   return (
-    <p className="ds-hint doc-etat">
-      {e.chargement ? 'Mise à jour…' : e.erreur ? e.erreur : t ? `Liste à jour du ${t}.` : 'Liste pas encore lue : il faut du réseau une première fois.'}{' '}
-      {!e.chargement && (
-        <button className="ds-btn text" onClick={() => void rafraichirDocuments()}>
-          Mettre à jour
-        </button>
-      )}
-    </p>
+    <div className="ds-hint doc-etat ux-doc-etat">
+      <span role="status" aria-live="polite">{e.chargement ? 'Mise à jour…' : e.erreur ? e.erreur : t ? `Liste à jour du ${t}.` : 'Liste pas encore lue : il faut du réseau une première fois.'}</span>
+      <button className="ds-btn text" onClick={() => void rafraichirDocuments()} disabled={e.chargement}>
+        <Icon name="history" size={18} /> Mettre à jour
+      </button>
+    </div>
   );
 }
 
@@ -128,12 +126,20 @@ export function DocumentsOnglet({ ctx }: { ctx: Ctx }) {
         </div>
       </header>
       <EtatListe />
-      {alerte && (
-        <p className="doc-alerte" role="status">
-          <Icon name="alert" size={20} /> {alerte}
-        </p>
+      {(alerte || cadaASigner > 0 || pasEnvoyes > 0) && (
+        <section className="ux-doc-traiter" aria-label="Documents à traiter">
+          <h2 className="ux-tab-titre"><Icon name="alert" size={20} /> À traiter</h2>
+          {alerte && <p className="doc-alerte" role="status">{alerte}</p>}
+          {cadaASigner > 0 && <p>{cadaASigner} fiche{cadaASigner > 1 ? 's' : ''} CADA à signer</p>}
+          {pasEnvoyes > 0 && <p>{pasEnvoyes} dossier{pasEnvoyes > 1 ? 's' : ''} à envoyer</p>}
+        </section>
       )}
-      <Section title={`Mes chantiers en cours (${e.chantiers.length})`}>
+      <nav className="ux-doc-sommaire" aria-label="Accès rapide aux documents">
+        {([['doc-chantiers', 'Chantiers', 'file'], ['doc-perso', 'Dossier perso', 'people'], ['doc-missions', 'Mes missions', 'history']] as const).map(([id, label, icon]) => (
+          <button key={id} type="button" className="ds-btn" onClick={() => { const el = document.getElementById(id); el?.focus({ preventScroll: true }); el?.scrollIntoView({ block: 'start' }); }}><Icon name={icon} size={20} /> <span>{label}</span></button>
+        ))}
+      </nav>
+      <Section id="doc-chantiers" title={`Mes chantiers en cours (${e.chantiers.length})`}>
         {!e.chantiers.length ? (
           <p className="ds-hint doc-vide">
             Aucun chantier pour toi pour l’instant. Quand ton entreprise t’inscrit à un chantier, ses documents (ISF, CSF, PPSPS, accueil sécurité…) arrivent ici.
@@ -165,7 +171,7 @@ export function DocumentsOnglet({ ctx }: { ctx: Ctx }) {
           })
         )}
       </Section>
-      <Section title="Mon dossier">
+      <Section id="doc-perso" title="Mon dossier">
         <Ligne
           icon="people"
           badgeClass={a.perimesPerso ? 'mat-ico-alerte' : a.bientotPerso ? 'mat-ico-proche' : 'navy'}
@@ -178,7 +184,7 @@ export function DocumentsOnglet({ ctx }: { ctx: Ctx }) {
           onClick={() => ctx.open({ k: 'mon-dossier' })}
         />
       </Section>
-      <Section title="Produit par mes missions">
+      <Section id="doc-missions" title="Produit par mes missions">
         <Ligne
           icon="history"
           title="Dossiers de fin de mission"

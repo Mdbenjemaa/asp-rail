@@ -28,6 +28,7 @@ export function AleasRso(p: { ctx: Ctx; missionId?: string; onglet?: boolean; hi
           Seul l’organisateur autorise la reprise.
         </span>
       </div>
+      <p className="ux-tab-note">Sélectionne la fiche correspondant à ta situation pour afficher le détail.</p>
       <Section title="Danger">
         {ALEAS_RSO.filter((f) => f.genre === 'danger').map((f) => (
           <Ligne key={f.id} icon="alert" badgeClass="stop" title={f.titre} onClick={() => ouvrir(f)} />
@@ -85,7 +86,7 @@ export function AleasRso(p: { ctx: Ctx; missionId?: string; onglet?: boolean; hi
         </header>
         {fiche ? (
           <>
-            <button className="ds-btn text" style={{ marginBottom: 8 }} onClick={() => ouvrir(null)}>
+            <button className="ds-btn text ux-retour-fiche" style={{ marginBottom: 8 }} onClick={() => ouvrir(null)}>
               ← Toutes les fiches
             </button>
             {detail}

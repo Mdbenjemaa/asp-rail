@@ -25,7 +25,7 @@ export function CalculRapide() {
         </div>
       </header>
 
-      <div className="ds-hero ds-calc" aria-live="polite">
+      <div className="ds-hero ds-calc" aria-live="polite" aria-atomic="true">
         <div className="ds-calc-main">
           <span className="ds-tag">Distance d’annonce</span>
           <span className="ds-calc-num">
@@ -48,46 +48,50 @@ export function CalculRapide() {
         </p>
       </div>
 
-      <h2 className="ds-section-title">Vitesse maximale (km/h)</h2>
-      <Pastilles scroll label="Vitesse maximale" value={v} options={VITESSES} onChange={setV} />
-      <div className="ds-fields" style={{ marginTop: 10 }}>
-        <Nombre label="Autre vitesse" unit="km/h" value={v} max={400} onChange={setV} />
-      </div>
-      <h2 className="ds-section-title">Délai de dégagement</h2>
-      <Pastilles
-        label="Délai de dégagement"
-        value={dd}
-        options={[
-          [0, 'Nul'],
-          [5, '5 s'],
-          [10, '10 s'],
-          [15, '15 s'],
-          [20, '20 s'],
-        ]}
-        onChange={setDd}
-      />
-      <h2 className="ds-section-title">Marge de sécurité</h2>
-      <Pastilles
-        label="Marge de sécurité"
-        value={ms}
-        options={[
-          [5, '5 s'],
-          [10, '10 s'],
-          [15, '15 s'],
-        ]}
-        onChange={setMs}
-      />
-
+      <p className="ux-calcul-rappel">Aide à la préparation uniquement : vérifie les valeurs avec les documents et consignes applicables.</p>
+      <section className="ux-calcul-parametres" aria-label="Paramètres du calcul">
+        <h2 className="ux-tab-titre">Paramètres du calcul</h2>
+        <p className="ux-tab-note">Modifie une valeur : le résultat se met à jour immédiatement.</p>
+        <h3 className="ds-section-title">Vitesse maximale (km/h)</h3>
+        <Pastilles scroll label="Vitesse maximale" value={v} options={VITESSES} onChange={setV} />
+        <div className="ds-fields" style={{ marginTop: 10 }}>
+          <Nombre label="Autre vitesse" unit="km/h" value={v} max={400} onChange={setV} />
+        </div>
+        <h3 className="ds-section-title">Délai de dégagement</h3>
+        <Pastilles
+          label="Délai de dégagement"
+          value={dd}
+          options={[
+            [0, 'Nul'],
+            [5, '5 s'],
+            [10, '10 s'],
+            [15, '15 s'],
+            [20, '20 s'],
+          ]}
+          onChange={setDd}
+        />
+        <h3 className="ds-section-title">Marge de sécurité</h3>
+        <Pastilles
+          label="Marge de sécurité"
+          value={ms}
+          options={[
+            [5, '5 s'],
+            [10, '10 s'],
+            [15, '15 s'],
+          ]}
+          onChange={setMs}
+        />
+      </section>
       <h2 className="ds-section-title">Tableau des distances (m)</h2>
       <Bloc>
         <p className="muted small">Ligne : vitesse maximale. Colonne : délai d’annonce. Fais glisser le tableau.</p>
-        <div className="asp-table-wrap">
+        <div className="asp-table-wrap" tabIndex={0} role="region" aria-label="Tableau des distances, défilement horizontal">
           <table className="asp-table">
             <thead>
               <tr>
-                <th>km/h</th>
+                <th scope="col">km/h</th>
                 {DELAIS.map((d) => (
-                  <th key={d} className={d === da ? 'on' : ''}>
+                  <th scope="col" key={d} className={d === da ? 'on' : ''}>
                     {d} s
                   </th>
                 ))}
@@ -96,7 +100,7 @@ export function CalculRapide() {
             <tbody>
               {LIGNES_TABLEAU.map((s) => (
                 <tr key={s} className={s === v ? 'on' : ''}>
-                  <th>{s}</th>
+                  <th scope="row">{s}</th>
                   {DELAIS.map((d) => (
                     <td key={d} className={s === v && d === da ? 'hit' : ''}>
                       {distanceAnnonce(s, d)}
