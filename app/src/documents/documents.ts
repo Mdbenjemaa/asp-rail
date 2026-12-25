@@ -1,6 +1,7 @@
 /**
- * Documents : le sac à documents de chaque chantier (ISF, CSF, PPSPS, plan de prévention, accueil sécurité…), rempli
- * par l'admin ou par les responsables du chantier, et ouvert par les agents inscrits au chantier ; et le dossier
+ * Documents : la fiche de chaque chantier (formations nécessaires, ISF, CSF, PPSPS, accueil sécurité…), mise à jour par
+ * l'admin ou par les responsables du chantier, et consultée par tous les agents de l'entreprise (ou les inscrits
+ * seulement, si l'admin le choisit) ; et le dossier
  * personnel de chaque agent (habilitations, autorisation d'accès aux emprises). Un document peut être « à signer ».
  * Ici : les types et les règles (fonctions pures, testées).
  */
@@ -10,7 +11,7 @@ export type CategoriePerso = 'habilitation' | 'emprise' | 'autre';
 export type Categorie = CategorieChantier | CategoriePerso;
 export type TypeFichier = 'application/pdf' | 'image/jpeg' | 'image/png';
 
-/** Catégories d'un sac de chantier, dans l'ordre où elles s'affichent. */
+/** Catégories des documents d'une fiche de chantier, dans l'ordre où elles s'affichent. */
 export const CATEGORIES_CHANTIER: { id: CategorieChantier; nom: string; aide: string }[] = [
   { id: 'isf', nom: 'ISF', aide: 'Instructions de sécurité ferroviaire' },
   { id: 'csf', nom: 'CSF', aide: 'Le document de sécurité du chantier auquel renvoient les ISF' },
@@ -55,7 +56,20 @@ export interface DocAgent {
   signe_le: string | null;
   /** Pour le responsable du chantier : où en est chaque agent du chantier. */
   suivi?: SuiviAgent[];
+  /** Document d'un chantier où je ne suis pas inscrit : je le consulte, sans « J'ai lu » ni signature. */
+  consultation?: boolean;
 }
+
+/** Une formation nécessaire pour travailler sur le chantier. */
+export interface Formation {
+  id: string;
+  nom: string;
+  /** Qui est concerné, niveau, organisme… */
+  detail: string | null;
+}
+
+/** Noms proposés à la saisie d'une formation (on peut en écrire un autre). */
+export const FORMATIONS_PROPOSEES = ['Accueil sécurité du chantier', 'SECUFER', 'TES F', 'TES M', 'TES M « ASP seul »', 'TES C', 'Agent E', 'RSO', 'SST (sauveteur secouriste du travail)', 'Habilitation électrique', 'CACES', 'AIPR'];
 
 export interface SuiviAgent {
   code_id: string;
@@ -78,8 +92,13 @@ export interface ChantierDocs {
   lieu: string | null;
   du: string | null;
   au: string | null;
-  /** Je suis responsable de ce chantier : je partage ses documents. */
+  /** Je suis responsable de ce chantier : je mets sa fiche à jour. */
   responsable: boolean;
+  /** Je suis inscrit à ce chantier (sinon je consulte seulement sa fiche). */
+  inscrit: boolean;
+  /** Noms des responsables du chantier. */
+  responsables: string[];
+  formations: Formation[];
   documents: DocAgent[];
   /** Les agents du chantier (seulement pour son responsable). */
   membres: MembreChantier[];
@@ -127,9 +146,9 @@ export function texteLu(iso: string): string {
 export const texteSigne = (iso: string) => texteLu(iso).replace(/^Lu/, 'Signé');
 
 /** Un document de chantier que l'agent n'a pas encore marqué « J'ai lu » (ceux à signer comptent à part). */
-export const aLire = (d: DocAgent) => d.chantier_id !== null && !d.a_signer && !d.lu_le;
+export const aLire = (d: DocAgent) => d.chantier_id !== null && !d.consultation && !d.a_signer && !d.lu_le;
 /** Un document que l'agent doit signer et n'a pas encore signé. */
-export const aSigner = (d: DocAgent) => d.a_signer && !d.signe_le;
+export const aSigner = (d: DocAgent) => d.a_signer && !d.consultation && !d.signe_le;
 
 /** Pour le responsable : « Signé par 3 sur 5 », « Lu par tous (4) »… et le nombre d'agents qui n'ont pas fini. */
 export function texteSuivi(d: DocAgent): { texte: string; reste: number } | null {
@@ -259,5 +278,23 @@ export function lireChantier(x: unknown): ChantierDocs | null {
   const membres = (Array.isArray(c.membres) ? (c.membres as (Record<string, unknown> | null)[]) : []).flatMap((m) =>
     m && typeof m.id === 'string' && typeof m.nom === 'string' ? [{ id: m.id, nom: m.nom, responsable: m.responsable === true, documents: docs(m.documents) }] : [],
   );
-  return { id: c.id, nom: c.nom, ligne: s(c.ligne), lieu: s(c.lieu), du: s(c.du), au: s(c.au), responsable: c.responsable === true, documents: docs(c.documents), membres };
+  const formations = (Array.isArray(c.formations) ? (c.formations as (Record<string, unknown> | null)[]) : []).flatMap((f) =>
+    f && typeof f.id === 'string' && typeof f.nom === 'string' ? [{ id: f.id, nom: f.nom, detail: s(f.detail) }] : [],
+  );
+  // Sans l'indication du serveur (copie gardée d'avant les fiches), c'est un chantier où l'agent est inscrit.
+  const inscrit = c.inscrit !== false;
+  return {
+    id: c.id,
+    nom: c.nom,
+    ligne: s(c.ligne),
+    lieu: s(c.lieu),
+    du: s(c.du),
+    au: s(c.au),
+    responsable: c.responsable === true,
+    inscrit,
+    responsables: (Array.isArray(c.responsables) ? c.responsables : []).filter((x): x is string => typeof x === 'string'),
+    formations,
+    documents: inscrit ? docs(c.documents) : docs(c.documents).map((d) => ({ ...d, consultation: true })),
+    membres,
+  };
 }

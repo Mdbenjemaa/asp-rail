@@ -264,7 +264,7 @@
 .ph-titre { font-size: 15px; }
 .ph-carte .ds-btn.text { align-self: flex-start; padding: 0 4px; }
 
-/* ---------- Documents : sacs des chantiers, mon dossier, lecteur ---------- */
+/* ---------- Documents : fiches des chantiers, mon dossier, lecteur ---------- */
 .doc-pastille { flex: none; padding: 3px 9px; border-radius: 999px; background: var(--warn-bg, #fef3c7); color: var(--warn-ink, #92400e); font-size: 13px; white-space: nowrap; }
 .doc-pastille.rouge { background: var(--err-bg, #fee2e2); color: var(--err-ink, #b91c1c); }
 .doc-alerte { display: flex; gap: 10px; align-items: flex-start; margin: 12px 0 0; padding: 12px 14px; border-radius: 16px; background: var(--warn-bg, #fef3c7); color: var(--warn-ink, #92400e); font-size: 15px; font-weight: 600; line-height: 1.4; }
@@ -273,6 +273,7 @@
 .doc-etat .ds-btn.text, .doc-intro .ds-btn.text { min-height: 32px; padding: 0 4px; }
 .doc-intro { margin-top: 0; }
 .doc-vide { padding: 4px var(--pad-card) 12px; }
+.doc-formation-plus { margin-top: 12px; }
 .doc-suivre { margin: 12px 0 4px; }
 .doc-suivre .asp-toggle { padding: 12px var(--pad-card); }
 .doc-accueil { margin-top: 14px; }

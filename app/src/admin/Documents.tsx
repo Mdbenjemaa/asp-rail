@@ -1,7 +1,7 @@
 /**
- * Espace administrateur, documents. Onglet « Chantiers » › « Documents » : un sac à documents par chantier (ISF, CSF,
- * PPSPS, plan de prévention, accueil sécurité…) que les agents inscrits au chantier ouvrent dans l'appli ; ses
- * responsables y partagent aussi des documents depuis leur téléphone. Qui a lu ou signé quoi et quand, feuille
+ * Espace administrateur, documents. Onglet « Chantiers » › « Fiches chantier » : une fiche par chantier : formations nécessaires
+ * et documents (ISF, CSF, PPSPS, accueil sécurité…), que les agents de l'entreprise (ou les inscrits seulement) ouvrent
+ * dans l'appli ; ses responsables la mettent aussi à jour depuis leur téléphone. Qui a lu ou signé quoi et quand, feuille
  * d'émargement en PDF ; nouvelle version, retrait, chantier rangé. Dans la fiche d'un agent : son dossier personnel
  * (habilitations, accès aux emprises), rempli par lui, par l'admin ou par un responsable de ses chantiers.
  */
@@ -12,6 +12,7 @@ import { Modal } from '../components/Sheets';
 import {
   CATEGORIES_CHANTIER,
   CATEGORIES_PERSO,
+  FORMATIONS_PROPOSEES,
   dateCourte,
   jourLocal,
   parCategorie,
@@ -39,7 +40,9 @@ import {
   desinscrire,
   inscrire,
   lecteurs,
+  poserFormationAdmin,
   retirerAdmin,
+  retirerFormationAdmin,
   signataires,
   supprimerChantierDocs,
   telechargerAdmin,
@@ -48,6 +51,7 @@ import {
   typeFichier,
   type DocChantierAdmin,
   type DocumentAdmin,
+  type FormationAdmin,
   type LectureAdmin,
   type MembreAdmin,
   type SignatureAdmin,
@@ -200,7 +204,7 @@ function FormDocument(p: {
   );
 }
 
-/* ---------- Onglet : les sacs à documents des chantiers ---------- */
+/* ---------- Onglet : les fiches des chantiers ---------- */
 
 interface Props {
   entreprise: { id: string; nom: string };
@@ -212,6 +216,7 @@ interface Props {
   majChantiers: Maj<DocChantierAdmin>;
   majDocuments: Maj<DocumentAdmin>;
   majMembres: Maj<MembreAdmin>;
+  majFormations: Maj<FormationAdmin>;
   fiche: string | null;
   setFiche: (id: string | null) => void;
 }
@@ -226,14 +231,14 @@ export function DocumentsChantiers(p: Props) {
   return (
     <div className="adm-page">
       <button className="ds-btn primary wide adm-ajouter" onClick={() => setCreer(true)}>
-        <Icon name="plus" size={20} /> Nouveau sac à documents
+        <Icon name="plus" size={20} /> Nouvelle fiche chantier
       </button>
       <div className="adm-filtres">
-        <div className="ds-chips" role="radiogroup" aria-label="Sacs affichés">
+        <div className="ds-chips" role="radiogroup" aria-label="Fiches affichées">
           {(
             [
               ['cours', 'En cours'],
-              ['ranges', 'Rangés'],
+              ['ranges', 'Rangées'],
             ] as const
           ).map(([v, l]) => (
             <button key={v} role="radio" aria-checked={filtre === v} className="ds-chip" onClick={() => setFiltre(v)}>
@@ -243,13 +248,14 @@ export function DocumentsChantiers(p: Props) {
         </div>
       </div>
       {!liste.length ? (
-        <p className="adm-vide">{filtre === 'cours' ? 'Aucun sac à documents en cours.' : 'Aucun sac rangé.'}</p>
+        <p className="adm-vide">{filtre === 'cours' ? 'Aucune fiche chantier en cours.' : 'Aucune fiche rangée.'}</p>
       ) : (
-        <div className="ds-list" role="list" aria-label="Sacs à documents des chantiers">
+        <div className="ds-list" role="list" aria-label="Fiches des chantiers">
           {liste.map((c) => {
             const docs = d.documents.filter((x) => x.chantier_id === c.id);
             const inscrits = d.docMembres.filter((m) => m.chantier_id === c.id);
             const resp = inscrits.filter((m) => m.responsable).length;
+            const formations = d.docFormations.filter((x) => x.chantier_id === c.id).length;
             const perimes = docs.filter((x) => validite(x.valide_au, jour)?.niveau === 'perime').length;
             const visible = chantierVisible(c, jour);
             return (
@@ -263,6 +269,7 @@ export function DocumentsChantiers(p: Props) {
                     {[
                       c.ligne ? `Ligne ${fmtLine(c.ligne)}` : null,
                       textePeriode(c),
+                      formations ? pluriel(formations, 'formation') : null,
                       pluriel(docs.length, 'document'),
                       inscrits.length ? `${inscrits.length} agent${inscrits.length > 1 ? 's' : ''}${resp ? ` dont ${resp} responsable${resp > 1 ? 's' : ''}` : ''}` : 'aucun agent inscrit',
                       perimes ? `${perimes} périmé${perimes > 1 ? 's' : ''}` : null,
@@ -281,24 +288,24 @@ export function DocumentsChantiers(p: Props) {
         </div>
       )}
       <p className="ds-hint">
-        Seuls les agents inscrits à un chantier voient son sac dans l’appli (Documents), et peuvent le garder sur leur téléphone pour le lire sans réseau. Ses
-        responsables y partagent aussi des documents depuis leur téléphone, et envoient aux agents du chantier leur habilitation ou leur accès aux emprises. Quand un
-        agent lit ou signe, son nom et l’heure s’affichent ici. Un sac disparaît des téléphones 7 jours après la fin du chantier, ou quand tu le ranges.
+        Tous les agents de l’entreprise consultent les fiches dans l’appli (Documents), sauf celles que tu réserves aux inscrits. Les responsables d’un chantier
+        mettent sa fiche à jour depuis leur téléphone (formations, documents), et envoient aux agents du chantier leur habilitation ou leur accès aux emprises. Quand
+        un agent inscrit lit ou signe, son nom et l’heure s’affichent ici. Une fiche disparaît des téléphones 7 jours après la fin du chantier, ou quand tu la ranges.
       </p>
       {creer && (
-        <FormSac
+        <FormChantier
           entreprise={p.entreprise.id}
           par={p.par}
           onClose={() => setCreer(false)}
           onFait={(c) => {
             p.majChantiers((l) => [c, ...l]);
-            p.onMsg(`Sac « ${c.nom} » créé : ajoute ses documents.`);
+            p.onMsg(`Fiche « ${c.nom} » créée : ajoute ses formations et ses documents.`);
             p.setFiche(c.id);
           }}
         />
       )}
       {ouvert && (
-        <FicheSac
+        <FicheChantier
           key={ouvert.id}
           c={ouvert}
           d={d}
@@ -310,13 +317,14 @@ export function DocumentsChantiers(p: Props) {
           majChantiers={p.majChantiers}
           majDocuments={p.majDocuments}
           majMembres={p.majMembres}
+          majFormations={p.majFormations}
         />
       )}
     </div>
   );
 }
 
-function FormSac(p: { entreprise: string; par: string; initial?: DocChantierAdmin; onClose: () => void; onFait: (c: DocChantierAdmin) => void }) {
+function FormChantier(p: { entreprise: string; par: string; initial?: DocChantierAdmin; onClose: () => void; onFait: (c: DocChantierAdmin) => void }) {
   const i = p.initial;
   const [nom, setNom] = useState(i?.nom ?? '');
   const [ligne, setLigne] = useState(i?.ligne ?? '');
@@ -343,7 +351,7 @@ function FormSac(p: { entreprise: string; par: string; initial?: DocChantierAdmi
     p.onClose();
   };
   return (
-    <Modal title={i ? 'Modifier le chantier' : 'Nouveau sac à documents'} onClose={p.onClose}>
+    <Modal title={i ? 'Modifier le chantier' : 'Nouvelle fiche chantier'} onClose={p.onClose}>
       <form
         className="adm-form"
         onSubmit={(e) => {
@@ -351,30 +359,30 @@ function FormSac(p: { entreprise: string; par: string; initial?: DocChantierAdmi
           if (nom.trim()) void envoyer();
         }}
       >
-        <label className="adm-label" htmlFor="adm-sac-nom">
+        <label className="adm-label" htmlFor="adm-chantier-nom">
           Nom du chantier
         </label>
-        <input id="adm-sac-nom" className="asp-input" value={nom} maxLength={120} onChange={(e) => setNom(e.target.value)} placeholder="Ex. : RVB Lieusaint – Melun" autoFocus />
-        <label className="adm-label" htmlFor="adm-sac-ligne">
+        <input id="adm-chantier-nom" className="asp-input" value={nom} maxLength={120} onChange={(e) => setNom(e.target.value)} placeholder="Ex. : RVB Lieusaint – Melun" autoFocus />
+        <label className="adm-label" htmlFor="adm-chantier-ligne">
           Ligne (facultatif)
         </label>
-        <input id="adm-sac-ligne" className="asp-input" inputMode="numeric" value={ligne} maxLength={12} onChange={(e) => setLigne(e.target.value)} placeholder="Ex. : 830000" />
-        <label className="adm-label" htmlFor="adm-sac-lieu">
+        <input id="adm-chantier-ligne" className="asp-input" inputMode="numeric" value={ligne} maxLength={12} onChange={(e) => setLigne(e.target.value)} placeholder="Ex. : 830000" />
+        <label className="adm-label" htmlFor="adm-chantier-lieu">
           Lieu (facultatif)
         </label>
-        <input id="adm-sac-lieu" className="asp-input" value={lieu} maxLength={120} onChange={(e) => setLieu(e.target.value)} placeholder="Ex. : entre Lieusaint et Melun" />
+        <input id="adm-chantier-lieu" className="asp-input" value={lieu} maxLength={120} onChange={(e) => setLieu(e.target.value)} placeholder="Ex. : entre Lieusaint et Melun" />
         <div className="adm-deux">
           <span>
-            <label className="adm-label" htmlFor="adm-sac-du">
+            <label className="adm-label" htmlFor="adm-chantier-du">
               Début
             </label>
-            <input id="adm-sac-du" className="asp-input" type="date" value={du} onChange={(e) => setDu(e.target.value)} />
+            <input id="adm-chantier-du" className="asp-input" type="date" value={du} onChange={(e) => setDu(e.target.value)} />
           </span>
           <span>
-            <label className="adm-label" htmlFor="adm-sac-au">
+            <label className="adm-label" htmlFor="adm-chantier-au">
               Fin
             </label>
-            <input id="adm-sac-au" className="asp-input" type="date" value={au} onChange={(e) => setAu(e.target.value)} />
+            <input id="adm-chantier-au" className="asp-input" type="date" value={au} onChange={(e) => setAu(e.target.value)} />
           </span>
         </div>
         {err && (
@@ -383,14 +391,14 @@ function FormSac(p: { entreprise: string; par: string; initial?: DocChantierAdmi
           </p>
         )}
         <button className="ds-btn primary wide" disabled={busy || !nom.trim()}>
-          {busy ? 'Enregistrement…' : i ? 'Enregistrer' : 'Créer le sac'}
+          {busy ? 'Enregistrement…' : i ? 'Enregistrer' : 'Créer la fiche'}
         </button>
       </form>
     </Modal>
   );
 }
 
-function FicheSac(p: {
+function FicheChantier(p: {
   c: DocChantierAdmin;
   d: DonneesAdmin;
   now: number;
@@ -401,6 +409,7 @@ function FicheSac(p: {
   majChantiers: Maj<DocChantierAdmin>;
   majDocuments: Maj<DocumentAdmin>;
   majMembres: Maj<MembreAdmin>;
+  majFormations: Maj<FormationAdmin>;
 }) {
   const { c, d, now } = p;
   const jour = jourLocal(now);
@@ -414,6 +423,7 @@ function FicheSac(p: {
   const [lire, setLire] = useState<DocumentAdmin | null>(null);
   const [modifier, setModifier] = useState(false);
   const visible = chantierVisible(c, jour);
+  const reservee = c.consultation === 'inscrits';
 
   // Les « J'ai lu » et les signatures : relus à l'ouverture, quand les documents changent, puis toutes les 30 secondes.
   useEffect(() => {
@@ -439,10 +449,10 @@ function FicheSac(p: {
     const doc = await deposerAdmin({ ...x, entreprise: p.entreprise, chantier_id: c.id, remplace: ancien, par: p.par });
     p.majDocuments((l) => [doc, ...l.filter((y) => y.id !== ancien?.id)]);
     setDetail(doc.id);
-    p.onMsg(ancien ? `Nouvelle version de « ${doc.titre} » déposée : les agents la voient à lire.` : `« ${doc.titre} » déposé dans le sac.`);
+    p.onMsg(ancien ? `Nouvelle version de « ${doc.titre} » déposée : les agents la voient à lire.` : `« ${doc.titre} » déposé dans la fiche.`);
   };
   const retirer = async (x: DocumentAdmin) => {
-    if (!window.confirm(`Retirer « ${x.titre} » du sac ? Les agents ne le verront plus et le fichier sera effacé.`)) return;
+    if (!window.confirm(`Retirer « ${x.titre} » de la fiche ? Les agents ne le verront plus et le fichier sera effacé.`)) return;
     try {
       await retirerAdmin(x);
       p.majDocuments((l) => l.filter((y) => y.id !== x.id));
@@ -457,15 +467,27 @@ function FicheSac(p: {
     const { error } = await sb().from('asp_doc_chantiers').update({ range_le }).eq('id', c.id);
     if (error) return p.onMsg('Modification impossible.');
     p.majChantiers((l) => l.map((y) => (y.id === c.id ? { ...y, range_le } : y)));
-    p.onMsg(oui ? `Sac « ${c.nom} » rangé : il disparaît des téléphones à leur prochaine mise à jour.` : `Sac « ${c.nom} » remis en cours.`);
+    p.onMsg(oui ? `Fiche « ${c.nom} » rangée : elle disparaît des téléphones à leur prochaine mise à jour.` : `Fiche « ${c.nom} » remise en cours.`);
+  };
+  const reserver = async (oui: boolean) => {
+    const consultation = oui ? 'inscrits' : 'tous';
+    // La case change tout de suite ; elle revient si le serveur refuse.
+    const poser = (v: DocChantierAdmin['consultation']) => p.majChantiers((l) => l.map((y) => (y.id === c.id ? { ...y, consultation: v } : y)));
+    poser(consultation);
+    const { error } = await sb().from('asp_doc_chantiers').update({ consultation }).eq('id', c.id);
+    if (error) {
+      poser(c.consultation);
+      return p.onMsg('Modification impossible.');
+    }
+    p.onMsg(oui ? 'Fiche réservée aux agents inscrits.' : 'Fiche ouverte à tous les agents de l’entreprise.');
   };
   const supprimer = async () => {
-    if (!window.confirm(`Supprimer le sac « ${c.nom} », ses ${docs.length} documents et les lectures ? C’est définitif.`)) return;
+    if (!window.confirm(`Supprimer la fiche « ${c.nom} », ses formations, ses ${docs.length} documents et les lectures ? C’est définitif.`)) return;
     try {
       await supprimerChantierDocs(c);
       p.majDocuments((l) => l.filter((y) => y.chantier_id !== c.id));
       p.majChantiers((l) => l.filter((y) => y.id !== c.id));
-      p.onMsg(`Sac « ${c.nom} » supprimé.`);
+      p.onMsg(`Fiche « ${c.nom} » supprimée.`);
       p.onClose();
     } catch (e) {
       p.onMsg(e instanceof Error ? e.message : 'Suppression impossible.');
@@ -478,9 +500,15 @@ function FicheSac(p: {
         <section className="adm-bloc" aria-label="Le chantier">
           <b>{[c.ligne ? `Ligne ${fmtLine(c.ligne)}` : null, c.lieu].filter(Boolean).join(' · ') || 'Chantier'}</b>
           <small>
-            {[textePeriode(c), c.range_le ? `rangé le ${ajouteLe(c.range_le)}` : visible ? 'montré aux agents inscrits' : 'fini : plus montré aux agents'].filter(Boolean).join(' · ')}
+            {[textePeriode(c), c.range_le ? `rangée le ${ajouteLe(c.range_le)}` : visible ? (reservee ? 'montrée aux agents inscrits seulement' : 'montrée à tous les agents de l’entreprise') : 'fini : plus montré aux agents'].filter(Boolean).join(' · ')}
           </small>
         </section>
+
+        <label className="adm-coche">
+          <input type="checkbox" checked={reservee} onChange={(e) => void reserver(e.target.checked)} /> Réserver la fiche aux agents inscrits
+        </label>
+
+        <FormationsChantier c={c} d={d} par={p.par} entreprise={p.entreprise} onMsg={p.onMsg} majFormations={p.majFormations} />
 
         <AgentsChantier c={c} d={d} now={now} entreprise={p.entreprise} onMsg={p.onMsg} majMembres={p.majMembres} />
 
@@ -488,7 +516,7 @@ function FicheSac(p: {
           <Icon name="plus" size={20} /> Ajouter un document
         </button>
 
-        {!docs.length && <p className="adm-vide">Le sac est vide : dépose l’ISF, la CSF, le PPSPS, le plan de prévention, le livret des accès…</p>}
+        {!docs.length && <p className="adm-vide">Aucun document : dépose l’ISF, la CSF, le PPSPS, le plan de prévention, le livret des accès…</p>}
         {parCategorie(docs).map((g) => (
           <section key={g.categorie} aria-label={g.nom}>
             <h3 className="adm-sous-titre">{g.nom}</h3>
@@ -574,7 +602,7 @@ function FicheSac(p: {
                           </>
                         )}
                         <button className="ds-btn text danger" onClick={() => void retirer(x)}>
-                          <Icon name="trash" size={18} /> Retirer du sac
+                          <Icon name="trash" size={18} /> Retirer de la fiche
                         </button>
                       </div>
                     )}
@@ -585,7 +613,7 @@ function FicheSac(p: {
           </section>
         ))}
 
-        <h3 className="adm-sous-titre">Gérer le sac</h3>
+        <h3 className="adm-sous-titre">Gérer la fiche</h3>
         <div className="adm-actions">
           <button className="ds-btn" onClick={() => setModifier(true)}>
             Modifier
@@ -596,7 +624,7 @@ function FicheSac(p: {
         </div>
         {c.range_le && (
           <button className="ds-btn danger-tonal wide" onClick={() => void supprimer()}>
-            Supprimer le sac et ses documents
+            Supprimer la fiche et ses documents
           </button>
         )}
       </div>
@@ -610,9 +638,112 @@ function FicheSac(p: {
         />
       )}
       {modifier && (
-        <FormSac entreprise={p.entreprise} par={p.par} initial={c} onClose={() => setModifier(false)} onFait={(y) => p.majChantiers((l) => l.map((z) => (z.id === y.id ? y : z)))} />
+        <FormChantier entreprise={p.entreprise} par={p.par} initial={c} onClose={() => setModifier(false)} onFait={(y) => p.majChantiers((l) => l.map((z) => (z.id === y.id ? y : z)))} />
       )}
       {lire && <LecteurAdmin d={lire} onClose={() => setLire(null)} onMsg={p.onMsg} onRetirer={() => void retirer(lire)} />}
+    </Modal>
+  );
+}
+
+/* ---------- Formations nécessaires d'un chantier ---------- */
+
+function FormationsChantier(p: { c: DocChantierAdmin; d: DonneesAdmin; par: string; entreprise: string; onMsg: (m: string) => void; majFormations: Maj<FormationAdmin> }) {
+  const { c } = p;
+  const liste = p.d.docFormations.filter((x) => x.chantier_id === c.id);
+  const [edite, setEdite] = useState<FormationAdmin | 'nouvelle' | null>(null);
+  const retirer = async (f: FormationAdmin) => {
+    if (!window.confirm(`Retirer la formation « ${f.nom} » de la fiche ?`)) return;
+    try {
+      await retirerFormationAdmin(f.id);
+      p.majFormations((l) => l.filter((y) => y.id !== f.id));
+      p.onMsg(`Formation « ${f.nom} » retirée.`);
+    } catch (e) {
+      p.onMsg(e instanceof Error ? e.message : 'Retrait impossible.');
+    }
+  };
+  return (
+    <section aria-label="Formations nécessaires">
+      <h3 className="adm-sous-titre">Formations nécessaires ({liste.length})</h3>
+      {!liste.length ? (
+        <p className="adm-vide">Aucune formation indiquée : SECUFER, TES, accueil sécurité…</p>
+      ) : (
+        <ul className="adm-lignes" aria-label={`Formations de ${c.nom}`}>
+          {liste.map((f) => (
+            <li key={f.id}>
+              <span className="adm-doc-txt">
+                <button className="adm-lien" onClick={() => setEdite(f)}>
+                  {f.nom}
+                </button>
+                {f.detail && <small className="adm-formation-detail">{f.detail}</small>}
+              </span>
+              <button className="ds-btn text danger" onClick={() => void retirer(f)} aria-label={`Retirer la formation ${f.nom}`}>
+                <Icon name="trash" size={16} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <button className="ds-btn wide adm-formation-plus" onClick={() => setEdite('nouvelle')}>
+        <Icon name="plus" size={18} /> Ajouter une formation
+      </button>
+      {edite && (
+        <FormFormationAdmin
+          f={edite === 'nouvelle' ? undefined : edite}
+          onClose={() => setEdite(null)}
+          onValider={async (x) => {
+            const ancien = edite === 'nouvelle' ? undefined : edite;
+            const f = await poserFormationAdmin({ ...x, id: ancien?.id, entreprise: p.entreprise, chantier: c.id, par: p.par });
+            p.majFormations((l) => (ancien ? l.map((y) => (y.id === f.id ? f : y)) : [...l, f]));
+            p.onMsg(ancien ? `Formation « ${f.nom} » modifiée.` : `Formation « ${f.nom} » ajoutée.`);
+          }}
+        />
+      )}
+    </section>
+  );
+}
+
+function FormFormationAdmin(p: { f?: FormationAdmin; onClose: () => void; onValider: (x: { nom: string; detail: string }) => Promise<void> }) {
+  const [nom, setNom] = useState(p.f?.nom ?? '');
+  const [detail, setDetail] = useState(p.f?.detail ?? '');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  return (
+    <Modal title={p.f ? 'Modifier la formation' : 'Ajouter une formation'} onClose={p.onClose}>
+      <form
+        className="adm-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!nom.trim()) return;
+          setBusy(true);
+          setErr(null);
+          p.onValider({ nom, detail })
+            .then(p.onClose)
+            .catch((x: unknown) => setErr(x instanceof Error ? x.message : 'Formation non enregistrée.'))
+            .finally(() => setBusy(false));
+        }}
+      >
+        <label className="adm-label" htmlFor="adm-form-nom">
+          Formation
+        </label>
+        <input id="adm-form-nom" className="asp-input" list="adm-form-noms" value={nom} maxLength={120} onChange={(e) => setNom(e.target.value)} placeholder="Ex. : SECUFER" />
+        <datalist id="adm-form-noms">
+          {FORMATIONS_PROPOSEES.map((x) => (
+            <option key={x} value={x} />
+          ))}
+        </datalist>
+        <label className="adm-label" htmlFor="adm-form-detail">
+          Précision (facultatif)
+        </label>
+        <input id="adm-form-detail" className="asp-input" value={detail} maxLength={300} onChange={(e) => setDetail(e.target.value)} placeholder="Ex. : tous les agents, avant le premier poste" />
+        {err && (
+          <p className="ds-hint error" role="alert">
+            {err}
+          </p>
+        )}
+        <button className="ds-btn primary wide" disabled={busy || !nom.trim()}>
+          {busy ? 'Enregistrement…' : p.f ? 'Enregistrer' : 'Ajouter à la fiche'}
+        </button>
+      </form>
     </Modal>
   );
 }
@@ -655,7 +786,7 @@ function AgentsChantier(p: { c: DocChantierAdmin; d: DonneesAdmin; now: number; 
     }
   };
   const retirer = async (m: MembreAdmin) => {
-    if (!window.confirm(`Retirer ${nom.get(m.code_id) ?? 'cet agent'} du chantier ? Ses documents ne lui seront plus montrés (ses lectures et signatures restent).`)) return;
+    if (!window.confirm(`Retirer ${nom.get(m.code_id) ?? 'cet agent'} du chantier ? ${c.consultation === 'inscrits' ? 'La fiche ne lui sera plus montrée' : 'Il pourra encore consulter la fiche, sans rien signer'} (ses lectures et signatures restent).`)) return;
     try {
       await desinscrire(m);
       p.majMembres((x) => x.filter((y) => !(y.chantier_id === m.chantier_id && y.code_id === m.code_id)));
@@ -667,7 +798,7 @@ function AgentsChantier(p: { c: DocChantierAdmin; d: DonneesAdmin; now: number; 
     <section aria-label="Agents du chantier">
       <h3 className="adm-sous-titre">Agents du chantier ({membres.length})</h3>
       {!membres.length ? (
-        <p className="adm-vide">Aucun agent inscrit : personne ne voit ce sac. Inscris les agents du chantier, et choisis un ou plusieurs responsables.</p>
+        <p className="adm-vide">Aucun agent inscrit. Inscris les agents du chantier, et choisis un ou plusieurs responsables.</p>
       ) : (
         <ul className="adm-lignes" aria-label={`Agents de ${c.nom}`}>
           {tries.map((m) => (
@@ -703,7 +834,7 @@ function AgentsChantier(p: { c: DocChantierAdmin; d: DonneesAdmin; now: number; 
           </button>
         </div>
       )}
-      <small className="muted">Un responsable partage des documents dans ce chantier depuis son téléphone, voit qui a lu et signé, et envoie aux agents du chantier leur habilitation ou leur accès aux emprises.</small>
+      <small className="muted">Un responsable met la fiche à jour depuis son téléphone (formations, documents), voit qui a lu et signé, et envoie aux agents du chantier leur habilitation ou leur accès aux emprises.</small>
     </section>
   );
 }

@@ -1,8 +1,9 @@
 /**
- * Mode démo : documents fictifs (deux chantiers, dont un où l'agent démo est responsable ; un dossier personnel) et
+ * Mode démo : documents fictifs (trois fiches de chantier : l'agent démo est responsable de la première, inscrit à la deuxième,
+ * et consulte la troisième ; un dossier personnel) et
  * leurs fichiers, dessinés sur le téléphone. Rien ne part sur le réseau ; les noms, lieux et références sont inventés.
  */
-import type { Categorie, DocAgent, MembreChantier } from '../documents/documents';
+import type { Categorie, DocAgent, Formation, MembreChantier } from '../documents/documents';
 
 const jour = (now: number, n: number) => {
   const d = new Date(now + n * 86_400_000);
@@ -16,6 +17,14 @@ const retires = new Set<string>();
 const ajoutes: DocAgent[] = [];
 /** Ce que l'agent démo a partagé comme responsable (dans le chantier, ou à un agent fictif). */
 const partages: (DocAgent & { agent: string | null })[] = [];
+const FORMATIONS: Formation[] = [
+  { id: 'demo-form-1', nom: 'SECUFER', detail: 'Tous les agents, avant le premier poste' },
+  { id: 'demo-form-2', nom: 'Accueil au poste', detail: 'Le premier jour, avec le responsable' },
+  { id: 'demo-form-3', nom: 'TES M', detail: 'Annonceurs et ASP' },
+];
+/** Formations de la fiche dont l'agent démo est responsable (il peut les changer). */
+let formations: Formation[] = [...FORMATIONS];
+let nFormation = FORMATIONS.length;
 /** Agents fictifs du chantier dont l'agent démo est responsable. */
 const MEMBRES = [
   { id: 'demo-moi', nom: 'Agent démo', responsable: true },
@@ -68,6 +77,8 @@ function donnees(now: number) {
       du: jour(now, -30),
       au: jour(now, 90),
       responsable: true,
+      responsables: ['Agent démo'],
+      formations,
       membres,
       documents: [
         d({ id: 'demo-accueil', chantier_id: c1, categorie: 'autre', titre: 'Accueil sécurité du chantier', a_signer: true, par_responsable: true, ajoute_par: 'Agent démo' }, now, 2),
@@ -92,11 +103,27 @@ function donnees(now: number) {
       du: jour(now, -10),
       au: jour(now, 45),
       responsable: false,
+      responsables: ['Camille Démo'],
+      formations: FORMATIONS.slice(0, 1),
       membres: [],
       documents: [
         d({ id: 'demo-isf-n1', chantier_id: c2, categorie: 'isf', titre: 'ISF n° 1 · Suite rapide', reference: 'Indice 1', valide_au: jour(now, 45) }, now, 8),
         d({ id: 'demo-pdp-2', chantier_id: c2, categorie: 'pdp', titre: 'Plan de prévention' }, now, 8),
       ].map(avecLu),
+    },
+    {
+      id: 'demo-chantier-gare',
+      nom: 'Quais Démo · gare de Melun',
+      ligne: '830000',
+      lieu: 'Gare de Melun',
+      du: jour(now, -5),
+      au: jour(now, 60),
+      responsable: false,
+      inscrit: false,
+      responsables: ['Sacha Exemple'],
+      formations: FORMATIONS.slice(0, 2),
+      membres: [],
+      documents: [d({ id: 'demo-gare-ppsps', chantier_id: 'demo-chantier-gare', categorie: 'ppsps', titre: 'PPSPS · Quais' }, now, 4)],
     },
   ];
   const perso = [
@@ -162,6 +189,14 @@ export async function demoDocs(nom: string, corps: Record<string, unknown>, now 
       });
       return { ok: true };
     }
+    case 'asp_doc_formation_poser': {
+      const x = { nom: String(corps.p_nom), detail: corps.p_detail ? String(corps.p_detail) : null };
+      formations = corps.p_formation ? formations.map((f) => (f.id === corps.p_formation ? { ...f, ...x } : f)) : [...formations, { id: `demo-form-${++nFormation}`, ...x }];
+      return { ok: true };
+    }
+    case 'asp_doc_formation_retirer':
+      formations = formations.filter((f) => f.id !== corps.p_formation);
+      return { ok: true };
     case 'retirer':
       retires.add(String(corps.doc));
       return { ok: true };
@@ -237,4 +272,5 @@ export function remettreDocsDemo() {
   retires.clear();
   ajoutes.length = 0;
   partages.length = 0;
+  formations = [...FORMATIONS];
 }

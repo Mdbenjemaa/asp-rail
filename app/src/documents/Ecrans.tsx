@@ -1,8 +1,8 @@
 /**
- * Écrans « Documents » de l'agent : la liste des chantiers en cours où il est inscrit (leur sac à documents) et son
- * dossier personnel ; le sac d'un chantier, rangé par catégorie ; son dossier, où il ajoute ses habilitations et son
- * autorisation d'accès aux emprises. Les documents « à signer » se signent au doigt. Le responsable d'un chantier y
- * partage des documents, voit qui a lu et signé, et envoie à un agent du chantier son habilitation ou son accès aux
+ * Écrans « Documents » de l'agent : les fiches des chantiers en cours (les siens, puis les autres de l'entreprise, qu'il
+ * consulte) et son dossier personnel ; la fiche d'un chantier : formations nécessaires, puis documents par catégorie ;
+ * son dossier, où il ajoute ses habilitations et son autorisation d'accès aux emprises. Les documents « à signer » se
+ * signent au doigt. Le responsable d'un chantier met sa fiche à jour (formations, documents), voit qui a lu et signé, et envoie à un agent du chantier son habilitation ou son accès aux
  * emprises. Sur l'accueil, une ligne qui dit ce qui demande l'attention.
  */
 import { useEffect, useRef, useState } from 'react';
@@ -25,6 +25,7 @@ import {
   aSigner,
   CATEGORIES_CHANTIER,
   CATEGORIES_PERSO,
+  FORMATIONS_PROPOSEES,
   parCategorie,
   texteAlertes,
   texteLu,
@@ -38,13 +39,16 @@ import {
   type CategoriePerso,
   type ChantierDocs,
   type DocAgent,
+  type Formation,
   type MembreChantier,
 } from './documents';
 import { Lecteur } from './Lecteur';
 import {
   deposer,
   partager,
+  poserFormation,
   rafraichirDocuments,
+  retirerFormation,
   retirerPartage,
   retirerPerso,
   suit,
@@ -101,7 +105,32 @@ function EtatListe() {
   );
 }
 
-/** Onglet « Documents » : les sacs des chantiers, mon dossier, et ce que mes missions ont produit (dossiers de fin de
+/** Ligne d'un chantier : sa période, ce que contient sa fiche, et ce qui reste à lire ou à signer. */
+function LigneChantier({ c, suivi, onOpen }: { c: ChantierDocs; suivi: boolean; onOpen: () => void }) {
+  const n = c.documents.filter(aLire).length;
+  const ns = c.documents.filter(aSigner).length;
+  return (
+    <Ligne
+      icon="file"
+      badgeClass={suivi ? 'brand' : ''}
+      title={c.nom}
+      sub={[
+        c.responsable ? 'Tu es responsable' : null,
+        c.ligne ? `Ligne ${fmtLine(c.ligne)}` : null,
+        textePeriode(c),
+        c.formations.length ? pluriel(c.formations.length, 'formation') : null,
+        pluriel(c.documents.length, 'document'),
+        suivi ? 'Gardé sur le téléphone' : null,
+      ]
+        .filter(Boolean)
+        .join(' · ')}
+      end={ns ? <b className="doc-pastille">{ns} à signer</b> : n ? <b className="doc-pastille">{n} à lire</b> : undefined}
+      onClick={onOpen}
+    />
+  );
+}
+
+/** Onglet « Documents » : les fiches des chantiers, mon dossier, et ce que mes missions ont produit (dossiers de fin de
  * mission, fiches CADA, fiches de matériel, mon planning). */
 export function DocumentsOnglet({ ctx }: { ctx: Ctx }) {
   const e = useDocumentsVivants();
@@ -118,6 +147,8 @@ export function DocumentsOnglet({ ctx }: { ctx: Ctx }) {
   const pasEnvoyes = dossiers.filter((x) => x.envoi !== 'envoye').length;
   const nCada = cada.recues.length + cada.envoyees.length;
   const cadaASigner = aSignerCada(cada).length;
+  const miens = trierChantiers(e.chantiers.filter((c) => c.inscrit), suivis);
+  const autres = trierChantiers(e.chantiers.filter((c) => !c.inscrit), suivis);
   const derniere = [...semaines].sort((x, y) => y.lundi.localeCompare(x.lundi))[0];
   return (
     <main className="ds-page doc-onglet" aria-label="Documents">
@@ -133,38 +164,22 @@ export function DocumentsOnglet({ ctx }: { ctx: Ctx }) {
           <Icon name="alert" size={20} /> {alerte}
         </p>
       )}
-      <Section title={`Mes chantiers en cours (${e.chantiers.length})`}>
-        {!e.chantiers.length ? (
+      <Section title={`Mes chantiers en cours (${miens.length})`}>
+        {!miens.length ? (
           <p className="ds-hint doc-vide">
-            Aucun chantier pour toi pour l’instant. Quand ton entreprise t’inscrit à un chantier, ses documents (ISF, CSF, PPSPS, accueil sécurité…) arrivent ici.
+            Aucun chantier pour toi pour l’instant. Quand ton entreprise t’inscrit à un chantier, sa fiche (formations nécessaires, ISF, CSF, PPSPS, accueil sécurité…) arrive ici.
           </p>
         ) : (
-          trierChantiers(e.chantiers, suivis).map((c) => {
-            const n = c.documents.filter(aLire).length;
-            const ns = c.documents.filter(aSigner).length;
-            const suivi = suivis.includes(c.id);
-            return (
-              <Ligne
-                key={c.id}
-                icon="file"
-                badgeClass={suivi ? 'brand' : ''}
-                title={c.nom}
-                sub={[
-                  c.responsable ? 'Tu es responsable' : null,
-                  c.ligne ? `Ligne ${fmtLine(c.ligne)}` : null,
-                  textePeriode(c),
-                  pluriel(c.documents.length, 'document'),
-                  suivi ? 'Gardé sur le téléphone' : null,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-                end={ns ? <b className="doc-pastille">{ns} à signer</b> : n ? <b className="doc-pastille">{n} à lire</b> : undefined}
-                onClick={() => ctx.open({ k: 'doc-chantier', id: c.id })}
-              />
-            );
-          })
+          miens.map((c) => <LigneChantier key={c.id} c={c} suivi={suivis.includes(c.id)} onOpen={() => ctx.open({ k: 'doc-chantier', id: c.id })} />)
         )}
       </Section>
+      {autres.length > 0 && (
+        <Section title={`Autres chantiers de l’entreprise (${autres.length})`}>
+          {autres.map((c) => (
+            <LigneChantier key={c.id} c={c} suivi={suivis.includes(c.id)} onOpen={() => ctx.open({ k: 'doc-chantier', id: c.id })} />
+          ))}
+        </Section>
+      )}
       <Section title="Mon dossier">
         <Ligne
           icon="people"
@@ -236,16 +251,18 @@ export function FichesMaterielEcran({ ctx, hidden }: { ctx: Ctx; hidden?: boolea
   );
 }
 
-/** Le sac à documents d'un chantier. */
+/** La fiche d'un chantier : formations nécessaires et documents. */
 export function ChantierDocsEcran({ ctx, id, hidden }: { ctx: Ctx; id: string; hidden?: boolean }) {
   const e = useDocumentsVivants();
   const suivis = useSuivis();
   const [ouvert, setOuvert] = useState<DocAgent | null>(null);
   const [partage, setPartage] = useState<{ remplace?: DocAgent } | null>(null);
   const [membre, setMembre] = useState<string | null>(null);
+  const [formation, setFormation] = useState<Formation | 'nouvelle' | null>(null);
   const c: ChantierDocs | undefined = e.chantiers.find((x) => x.id === id);
-  // Ouvrir un chantier le suit d'office (ses documents restent lisibles sans réseau) ; l'agent peut ensuite l'arrêter.
-  const present = !!c;
+  // Ouvrir un de ses chantiers le suit d'office (ses documents restent lisibles sans réseau) ; l'agent peut ensuite
+  // l'arrêter. Une fiche seulement consultée ne se garde que s'il le demande.
+  const present = !!c?.inscrit;
   useEffect(() => {
     if (present && !suit(id)) suivre(id, true);
   }, [present, id]);
@@ -274,10 +291,30 @@ export function ChantierDocsEcran({ ctx, id, hidden }: { ctx: Ctx; id: string; h
   return (
     <Ecran label={`Documents · ${c.nom}`} title={c.nom} onBack={ctx.back} hidden={hidden}>
       <p className="ds-hint doc-intro">
-        {[c.ligne ? `Ligne ${fmtLine(c.ligne)}` : null, c.lieu, textePeriode(c)].filter(Boolean).join(' · ') || 'Sac à documents du chantier'}
+        {[c.ligne ? `Ligne ${fmtLine(c.ligne)}` : null, c.lieu, textePeriode(c)].filter(Boolean).join(' · ') || 'Fiche du chantier'}
         {aSignerN ? ` · ${pluriel(aSignerN, 'document')} à signer` : ''}
-        {aLireN ? ` · ${pluriel(aLireN, 'document')} à lire` : aSignerN ? '' : ' · tout est lu'}
+        {!c.inscrit ? '' : aLireN ? ` · ${pluriel(aLireN, 'document')} à lire` : aSignerN || !c.documents.length ? '' : ' · tout est lu'}
+        <br />
+        {c.responsable
+          ? 'Tu es responsable : tu mets cette fiche à jour.'
+          : `${c.inscrit ? '' : 'Tu consultes cette fiche sans être inscrit au chantier. '}${
+              c.responsables.length ? `Mise à jour par ${c.responsables.join(', ')}.` : 'Mise à jour par ton entreprise.'
+            }`}
       </p>
+      <Section title={`Formations nécessaires (${c.formations.length})`}>
+        {c.formations.map((f) => (
+          <Ligne key={f.id} icon="book" title={f.nom} sub={f.detail ?? undefined} chevron={c.responsable} onClick={c.responsable ? () => setFormation(f) : undefined} />
+        ))}
+        {!c.formations.length && <p className="ds-hint doc-vide">Aucune formation indiquée pour l’instant.</p>}
+      </Section>
+      {c.responsable && (
+        <button className="ds-btn wide doc-formation-plus" onClick={() => setFormation('nouvelle')}>
+          <Icon name="plus" size={20} /> Ajouter une formation
+        </button>
+      )}
+      <h2 className="ds-section-title">
+        <span>Documents ({c.documents.length})</span>
+      </h2>
       {c.responsable && (
         <button className="ds-btn primary wide" onClick={() => setPartage({})}>
           <Icon name="plus" size={20} /> Partager un document
@@ -287,7 +324,7 @@ export function ChantierDocsEcran({ ctx, id, hidden }: { ctx: Ctx; id: string; h
         <Interrupteur
           checked={suivi}
           onChange={(v) => suivre(c.id, v)}
-          label="Garder sur ce téléphone et me prévenir"
+          label={c.inscrit ? 'Garder sur ce téléphone et me prévenir' : 'Garder sur ce téléphone'}
           hint={suivi ? `${garde.size ? `${c.documents.filter((d) => garde.has(d.id)).length} sur ${c.documents.length} lisibles sans réseau` : 'Téléchargement quand il y a du réseau'}` : 'Les documents s’ouvrent seulement avec du réseau'}
         />
       </div>
@@ -356,8 +393,57 @@ export function ChantierDocsEcran({ ctx, id, hidden }: { ctx: Ctx; id: string; h
           onToast={ctx.onToast}
         />
       )}
+      {formation && <FormFormation chantier={c} f={formation === 'nouvelle' ? undefined : formation} onClose={() => setFormation(null)} onToast={ctx.onToast} />}
       {membreOuvert && <MembreFiche c={c} m={membreOuvert} onClose={() => setMembre(null)} onToast={ctx.onToast} />}
     </Ecran>
+  );
+}
+
+/** Le responsable ajoute une formation nécessaire, la corrige ou la retire. */
+function FormFormation({ chantier, f, onClose, onToast }: { chantier: ChantierDocs; f?: Formation; onClose: () => void; onToast: (t: string) => void }) {
+  const [nom, setNom] = useState(f?.nom ?? '');
+  const [detail, setDetail] = useState(f?.detail ?? '');
+  const [busy, setBusy] = useState(false);
+  const faire = async (action: () => Promise<void>, fait: string) => {
+    setBusy(true);
+    try {
+      await action();
+      onToast(fait);
+      onClose();
+    } catch (e) {
+      onToast(e instanceof Error ? e.message : 'Modification impossible.');
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal title={f ? 'Modifier la formation' : 'Ajouter une formation'} onClose={onClose}>
+      <p className="ds-hint">Nécessaire pour travailler sur « {chantier.nom} ».</p>
+      <label className="field-label" htmlFor="form-nom">
+        Formation
+      </label>
+      <input id="form-nom" className="asp-input" list="form-noms" value={nom} onChange={(e) => setNom(e.target.value)} placeholder="Ex. : SECUFER" maxLength={120} />
+      <datalist id="form-noms">
+        {FORMATIONS_PROPOSEES.map((x) => (
+          <option key={x} value={x} />
+        ))}
+      </datalist>
+      <label className="field-label" htmlFor="form-detail">
+        Précision (facultatif)
+      </label>
+      <input id="form-detail" className="asp-input" value={detail} onChange={(e) => setDetail(e.target.value)} placeholder="Ex. : tous les agents, avant le premier poste" maxLength={300} />
+      <button
+        className="ds-btn primary wide doc-formation-plus"
+        disabled={busy || !nom.trim()}
+        onClick={() => void faire(() => poserFormation(chantier.id, { id: f?.id, nom, detail }), f ? 'Formation modifiée.' : `« ${nom.trim()} » ajoutée à la fiche.`)}
+      >
+        {busy ? 'Enregistrement…' : f ? 'Enregistrer' : 'Ajouter à la fiche'}
+      </button>
+      {f && (
+        <button className="ds-btn text danger" disabled={busy} onClick={() => void faire(() => retirerFormation(f), `« ${f.nom} » retirée de la fiche.`)}>
+          <Icon name="trash" size={18} /> Retirer de la fiche
+        </button>
+      )}
+    </Modal>
   );
 }
 

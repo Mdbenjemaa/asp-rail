@@ -22,7 +22,7 @@ const doc = (o: Partial<DocAgent>): DocAgent => ({
   signe_le: null,
   ...o,
 });
-const chantier = (id: string, documents: DocAgent[]): ChantierDocs => ({ id, nom: id, ligne: null, lieu: null, du: null, au: null, responsable: false, documents, membres: [] });
+const chantier = (id: string, documents: DocAgent[]): ChantierDocs => ({ id, nom: id, ligne: null, lieu: null, du: null, au: null, responsable: false, inscrit: true, responsables: [], formations: [], documents, membres: [] });
 
 describe('documents', () => {
   it('validité : périmé, dernier jour, bientôt (30 jours), valable, sans date', () => {
@@ -108,5 +108,18 @@ describe('documents', () => {
     const c = lireChantier({ id: 'c', nom: 'Ch', responsable: true, documents: [{ id: 'a' }], membres: [{ id: 'm', nom: 'Léa', documents: [] }, { nom: 'sans id' }] });
     expect(c).toMatchObject({ responsable: true, documents: [], membres: [{ id: 'm', nom: 'Léa', responsable: false, documents: [] }] });
     expect(lireChantier({ id: 'c' })).toBeNull();
+  });
+
+  it('fiche d’un chantier : formations, responsables ; consultée sans être inscrit, rien à lire ni à signer', () => {
+    const d = { id: 'a', chantier_id: 'c', titre: 'T', categorie: 'isf', nom_fichier: 'f.pdf', cree_le: 'x' };
+    const brut = { id: 'c', nom: 'Ch', responsables: ['Paul', 3], formations: [{ id: 'f', nom: 'SECUFER', detail: null }, { id: 'g' }, null], documents: [d, { ...d, id: 'b', a_signer: true }] };
+    const mien = lireChantier(brut)!;
+    expect(mien).toMatchObject({ inscrit: true, responsables: ['Paul'], formations: [{ id: 'f', nom: 'SECUFER', detail: null }] });
+    expect(alertes([mien], [], ['c'], '2026-12-25')).toMatchObject({ aLire: 1, aSigner: 1 });
+    const autre = lireChantier({ ...brut, inscrit: false })!;
+    expect(autre.inscrit).toBe(false);
+    expect(alertes([autre], [], ['c'], '2026-12-25')).toMatchObject({ aLire: 0, aSigner: 0 });
+    // Une copie d'avant les fiches se relit sans erreur.
+    expect(lireChantier({ id: 'c', nom: 'Ch', documents: [] })).toMatchObject({ inscrit: true, responsables: [], formations: [] });
   });
 });
