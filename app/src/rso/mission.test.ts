@@ -87,6 +87,41 @@ describe('mission RSO', () => {
     expect(ecarts(x, { voie: '1', pkDebut: 57.9, pkFin: 55.1 })).toEqual([]);
   });
 
+  it.each(['2', 'V2', ' ', 'voie'])('bloque une voie absente ou discordante (%s), même après relecture', (voie) => {
+    const m = recevoirTout({ ...exercice(), debut: 1 });
+    const ph = m.phases[0];
+    const avec = recevoirAttestation(m, ph.mesures[0], { voie, pkDebut: 55.1, pkFin: 57.9, de: '', numero: '' });
+    const relue: MissionRso = JSON.parse(JSON.stringify(avec));
+    expect(pretPour(relue, ph, rce)).toBe(false);
+    expect(limitesArf(relue, ph, rce)).toEqual([]);
+    expect(delivrerArf(relue, ph, rce, '1')).toBe(relue);
+    expect(prochaine(relue).titre).toMatch(/Vérifier/);
+  });
+
+  it('regroupe les libellés de la même voie et garde les bornes les plus restrictives', () => {
+    const m = exercice();
+    m.phases[0].mesures[2].voie = ' voie 1 ';
+    const avec = recevoirTout(m);
+    expect(pretPour(avec, m.phases[0], rce)).toBe(true);
+    expect(limitesArf(avec, m.phases[0], rce).map((l) => [l.voie, l.pkDebut])).toEqual([['1', 55.15], ['2', 55.15]]);
+  });
+
+  it('bloque les limites sans intersection pour le seul RCE concerné', () => {
+    const m = recevoirTout(exercice(), { pkDebut: 58, pkFin: 59 });
+    expect(pretPour(m, m.phases[0], rce)).toBe(false);
+    expect(pretPour(m, m.phases[0], cat)).toBe(true);
+    expect(delivrerArf(m, m.phases[0], rce, '1')).toBe(m);
+  });
+
+  it('garde le deuxième destinataire dans le résumé après une première ARF', () => {
+    const m = recevoirTout({ ...exercice(), debut: 1 });
+    const partiel = delivrerArf(m, m.phases[0], rce, '1');
+    expect(prochaine(partiel).titre).toMatch(/Délivrer/);
+    expect(prochaine(partiel).aide).toContain(cat.nom);
+    expect(prochaine(partiel).aide).not.toContain(rce.nom);
+    expect(delivrerArf(partiel, m.phases[0], rce, '2')).toBe(partiel);
+  });
+
   it('repère une limite vide', () => {
     expect(limiteVide({ voie: '1', pkDebut: 56, pkFin: 55.5, genres: ['AVIC'] })).toBe(true);
     expect(limiteVide({ voie: '1', pkDebut: 55, pkFin: 56, genres: ['AVIC'] })).toBe(false);

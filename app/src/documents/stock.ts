@@ -6,31 +6,34 @@
  * chantier y partage des documents, ou en envoie un dans le dossier d'un agent du chantier.
  */
 import { useEffect, useSyncExternalStore } from 'react';
+import { exigerProprietaire, proprietaireActuel, proprietaireDe } from '../access/proprietaire';
+import { acquitter, enAttente, retenir, type EnAttente } from './attente';
 import { estDemo, loadAccess } from '../access/gate';
 import { demoDocs, fichierDemo } from '../demo/documents';
 import { loadPref, savePref } from '../lib/me';
 import { magasin } from '../lib/magasin';
 import { reduirePhoto } from '../lib/photos';
 import { SB_KEY, SB_URL } from '../lib/server';
-import { aGarder, alertes, jourLocal, lireChantier, lireDoc, texteAlertes, type Categorie, type CategoriePerso, type ChantierDocs, type DocAgent, type TypeFichier } from './documents';
+import { aGarder, alertes, jourLocal, lireChantier, lireDoc, texteAlertes, type Categorie, type CategoriePerso, type ChantierDocs, type DocAgent, type Formation, type TypeFichier } from './documents';
 
 const CACHE = 'asp-documents-v1';
 const SUIVIS = 'asp-docs-suivis';
-const LUS_EN_ATTENTE = 'asp-docs-lus-attente';
-const SIGNES_EN_ATTENTE = 'asp-docs-signes-attente';
+const cle = (k: string, auteur = proprietaireActuel()) => k + ':' + exigerProprietaire(auteur);
 
 interface Liste {
   chantiers: ChantierDocs[];
   perso: DocAgent[];
   /** Dernière lecture sur le serveur (ms), ou null. */
   lu: number | null;
-  /** Code d'accès de cette copie : un autre agent sur le même téléphone ne voit pas le dossier du précédent. */
-  code?: string;
+  auteur?: string;
 }
 const VIDE: Liste = { chantiers: [], perso: [], lu: null };
 function copie(): Liste {
-  const l = loadPref<Liste>(CACHE, VIDE);
-  return l.code && l.code === loadAccess()?.code ? l : VIDE;
+  const auteur = proprietaireActuel();
+  if (!auteur) return VIDE;
+  const l = loadPref<Liste>(cle(CACHE, auteur), { ...VIDE, auteur });
+  // Normaliser les champs de la fiche sans réintroduire l'ancienne copie commune.
+  return l.auteur === auteur ? { ...l, ...lireListe(l) } : { ...VIDE, auteur };
 }
 export interface EtatDocs extends Liste {
   erreur: string | null;
@@ -43,14 +46,22 @@ const etat = magasin<EtatDocs>(() => ({ ...copie(), erreur: null, chargement: fa
 export const useDocuments = () => useSyncExternalStore(etat.abonner, etat.get);
 const maj = (p: Partial<EtatDocs>) => etat.set({ ...etat.get(), ...p });
 
-const suivis = magasin<string[]>(() => loadPref<string[]>(SUIVIS, []));
+const lireSuivis = () => proprietaireActuel() ? loadPref<string[]>(cle(SUIVIS), []) : [];
+const suivis = magasin<string[]>(lireSuivis);
+
+export function changerDossierAgent() {
+  suivis.set(lireSuivis());
+  etat.set({ ...copie(), erreur: null, chargement: false, gardes: [] });
+  void rafraichirDocuments();
+}
+
 export const useSuivis = () => useSyncExternalStore(suivis.abonner, suivis.get);
 export const suit = (id: string) => suivis.get().includes(id);
 /** Suivre un chantier : ses documents sont gardés sur le téléphone et ses nouveautés signalées. */
 export function suivre(id: string, oui: boolean) {
   const l = suivis.get().filter((x) => x !== id);
   if (oui) l.push(id);
-  savePref(SUIVIS, l);
+  savePref(cle(SUIVIS), l);
   suivis.set(l);
   void synchroniserFichiers();
 }
@@ -80,113 +91,109 @@ async function fonction<T>(corps: Record<string, unknown>, delai = 30_000): Prom
   return (await res.json()) as T;
 }
 
-function lireListe(r: { chantiers?: unknown; perso?: unknown }): Omit<Liste, 'lu'> {
+function lireListe(r: { chantiers?: unknown; perso?: unknown }): Omit<Liste, 'lu' | 'auteur'> {
   const chantiers = (Array.isArray(r.chantiers) ? r.chantiers : []).map(lireChantier).filter((c): c is ChantierDocs => !!c);
   const perso = (Array.isArray(r.perso) ? r.perso : []).map(lireDoc).filter((d): d is DocAgent => !!d);
   return { chantiers, perso };
 }
 
-let enVol: Promise<void> | null = null;
-/** Relit la liste (une lecture à la fois), envoie les « J'ai lu » en attente, puis met à jour les fichiers gardés. */
+const lecturesEnCours = new Map<string, Promise<void>>();
+
+/** Un rafraîchissement tardif ne peut pas remplacer les documents d'une autre session. */
 export function rafraichirDocuments(): Promise<void> {
-  const code = loadAccess()?.code;
-  if (!code || (!estDemo() && !navigator.onLine)) return Promise.resolve();
-  enVol ??= (async () => {
+  const acces = loadAccess();
+  const auteur = proprietaireDe(acces);
+  if (!acces || !auteur || (!acces.demo && !navigator.onLine)) return Promise.resolve();
+  const enCours = lecturesEnCours.get(auteur);
+  if (enCours) return enCours;
+  const ici = () => proprietaireActuel() === auteur;
+  const lecture = (async () => {
     maj({ chargement: true });
     try {
-      await envoyerLusEnAttente(code);
-      await envoyerSignesEnAttente(code);
-      const r = await rpc<{ ok: boolean; raison?: string; chantiers?: unknown; perso?: unknown }>('asp_docs', { p_code: code });
+      await envoyerAttente(auteur);
+      if (!ici()) return;
+      const r = await rpc<{ ok: boolean; raison?: string; chantiers?: unknown; perso?: unknown }>('asp_docs', { p_code: acces.code });
+      if (!ici()) return;
       if (!r.ok) {
         maj({ erreur: r.raison === 'acces' ? 'Code d’accès refusé : documents non mis à jour.' : 'Documents : mise à jour impossible.' });
         return;
       }
-      const l: Liste = { ...lireListe(r), lu: Date.now(), code };
-      // Un « J'ai lu » ou une signature pas encore partis restent affichés.
-      const attente = loadPref<Record<string, string>>(LUS_EN_ATTENTE, {});
-      const signes = loadPref<Record<string, { t: string }>>(SIGNES_EN_ATTENTE, {});
+      const l: Liste = { ...lireListe(r), lu: Date.now(), auteur };
+      const attente = enAttente(auteur);
       const garde = (d: DocAgent): DocAgent => ({
         ...d,
-        lu_le: d.lu_le ?? attente[d.id] ?? (d.chantier_id ? signes[d.id]?.t : undefined) ?? null,
-        signe_le: d.signe_le ?? signes[d.id]?.t ?? null,
+        lu_le: d.lu_le ?? attente['lu:' + d.id]?.t ?? (d.chantier_id ? attente['signature:' + d.id]?.t : undefined) ?? null,
+        signe_le: d.signe_le ?? attente['signature:' + d.id]?.t ?? null,
       });
       for (const c of l.chantiers) c.documents = c.documents.map(garde);
       l.perso = l.perso.map(garde);
-      savePref(CACHE, l);
+      savePref(cle(CACHE, auteur), l);
       maj({ ...l, erreur: null });
     } catch {
-      maj({ erreur: 'Documents : pas de réseau, voici la copie du téléphone.' });
+      if (ici()) maj({ erreur: 'Documents : pas de réseau, voici la copie du téléphone.' });
     } finally {
-      maj({ chargement: false });
+      if (ici()) maj({ chargement: false });
     }
-    await synchroniserFichiers();
-  })().finally(() => {
-    enVol = null;
-  });
-  return enVol;
+    if (ici()) await synchroniserFichiers();
+  })().finally(() => lecturesEnCours.delete(auteur));
+  lecturesEnCours.set(auteur, lecture);
+  return lecture;
 }
 
-/* ---------- « J'ai lu » ---------- */
+/* ---------- Lectures et signatures ---------- */
 
-function majDoc(id: string, f: (d: DocAgent) => DocAgent) {
+function majDoc(auteur: string, id: string, f: (d: DocAgent) => DocAgent) {
   const e = etat.get();
+  if (auteur !== proprietaireActuel() || e.auteur !== auteur) return;
   const chantiers = e.chantiers.map((c) => ({ ...c, documents: c.documents.map((d) => (d.id === id ? f(d) : d)) }));
   const perso = e.perso.map((d) => (d.id === id ? f(d) : d));
-  savePref(CACHE, { chantiers, perso, lu: e.lu, code: e.code });
+  savePref(cle(CACHE, auteur), { chantiers, perso, lu: e.lu, auteur });
   maj({ chantiers, perso });
 }
 
-/** Marque un document de chantier comme lu ; sans réseau, l'envoi attend la prochaine mise à jour. */
-export async function marquerLu(doc: DocAgent): Promise<void> {
-  const code = loadAccess()?.code;
-  if (!code || doc.lu_le) return;
-  const t = new Date().toISOString();
-  majDoc(doc.id, (d) => ({ ...d, lu_le: t }));
-  const attente = { ...loadPref<Record<string, string>>(LUS_EN_ATTENTE, {}), [doc.id]: t };
-  savePref(LUS_EN_ATTENTE, attente);
-  await envoyerLusEnAttente(code).catch(() => undefined);
-}
+const envois = new Map<string, Promise<void>>();
 
-async function envoyerLusEnAttente(code: string) {
-  const attente = loadPref<Record<string, string>>(LUS_EN_ATTENTE, {});
-  for (const id of Object.keys(attente)) {
-    const r = await rpc<{ ok: boolean; raison?: string; lu_le?: string }>('asp_doc_lu', { p_code: code, p_doc: id });
-    // Envoyé, ou refusé pour de bon (document retiré) : on ne le garde plus en attente.
-    if (r.ok || r.raison === 'document') {
-      const reste = loadPref<Record<string, string>>(LUS_EN_ATTENTE, {});
-      delete reste[id];
-      savePref(LUS_EN_ATTENTE, reste);
-      if (r.ok && r.lu_le) majDoc(id, (d) => ({ ...d, lu_le: r.lu_le! }));
-    }
+async function transmettre(auteur: string, x: EnAttente) {
+  const acces = loadAccess();
+  if (!acces || proprietaireDe(acces) !== auteur || (!acces.demo && !navigator.onLine)) return;
+  const nom = x.png === undefined ? 'asp_doc_lu' : 'asp_doc_signer';
+  const r = await rpc<{ ok: boolean; raison?: string; signe_le?: string; lu_le?: string }>(
+    acces.demo ? nom : nom + '_v2',
+    { p_code: acces.code, p_proprietaire: auteur, p_doc: x.id, p_signature: x.png },
+  );
+  if (r.ok) {
+    acquitter(auteur, x);
+    majDoc(auteur, x.id, (d) => ({ ...d, signe_le: r.signe_le ?? d.signe_le, lu_le: r.lu_le ?? d.lu_le }));
+  } else if (r.raison === 'signature' || r.raison === 'document') {
+    acquitter(auteur, x);
+    majDoc(auteur, x.id, (d) => ({ ...d, signe_le: x.png ? null : d.signe_le, lu_le: d.lu_le === x.t ? null : d.lu_le }));
+    if (proprietaireActuel() === auteur) maj({ erreur: 'Envoi refusé. Vérifie le document avant de recommencer.' });
   }
 }
 
-/* ---------- Signatures ---------- */
-
-/** Signe un document « à signer » (la signature vaut lecture) ; sans réseau, l'envoi attend la prochaine mise à jour. */
-export async function signer(doc: DocAgent, png: string): Promise<void> {
-  const code = loadAccess()?.code;
-  if (!code || doc.signe_le) return;
-  const t = new Date().toISOString();
-  majDoc(doc.id, (d) => ({ ...d, signe_le: t, lu_le: d.chantier_id ? (d.lu_le ?? t) : d.lu_le }));
-  savePref(SIGNES_EN_ATTENTE, { ...loadPref<Record<string, { png: string; t: string }>>(SIGNES_EN_ATTENTE, {}), [doc.id]: { png, t } });
-  await envoyerSignesEnAttente(code).catch(() => undefined);
-  // Relue : le responsable voit aussitôt sa propre signature dans le suivi.
-  void rafraichirDocuments();
+async function envoyerAttente(auteur: string) {
+  for (const [k, x] of Object.entries(enAttente(auteur))) {
+    if (auteur !== proprietaireActuel()) return;
+    if (enAttente(auteur)[k]?.t !== x.t) continue;
+    const id = auteur + ':' + k;
+    const p = envois.get(id) ?? transmettre(auteur, x).finally(() => envois.delete(id));
+    envois.set(id, p);
+    await p;
+  }
 }
 
-async function envoyerSignesEnAttente(code: string) {
-  const attente = loadPref<Record<string, { png: string; t: string }>>(SIGNES_EN_ATTENTE, {});
-  for (const [id, x] of Object.entries(attente)) {
-    const r = await rpc<{ ok: boolean; raison?: string; signe_le?: string }>('asp_doc_signer', { p_code: code, p_doc: id, p_signature: x.png });
-    // Envoyée, ou refusée pour de bon (document retiré, signature illisible) : on ne la garde plus en attente.
-    if (r.ok || r.raison === 'document' || r.raison === 'signature') {
-      const reste = loadPref<Record<string, unknown>>(SIGNES_EN_ATTENTE, {});
-      delete reste[id];
-      savePref(SIGNES_EN_ATTENTE, reste);
-      if (r.ok && r.signe_le) majDoc(id, (d) => ({ ...d, signe_le: r.signe_le! }));
-    }
-  }
+/** Accusé local uniquement. La confirmation distante passe par la relecture du serveur. */
+export function noterDocument(doc: DocAgent, attendu: string | null, png?: string) {
+  const auteur = exigerProprietaire(attendu);
+  if (etat.get().auteur !== auteur) throw new Error('Rouvre tes documents avec ton code.');
+  const t = new Date().toISOString();
+  retenir(auteur, { id: doc.id, t, png });
+  majDoc(auteur, doc.id, (d) => ({ ...d, signe_le: png ? t : d.signe_le, lu_le: d.chantier_id ? (d.lu_le ?? t) : d.lu_le }));
+  if (!estDemo() && !navigator.onLine) return t;
+  void envoyerAttente(auteur).then(() => {
+    if (auteur === proprietaireActuel()) void rafraichirDocuments();
+  }).catch(() => undefined);
+  return t;
 }
 
 /* ---------- Fichiers gardés sur le téléphone (IndexedDB) ---------- */
@@ -203,7 +210,7 @@ const STORE = 'f';
 
 function ouvrir(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB, 1);
+    const req = indexedDB.open(cle(DB), 1);
     req.onupgradeneeded = () => req.result.createObjectStore(STORE, { keyPath: 'id' });
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
@@ -239,15 +246,21 @@ async function telecharger(doc: DocAgent): Promise<ArrayBuffer> {
 }
 
 async function garder(doc: DocAgent, octets: ArrayBuffer) {
+  const auteur = proprietaireActuel();
   await requete('readwrite', (s) => s.put({ id: doc.id, octets, type: doc.type, nom: doc.nom_fichier, t: Date.now() } satisfies Fichier));
+  if (auteur !== proprietaireActuel()) return;
   maj({ gardes: [...new Set([...etat.get().gardes, doc.id])] });
 }
 
 /** Le fichier d'un document : celui du téléphone, sinon téléchargé (et gardé). */
 export async function obtenirFichier(doc: DocAgent): Promise<File> {
+  const auteur = proprietaireActuel();
   const f = await fichierLocal(doc.id);
+  exigerProprietaire(auteur);
   const octets = f?.octets ?? (await telecharger(doc));
+  exigerProprietaire(auteur);
   if (!f) await garder(doc, octets).catch(() => undefined);
+  exigerProprietaire(auteur);
   return new File([octets], doc.nom_fichier, { type: doc.type });
 }
 
@@ -256,17 +269,25 @@ let synchro: Promise<void> | null = null;
 export function synchroniserFichiers(): Promise<void> {
   synchro ??= (async () => {
     const e = etat.get();
+    if (!e.auteur || e.auteur !== proprietaireActuel()) return;
     const voulus = aGarder(e.chantiers, e.perso, suivis.get());
     const ids = new Set(voulus.map((d) => d.id));
     const locaux = new Set((await idsLocaux()).map(String));
-    for (const id of locaux) if (!ids.has(id)) await requete('readwrite', (s) => s.delete(id)).catch(() => undefined);
+    for (const id of locaux) {
+      if (e.auteur !== proprietaireActuel()) return;
+      if (!ids.has(id)) await requete('readwrite', (s) => s.delete(id)).catch(() => undefined);
+    }
+    if (e.auteur !== proprietaireActuel()) return;
     const presents = voulus.filter((d) => locaux.has(d.id)).map((d) => d.id);
     maj({ gardes: presents });
     if (!estDemo() && !navigator.onLine) return;
     for (const d of voulus) {
       if (locaux.has(d.id)) continue;
       try {
-        await garder(d, await telecharger(d));
+        if (e.auteur !== proprietaireActuel()) return;
+        const octets = await telecharger(d);
+        if (e.auteur !== proprietaireActuel()) return;
+        await garder(d, octets);
       } catch {
         // Réseau coupé ou fichier retiré : on réessaiera à la prochaine mise à jour.
       }
@@ -345,7 +366,7 @@ export async function deposer(x: Depot): Promise<void> {
 
 export interface Partage {
   chantier: string;
-  /** Dans le dossier de cet agent du chantier (habilitation, accès aux emprises…), sinon dans le sac du chantier. */
+  /** Dans le dossier de cet agent du chantier (habilitation, accès aux emprises…), sinon dans la fiche du chantier. */
   agent?: string;
   /** Nouvelle version de ce document (retiré une fois la nouvelle enregistrée). */
   remplace?: string;
@@ -408,6 +429,31 @@ export async function retirerPartage(doc: DocAgent): Promise<void> {
   await rafraichirDocuments();
 }
 
+/* ---------- Formations nécessaires (responsable du chantier) ---------- */
+
+async function changerFormation(nom: string, corps: Record<string, unknown>): Promise<void> {
+  const code = loadAccess()?.code;
+  if (!code) throw new Error('Code d’accès manquant.');
+  if (!estDemo() && !navigator.onLine) throw new Error('Pas de réseau : réessaie quand le téléphone capte.');
+  const r = await rpc<{ ok: boolean; raison?: string }>(nom, { p_code: code, ...corps });
+  if (!r.ok) {
+    const raisons: Record<string, string> = {
+      ...raisonPartage,
+      trop: 'Trop de formations : retires-en une d’abord.',
+      formation: 'Cette formation a déjà été retirée.',
+    };
+    throw new Error(raisons[r.raison ?? ''] ?? 'Le serveur a refusé la modification.');
+  }
+  await rafraichirDocuments();
+}
+
+/** Le responsable ajoute une formation nécessaire à la fiche de son chantier, ou la corrige (avec son id). */
+export const poserFormation = (chantier: string, x: { id?: string; nom: string; detail: string }) =>
+  changerFormation('asp_doc_formation_poser', { p_chantier: chantier, p_formation: x.id ?? null, p_nom: x.nom.trim(), p_detail: x.detail.trim() });
+
+/** Le responsable retire une formation de la fiche de son chantier. */
+export const retirerFormation = (f: Formation) => changerFormation('asp_doc_formation_retirer', { p_formation: f.id });
+
 /** L'agent retire un document qu'il a déposé lui-même. */
 export async function retirerPerso(doc: DocAgent): Promise<void> {
   const code = loadAccess()?.code;
@@ -416,22 +462,23 @@ export async function retirerPerso(doc: DocAgent): Promise<void> {
   if (!r.ok) throw new Error('Retrait refusé : seuls les documents que tu as ajoutés peuvent être retirés ici.');
   const e = etat.get();
   const perso = e.perso.filter((d) => d.id !== doc.id);
-  savePref(CACHE, { chantiers: e.chantiers, perso, lu: e.lu, code: e.code });
+  if (!e.auteur || e.auteur !== proprietaireActuel()) return;
+  savePref(cle(CACHE), { chantiers: e.chantiers, perso, lu: e.lu, auteur: e.auteur });
   maj({ perso });
   await synchroniserFichiers();
 }
 
 /** À la sortie de la démo (ou d'un code) : plus rien des documents sur le téléphone. */
 export function oublierDocuments() {
-  for (const k of [CACHE, SUIVIS, LUS_EN_ATTENTE, SIGNES_EN_ATTENTE]) {
+  for (const k of [CACHE, SUIVIS, 'asp-docs-attente-v2']) {
     try {
-      localStorage.removeItem(k);
+      localStorage.removeItem(cle(k));
     } catch {
       /* stockage indisponible */
     }
   }
   try {
-    indexedDB.deleteDatabase(DB);
+    indexedDB.deleteDatabase(cle(DB));
   } catch {
     /* IndexedDB indisponible */
   }

@@ -1,0 +1,13 @@
+# Revue des règles et des libellés
+
+Revue documentaire du 21 décembre 2026. Les supports de formation consultés permettent de vérifier certaines formulations. Le référent habilité doit confirmer la version applicable à chaque activité, les consignes locales et les cas limites avant tout usage terrain.
+
+| Écran | Contrôle effectué | Validation restant à obtenir |
+| --- | --- | --- |
+| Calcul ASP | Le livret Annonceur/ASP ETFS_ANN_AM_001, indice 2, § 6.5 et 6.6, distingue le seuil strict de 160 km/h et fournit un exemple à 160 km/h pour 20 s donnant 890 m. Le calcul et les tests reprennent cet exemple. Le support TES M ASP, version 1.3, p. 8, confirme le délai minimal de 10 s au-delà de 160 km/h. | Confirmer la table de référence complète et les hypothèses relatives au dégagement, à l’outillage et aux particularités locales. |
+| Vitesses supérieures à 200 km/h | Le § 13 du même livret restreint l’extension à 220 km/h aux TGV et matériels assimilés. Le formulaire le signale et la tuile automatique ne propose plus de valeur dans cette plage. | L’application ne détermine pas le matériel roulant. Faire valider les conditions applicables et le traitement des cas inconnus. Le calcul exclut les LGV. |
+| Pose d’un DSh | Livret AP-LAM/AP-S9 FERO_MCS_AM_002, version 03, p. 45 du PDF. Le sens de circulation compte pour les 30 m en aval du signal. Le calcul de proximité est sans sens, il appelle une vérification manuelle. L’absence de résultat ne vaut jamais autorisation. | Le rayon de recherche de 3 km autour des PN est un choix logiciel. Il ne détermine pas la zone d’annonce. Vérifier la fiche de travail, le schéma de ligne et les consignes applicables. |
+| GPS | Une erreur ou une mesure vieille d’au moins huit secondes suspendent le direct de l’accueil. Les contrôles distinguent le manque de données de l’absence d’alerte dans les données disponibles. | Huit secondes est un choix d’affichage de l’application. Tester sur appareils réels, y compris au retour d’arrière-plan. |
+| RSO | Revue de cohérence logicielle des voies, de la nature des attestations, des intersections et des destinataires. Le libellé « À valider » précède l’enregistrement de la délivrance. | Référentiel RSO et ISF applicable non fournis. Confirmer sigles, limites manquantes ou égales, cas caténaire, séquence par RCE, restitution et libellés avec un référent RSO. |
+
+Pour tracer la validation, consigner le nom et la fonction du relecteur, la date, la référence et l’indice des documents applicables, le commit examiné et les réserves levées ou maintenues. Aucune validation métier n’est enregistrée ici.

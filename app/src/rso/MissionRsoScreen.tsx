@@ -41,7 +41,7 @@ import {
   limitesArf,
   limiteVide,
   MESURE,
-  mesuresPour,
+  bilanArf,
   missionRsoParId,
   nomPhase,
   nomRce,
@@ -50,7 +50,6 @@ import {
   numerosUtilises,
   peutRendre,
   pkTexte,
-  pretPour,
   prochaine,
   recevoirAttestation,
   RENDRE,
@@ -243,7 +242,8 @@ export function MissionRsoScreen(p: { id: string; hidden?: boolean; ctx: Ctx }) 
                 const arfs = m.arfs.filter((a) => a.phase === ph.id && a.rce === r.id);
                 const actuelle = arfs.find((a) => a.restituee === null);
                 const derniere = arfs.at(-1);
-                const pret = pretPour(m, ph, r);
+                const { blocage } = bilanArf(m, ph, r);
+                const pret = !blocage;
                 if (actuelle)
                   return (
                     <Ligne
@@ -263,18 +263,9 @@ export function MissionRsoScreen(p: { id: string; hidden?: boolean; ctx: Ctx }) 
                     icon={pret ? 'go' : 'clock'}
                     badgeClass={pret ? 'brand' : ''}
                     title={`${derniere ? 'Nouvelle ARF' : 'Délivrer l’ARF'} · ${nomRce(r)}`}
-                    sub={
-                      derniere?.restituee
-                        ? `ARF restituée à ${h(derniere.restituee)}`
-                        : pret
-                          ? 'Toutes les attestations sont reçues'
-                          : `Manque : ${mesuresPour(ph, r)
-                              .filter((x) => !attestationDe(m, x.id))
-                              .map((x) => `${x.genre} V${x.voie}`)
-                              .join(', ')}`
-                    }
-                    end={pret && !m.fin ? 'prête' : '—'}
-                    endClass={pret ? 'ok' : ''}
+                    sub={blocage ?? (derniere?.restituee ? `ARF restituée à ${h(derniere.restituee)}` : 'Toutes les attestations sont reçues')}
+                    end={pret && !m.fin ? 'À valider' : '—'}
+                    endClass={pret ? 'todo' : ''}
                     onClick={pret && !m.fin ? () => setFeuille({ k: 'arf', phase: ph.id, rce: r.id }) : undefined}
                   />
                 );
@@ -476,7 +467,9 @@ export function MissionRsoScreen(p: { id: string; hidden?: boolean; ctx: Ctx }) 
           onClose={fermer}
           onSave={(numero) => {
             const precedentes = m.arfs.filter((a) => a.rce === arfAFaire.rce!.id && a.restituee === null && a.phase !== arfAFaire.phase!.id);
-            save(delivrerArf(m, arfAFaire.phase!, arfAFaire.rce!, numero));
+            const suivante = delivrerArf(m, arfAFaire.phase!, arfAFaire.rce!, numero);
+            if (suivante === m) return p.ctx.onToast('ARF non enregistrée. Vérifie la phase et les attestations.');
+            save(suivante);
             fermer();
             p.ctx.onToast(precedentes.length ? 'ARF délivrée. Obtiens maintenant la cessation de l’ARF précédente.' : 'ARF délivrée.');
           }}
@@ -655,8 +648,7 @@ function FeuilleAttestation(p: {
 function FeuilleArf(p: { m: MissionRso; phase: Phase; rce: Rce; onClose: () => void; onSave: (numero: string) => void }) {
   const [numero, setNumero] = useState('');
   const now = useHorloge();
-  const limites = limitesArf(p.m, p.phase, p.rce);
-  const vide = limites.some(limiteVide);
+  const { limites, blocage } = bilanArf(p.m, p.phase, p.rce);
   const precedente = p.m.arfs.find((a) => a.rce === p.rce.id && a.restituee === null && a.phase !== p.phase.id);
   return (
     <Feuille title={`ARF · ${nomRce(p.rce)}`} onClose={p.onClose}>
@@ -666,11 +658,12 @@ function FeuilleArf(p: { m: MissionRso; phase: Phase; rce: Rce; onClose: () => v
       </p>
       <span className="ds-label">Limites à porter (PK les plus restrictifs)</span>
       <Limites limites={limites} />
+      {blocage && <p role="alert" className="ds-hint error">{blocage}</p>}
       {precedente && <p className="ds-hint">Une ARF est encore en cours pour ce RCE : délivre la nouvelle, puis obtiens la cessation de la précédente.</p>}
       <div className="ds-fields" style={{ marginTop: 14 }}>
         <Champ label="N° de l’ARF" value={numero} onChange={setNumero} />
       </div>
-      <button className="ds-btn primary big wide" disabled={vide} onClick={() => p.onSave(numero)}>
+      <button className="ds-btn primary big wide" disabled={!!blocage} onClick={() => p.onSave(numero)}>
         <Icon name="check" size={22} />
         Délivrée par écrit à {heure(now)}
       </button>

@@ -8,7 +8,7 @@ const jour = (k: number) => {
 };
 const PDF = readFileSync('e2e/fixtures/document-test.pdf');
 
-test('administrateur : sac à documents d’un chantier, qui a lu, ajout et nouvelle version, dossier personnel d’un agent', async ({ page }) => {
+test('administrateur : fiche d’un chantier, formations, qui a lu, ajout et nouvelle version, dossier personnel d’un agent', async ({ page }) => {
   page.on('dialog', (d) => void d.accept());
   const now = Math.floor(Date.now() / 1000);
   const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
@@ -72,6 +72,8 @@ test('administrateur : sac à documents d’un chantier, qui a lu, ajout et nouv
   };
   await page.route('**/rest/v1/asp_doc_chantiers**', ligneTable('chantiers', chantiers));
   await page.route('**/rest/v1/asp_documents**', ligneTable('docs', documents));
+  const formations: Record<string, unknown>[] = [{ id: 'f1', entreprise_id: 'e1', chantier_id: 'ch1', nom: 'SECUFER', detail: 'Tous les agents', modifie_par: email }];
+  await page.route('**/rest/v1/asp_doc_formations**', ligneTable('formations', formations));
   await page.route('**/rest/v1/asp_doc_lectures**', (r) => r.fulfill({ json: lectures }));
   await page.route('**/rest/v1/asp_doc_signatures**', (r) => r.fulfill({ json: signatures }));
   await page.route('**/rest/v1/asp_doc_membres**', async (r) => {
@@ -111,9 +113,23 @@ test('administrateur : sac à documents d’un chantier, qui a lu, ajout et nouv
   const ppsps = alertes.getByRole('button', { name: /PPSPS Entreprise Test \(RVB Test · Lieusaint – Melun\) : périmé depuis le .*, dépose la nouvelle version/ });
   await ppsps.click();
 
-  // Le sac du chantier s'ouvre : qui a lu l'ISF, qui ne l'a pas lue.
+  // La fiche du chantier s'ouvre : qui a lu l'ISF, qui ne l'a pas lue.
   const sac = page.getByRole('dialog', { name: 'RVB Test · Lieusaint – Melun' });
   await expect(sac).toContainText('Ligne 830 000 · Entre Lieusaint et Melun');
+  // Les formations nécessaires, et qui consulte la fiche.
+  await expect(sac).toContainText('montrée à tous les agents de l’entreprise');
+  await sac.getByRole('button', { name: 'Ajouter une formation' }).click();
+  const form = page.getByRole('dialog', { name: 'Ajouter une formation' });
+  await form.getByLabel('Formation', { exact: true }).fill('TES M');
+  await form.getByLabel('Précision (facultatif)').fill('Annonceurs');
+  await form.getByRole('button', { name: 'Ajouter à la fiche' }).click();
+  await expect(page.locator('.adm-msg')).toContainText('Formation « TES M » ajoutée.');
+  expect(envois.at(-1)).toMatchObject({ table: 'formations', methode: 'POST', corps: { entreprise_id: 'e1', chantier_id: 'ch1', nom: 'TES M', detail: 'Annonceurs', modifie_par: email } });
+  await expect(sac.getByRole('list', { name: 'Formations de RVB Test · Lieusaint – Melun' }).getByRole('listitem')).toHaveCount(2);
+  await shot(page, '85a-admin-fiche');
+  await sac.getByRole('checkbox', { name: 'Réserver la fiche aux agents inscrits' }).check();
+  await expect(sac).toContainText('montrée aux agents inscrits seulement');
+  expect(envois.at(-1)).toMatchObject({ table: 'chantiers', methode: 'PATCH', corps: { consultation: 'inscrits', id: 'ch1' } });
   const isf = sac.getByRole('button', { name: /^ISF n° 1 · Activité voie/ });
   await expect(isf).toContainText('Lu par 1 sur 2');
   // Les agents du chantier : Paul responsable, Léa inscrite.
@@ -185,29 +201,29 @@ test('administrateur : sac à documents d’un chantier, qui a lu, ajout et nouv
   await aj.getByLabel(/^Fichier/).setInputFiles('e2e/fixtures/document-test.pdf');
   await shot(page, '86-admin-ajout-doc');
   await aj.getByRole('button', { name: 'Déposer le document' }).click();
-  await expect(page.locator('.adm-msg')).toContainText('« CSF du chantier » déposé dans le sac.');
+  await expect(page.locator('.adm-msg')).toContainText('« CSF du chantier » déposé dans la fiche.');
   await expect(sac.getByRole('heading', { name: 'CSF', exact: true })).toBeVisible();
   expect(envois.filter((e) => e.table === 'docs' && e.methode === 'POST').at(-1)!.corps).toMatchObject({ categorie: 'csf', a_signer: true });
   await sac.getByRole('button', { name: 'Fermer' }).first().click();
 
-  // La liste des sacs, et un nouveau sac.
-  await expect(page.getByRole('list', { name: 'Sacs à documents des chantiers' })).toContainText('4 documents · 2 agents dont 2 responsables · 1 périmé');
-  await page.getByRole('button', { name: 'Nouveau sac à documents' }).click();
-  const ns = page.getByRole('dialog', { name: 'Nouveau sac à documents' });
+  // La liste des fiches, et une nouvelle fiche.
+  await expect(page.getByRole('list', { name: 'Fiches des chantiers' })).toContainText('2 formations · 4 documents · 2 agents dont 2 responsables · 1 périmé');
+  await page.getByRole('button', { name: 'Nouvelle fiche chantier' }).click();
+  const ns = page.getByRole('dialog', { name: 'Nouvelle fiche chantier' });
   await ns.getByLabel('Nom du chantier').fill('Suite rapide Test');
   await ns.getByLabel('Ligne (facultatif)').fill('752 000');
   await ns.getByLabel('Début').fill(jour(10));
   await ns.getByLabel('Fin').fill(jour(5));
-  await ns.getByRole('button', { name: 'Créer le sac' }).click();
+  await ns.getByRole('button', { name: 'Créer la fiche' }).click();
   await expect(ns.getByRole('alert')).toHaveText('La fin du chantier est avant son début.');
   await ns.getByLabel('Fin').fill(jour(40));
-  await ns.getByRole('button', { name: 'Créer le sac' }).click();
-  await expect(page.locator('.adm-msg')).toContainText('Sac « Suite rapide Test » créé');
+  await ns.getByRole('button', { name: 'Créer la fiche' }).click();
+  await expect(page.locator('.adm-msg')).toContainText('Fiche « Suite rapide Test » créée');
   expect(envois.find((e) => e.table === 'chantiers' && e.methode === 'POST')!.corps).toMatchObject({ entreprise_id: 'e1', nom: 'Suite rapide Test', ligne: '752000', cree_par: email });
   const nouveau = page.getByRole('dialog', { name: 'Suite rapide Test' });
-  await expect(nouveau).toContainText('Le sac est vide');
+  await expect(nouveau).toContainText('Aucun document');
   // Personne n'y est inscrit : on inscrit tout le monde d'un coup.
-  await expect(nouveau).toContainText('Aucun agent inscrit : personne ne voit ce sac.');
+  await expect(nouveau).toContainText('Aucun agent inscrit.');
   await nouveau.getByRole('button', { name: 'Inscrire tous (2)' }).click();
   await expect(page.locator('.adm-msg')).toContainText('2 agents inscrits au chantier.');
   expect(envois.find((e) => e.table === 'membres' && e.methode === 'POST')!.corps.lignes).toEqual([

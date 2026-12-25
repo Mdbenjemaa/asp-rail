@@ -7,7 +7,7 @@ import type { Activite } from '../partage/session';
 import { sb } from './client';
 import { dateLocale, echeanceDe, fmtDate, retourEnRetard, texteEcheance, type Materiel } from '../materiel/materiel';
 import { NOM_MOTIF, titreDate, type Motif } from '../equipes/equipes';
-import { alertesDocuments, toutesLignes, type DocChantierAdmin, type DocumentAdmin, type MembreAdmin } from './docs';
+import { alertesDocuments, toutesLignes, type DocChantierAdmin, type DocumentAdmin, type FormationAdmin, type MembreAdmin } from './docs';
 
 export interface Code {
   id: string;
@@ -111,15 +111,17 @@ export interface DonneesAdmin {
   presences: PresenceAdmin[];
   journal: JournalAdmin[];
   partages: PartageAdmin[];
-  /** Sacs à documents des chantiers, et documents en place (chantiers et dossiers des agents). */
+  /** Fiches des chantiers, et documents en place (chantiers et dossiers des agents). */
   docChantiers: DocChantierAdmin[];
   documents: DocumentAdmin[];
   /** Agents et responsables de chaque chantier. */
   docMembres: MembreAdmin[];
+  /** Formations nécessaires de chaque chantier. */
+  docFormations: FormationAdmin[];
   lu: number;
 }
 
-export const VIDE: DonneesAdmin = { codes: [], materiel: [], eqJournal: [], appareils: [], sessions: [], presences: [], journal: [], partages: [], docChantiers: [], documents: [], docMembres: [], lu: 0 };
+export const VIDE: DonneesAdmin = { codes: [], materiel: [], eqJournal: [], appareils: [], sessions: [], presences: [], journal: [], partages: [], docChantiers: [], documents: [], docMembres: [], docFormations: [], lu: 0 };
 
 /** Tout ce que montre l'espace administrateur pour une entreprise. Lève une erreur si les codes sont illisibles. */
 export async function chargerDonnees(entreprise: string): Promise<DonneesAdmin> {
@@ -132,6 +134,7 @@ export async function chargerDonnees(entreprise: string): Promise<DonneesAdmin> 
       () => [] as DocumentAdmin[],
     ),
     toutesLignes<MembreAdmin>((de, a) => s.from('asp_doc_membres').select('*').eq('entreprise_id', entreprise).range(de, a)).catch(() => [] as MembreAdmin[]),
+    toutesLignes<FormationAdmin>((de, a) => s.from('asp_doc_formations').select('*').eq('entreprise_id', entreprise).order('cree_le').range(de, a)).catch(() => [] as FormationAdmin[]),
   ]);
   const [c, a, se, mat, eqj] = await Promise.all([
     s.from('asp_codes').select('*').eq('entreprise_id', entreprise).order('cree_le', { ascending: false }),
@@ -154,7 +157,7 @@ export async function chargerDonnees(entreprise: string): Promise<DonneesAdmin> 
         s.from('asp_partages').select('id, session_id, activite, nom, entreprise, maj, donnees').in('session_id', sid).order('maj', { ascending: false }),
       ])
     : [vide, vide, vide];
-  const [dc, documents, docMembres] = await docs;
+  const [dc, documents, docMembres, docFormations] = await docs;
   return {
     codes,
     materiel: mat.error ? [] : ((mat.data ?? []) as unknown as MaterielAdmin[]),
@@ -167,6 +170,7 @@ export async function chargerDonnees(entreprise: string): Promise<DonneesAdmin> 
     docChantiers: dc.error ? [] : ((dc.data ?? []) as DocChantierAdmin[]),
     documents,
     docMembres,
+    docFormations,
     lu: Date.now(),
   };
 }
@@ -252,7 +256,7 @@ export interface Alerte {
   materiel?: string;
   /** Changement d'équipe : le jour à ouvrir (AAAA-MM-JJ). */
   equipe?: string;
-  /** Document de chantier : le sac à ouvrir. */
+  /** Document de chantier : la fiche à ouvrir. */
   docChantier?: string;
 }
 

@@ -50,7 +50,8 @@ export function OuJeSuis({ p, actif }: { p: Poste; actif: boolean }) {
   if (!p.ligne || p.pk === null) return null;
   let texte = 'Recherche de ta position…';
   let cls = '';
-  if (etat === 'erreur') texte = 'Position indisponible : autorise la localisation pour savoir si tu es à ton poste.';
+  if (etat === 'erreur') texte = 'Position GPS indisponible. Distance au poste inconnue.';
+  else if (etat === 'donnees') texte = 'Données de ligne indisponibles. Distance au poste inconnue.';
   else if (etat === 'loin') texte = 'Tu es loin des voies : rapproche-toi de ton poste.';
   else if (pos && pos.code !== p.ligne) {
     texte = `Tu es sur la ligne ${fmtLine(pos.code)}, pas sur celle de ton poste (${fmtLine(p.ligne)}).`;

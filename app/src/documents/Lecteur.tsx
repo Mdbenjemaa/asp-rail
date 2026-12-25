@@ -9,7 +9,8 @@ import { PadSignature } from '../asp/ExportPdf';
 import { envoyerFichier } from '../asp/partage';
 import { Icon } from '../components/parts';
 import { texteLu, texteSigne, validite, type DocAgent } from './documents';
-import { marquerLu, obtenirFichier, signer } from './stock';
+import { proprietaireActuel } from '../access/proprietaire';
+import { noterDocument, obtenirFichier } from './stock';
 
 type PdfDoc = { numPages: number; getPage: (n: number) => Promise<PdfPage> };
 type PdfPage = {
@@ -109,7 +110,7 @@ export function Lecteur(p: {
   texteRetirer?: string;
   /** Espace administrateur : le fichier vient de l'espace de stockage, et pas de « J'ai lu ». */
   charger?: (d: DocAgent) => Promise<File>;
-  /** Le document d'un autre agent (vu par le responsable) : ni « J'ai lu » ni signature. */
+  /** Le document d'un autre agent (vu par le responsable) : ni « J'ai lu » ni signature. Comme `doc.consultation`. */
   consultation?: boolean;
   /** En bas, avant les boutons : le suivi et les actions du responsable. */
   pied?: ReactNode;
@@ -123,12 +124,13 @@ export function Lecteur(p: {
   const [erreur, setErreur] = useState<string | null>(null);
   const [total, setTotal] = useState(0);
   const [grand, setGrand] = useState(false);
+  const [auteur] = useState(proprietaireActuel);
   const [lu, setLu] = useState(doc.lu_le);
   const [signe, setSigne] = useState(doc.signe_le);
   const [signature, setSignature] = useState<'ferme' | 'ouvert'>('ferme');
   const [compris, setCompris] = useState(false);
   const [png, setPng] = useState<string | null>(null);
-  const moi = !charger && !p.consultation;
+  const moi = !charger && !p.consultation && !doc.consultation;
   const v = validite(doc.valide_au, aujourdhui());
 
   useEffect(() => {
@@ -181,19 +183,18 @@ export function Lecteur(p: {
     const r = await envoyerFichier(fichier, doc.titre);
     if (r === 'telecharge') p.onToast('Document enregistré dans les téléchargements.');
   };
-  const jaiLu = () => {
-    const t = new Date().toISOString();
-    setLu(t);
-    void marquerLu(doc);
-    p.onToast('Lecture notée. Ton entreprise voit que tu as lu ce document.');
-  };
-  const jeSigne = () => {
-    if (!png || !compris) return;
-    const t = new Date().toISOString();
-    setSigne(t);
-    setSignature('ferme');
-    void signer(doc, png);
-    p.onToast('Signature enregistrée. Ton entreprise voit que tu as signé ce document.');
+  const noter = (dessin?: string) => {
+    try {
+      const t = noterDocument(doc, auteur, dessin);
+      if (dessin) {
+        setSigne(t);
+        setSignature('ferme');
+      }
+      if (doc.chantier_id) setLu(t);
+      p.onToast((dessin ? 'Signature enregistrée' : 'Lecture notée') + ' sur ce téléphone. Réception à confirmer.');
+    } catch {
+      p.onToast('Enregistrement impossible. Vérifie ton code et l’espace disponible sur le téléphone.');
+    }
   };
 
   return (
@@ -242,7 +243,7 @@ export function Lecteur(p: {
                 J’ai lu et compris ce document
               </label>
               <PadSignature onChange={setPng} label="Ta signature" />
-              <button className="ds-btn primary wide" onClick={jeSigne} disabled={!png || !compris}>
+              <button className="ds-btn primary wide" onClick={() => png && compris && noter(png)} disabled={!png || !compris}>
                 <Icon name="check" size={20} /> Je signe
               </button>
             </div>
@@ -259,7 +260,7 @@ export function Lecteur(p: {
               <Icon name="check" size={16} /> {texteLu(lu)}
             </small>
           ) : (
-            <button className="ds-btn primary wide" onClick={jaiLu} disabled={etat !== 'pret'}>
+            <button className="ds-btn primary wide" onClick={() => noter()} disabled={etat !== 'pret'}>
               <Icon name="check" size={20} /> J’ai lu ce document
             </button>
           ))}

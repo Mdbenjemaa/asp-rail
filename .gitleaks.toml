@@ -1,0 +1,20 @@
+title = "ASP Rail - détection des secrets"
+
+[extend]
+useDefault = true
+
+# Une clé Supabase publiable est destinée au navigateur, à la différence
+# d'une clé sb_secret_ ou service_role. Ne pas ignorer les fichiers entiers.
+[[rules]]
+id = "generic-api-key"
+
+[[rules.allowlists]]
+description = "Uniquement le format des clés publiques Supabase"
+regexTarget = "secret"
+regexes = ['''^sb_publishable_[A-Za-z0-9_-]+$''']
+
+[[rules]]
+id = "supabase-secret-key"
+description = "Clé secrète Supabase"
+regex = '''\bsb_secret_[A-Za-z0-9_-]{20,}\b'''
+keywords = ["sb_secret_"]

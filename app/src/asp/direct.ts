@@ -5,7 +5,7 @@
  */
 import { useEffect, useState } from 'react';
 import { loadCell, loadLine, loadManifest, type Manifest } from '../lib/data';
-import { follow, type Fix } from '../lib/gps';
+import { follow, SILENCE_GPS_MS, type Fix } from '../lib/gps';
 import { cellsAround, matchInCells, pickFollowLine, searchRadius } from '../lib/locate';
 import { signalProche, type SignalProche } from '../lam/mission';
 import { pnsProches, type PnProche } from '../pn/mission';
@@ -25,6 +25,8 @@ export interface Direct {
   recale: boolean;
   /** Vitesse de la ligne à cet endroit, d'après les données ouvertes (km/h). */
   vmax: number | null;
+  /** Une fiche absente ne permet pas de conclure à l’absence de PN ou de signal. */
+  ficheDisponible: boolean;
   /** PN de la ligne le plus proche. */
   pn: PnProche | null;
   /** Signal (carré, sémaphore, manœuvre) le plus proche. */
@@ -35,7 +37,7 @@ export interface Direct {
 }
 
 /** arret : GPS pas encore autorisé (il faut toucher) · recherche · ok · loin : aucune ligne à moins de 300 m · erreur. */
-export type EtatDirect = 'arret' | 'recherche' | 'ok' | 'loin' | 'erreur';
+export type EtatDirect = 'arret' | 'recherche' | 'ok' | 'loin' | 'erreur' | 'donnees';
 
 /** Une ligne à plus de 300 m : on ne la donne pas comme « ta » ligne. */
 const ECART_MAX = 300;
@@ -46,7 +48,8 @@ async function rattacher(fix: Fix, m: Manifest, prefer: string | null): Promise<
   const cells = (await Promise.all(cellsAround(fix.lonlat, radius, m.cellsPerDegree).map((k) => loadCell(k, known)))).filter((c) => c !== null);
   const best = pickFollowLine(matchInCells(cells, fix.lonlat, radius).lines, prefer, fix.accuracy);
   if (!best || best.dist > ECART_MAX) return null;
-  const doc = await loadLine(best.code).catch(() => null);
+  const fiche = await loadLine(best.code).catch(() => null);
+  const doc = fiche?.code === best.code && Array.isArray(fiche.points) ? fiche : null;
   const nom = m.lines[best.code]?.n ?? null;
   const vmax = doc ? vmaxEntre(doc, best.pk, best.pk) : null;
   return {
@@ -57,6 +60,7 @@ async function rattacher(fix: Fix, m: Manifest, prefer: string | null): Promise<
     precision: fix.accuracy,
     recale: !!best.recale,
     vmax,
+    ficheDisponible: doc !== null,
     pn: doc ? (pnsProches(doc.points, best.pk, 1)[0] ?? null) : null,
     signal: doc ? signalProche(doc.points, best.pk) : null,
     lgv: estLgv(nom, vmax),
@@ -74,8 +78,7 @@ async function autorise(): Promise<boolean> {
 }
 
 export function usePositionDirecte(actif: boolean): { etat: EtatDirect; pos: Direct | null } {
-  const [etat, setEtat] = useState<EtatDirect>('arret');
-  const [pos, setPos] = useState<Direct | null>(null);
+  const [direct, setDirect] = useState<{ etat: EtatDirect; pos: Direct | null }>({ etat: 'arret', pos: null });
   const [visible, setVisible] = useState(() => typeof document === 'undefined' || document.visibilityState === 'visible');
 
   useEffect(() => {
@@ -89,29 +92,42 @@ export function usePositionDirecte(actif: boolean): { etat: EtatDirect; pos: Dir
     let stop: (() => void) | null = null;
     let fini = false;
     let ligne: string | null = null;
-    void autorise().then(async (ok) => {
+    let expiration: ReturnType<typeof setTimeout> | undefined;
+    let generation = 0;
+    const effacer = (etat: EtatDirect) => {
+      clearTimeout(expiration);
+      ligne = null;
+      setDirect({ etat, pos: null });
+    };
+    const panne = () => {
+      if (fini) return;
+      // Écarte aussi le rattachement en vol et les anciennes mesures encore en attente.
+      generation++;
+      effacer('erreur');
+    };
+    void autorise().then((ok) => {
       if (fini || !ok) return;
-      setEtat((e) => (e === 'ok' ? e : 'recherche'));
-      const m = await loadManifest().catch(() => null);
-      if (fini || !m) return;
-      const file = cadence<Fix>((fix) =>
-        rattacher(fix, m, ligne).then((r) => {
-          if (fini) return;
-          if (!r) {
-            setEtat('loin');
-            return;
-          }
+      effacer('recherche');
+      const file = cadence<{ fix: Fix; session: number }>(async ({ fix, session }) => {
+        if (fini || session !== generation) return;
+        try {
+          const m = await loadManifest();
+          if (fini || session !== generation) return;
+          const r = await rattacher(fix, m, ligne);
+          if (fini || session !== generation) return;
+          const t = Math.min(fix.time, fix.received);
+          const reste = t + SILENCE_GPS_MS - Date.now();
+          if (reste <= 0) return effacer('erreur');
+          if (!r) return effacer('loin');
           ligne = r.code;
-          setPos({ ...r, t: fix.received });
-          setEtat('ok');
-        }),
-      );
-      const arretGps = follow(
-        (fix) => file.pousser(fix),
-        () => {
-          if (!fini) setEtat((e) => (e === 'ok' ? e : 'erreur'));
-        },
-      );
+          clearTimeout(expiration);
+          expiration = setTimeout(() => effacer('erreur'), reste);
+          setDirect({ etat: 'ok', pos: { ...r, t } });
+        } catch {
+          if (!fini && session === generation) effacer('donnees');
+        }
+      });
+      const arretGps = follow((fix) => file.pousser({ fix, session: generation }), panne);
       stop = () => {
         arretGps();
         file.arreter();
@@ -120,8 +136,9 @@ export function usePositionDirecte(actif: boolean): { etat: EtatDirect; pos: Dir
     return () => {
       fini = true;
       stop?.();
+      effacer('arret');
     };
   }, [actif, visible]);
 
-  return { etat, pos };
+  return direct;
 }
