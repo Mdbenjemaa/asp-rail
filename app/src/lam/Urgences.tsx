@@ -30,6 +30,7 @@ export function Urgences(p: { ctx: Ctx; missionId?: string; onglet?: boolean; hi
           Mesures S2B, puis appelle le CCh.
         </span>
       </div>
+      <p className="ux-tab-note">Sélectionne la fiche correspondant à ta situation pour afficher le détail.</p>
       <Section title="Urgences">
         {fiches
           .filter((f) => f.genre === 'urgence')
@@ -101,7 +102,7 @@ export function Urgences(p: { ctx: Ctx; missionId?: string; onglet?: boolean; hi
         </header>
         {fiche ? (
           <>
-            <button className="ds-btn text" style={{ marginBottom: 8 }} onClick={() => ouvrir(null)}>
+            <button className="ds-btn text ux-retour-fiche" style={{ marginBottom: 8 }} onClick={() => ouvrir(null)}>
               ← Toutes les fiches
             </button>
             {detail}

@@ -35,7 +35,7 @@ export function BottomNav({
     id === 'calcul' ? [id, ...TROISIEME[activite]] : [id, label, ic],
   );
   return (
-    <nav className="ds-nav" aria-label="Navigation principale" style={{ gridTemplateColumns: `repeat(${onglets.length}, minmax(min-content, 1fr))` }}>
+    <nav className="ds-nav" aria-label="Navigation principale" data-activite={activite} style={{ gridTemplateColumns: onglets.map(([id]) => id === 'calcul' && activite === 'pn' ? 'minmax(0, 1.25fr)' : 'minmax(0, 1fr)').join(' ') }}>
       {onglets.map(([id, label, ic]) => (
         <button key={id} className="ds-nav-btn" aria-current={tab === id ? 'page' : undefined} onClick={() => onTab(id)}>
           <span className="ds-nav-ico">
