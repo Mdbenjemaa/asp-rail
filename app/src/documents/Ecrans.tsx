@@ -25,6 +25,7 @@ import {
   aSigner,
   CATEGORIES_CHANTIER,
   CATEGORIES_PERSO,
+  etatChantier,
   FORMATIONS_PROPOSEES,
   parCategorie,
   texteAlertes,
@@ -43,6 +44,7 @@ import {
   type MembreChantier,
 } from './documents';
 import { Lecteur } from './Lecteur';
+import { PhotosChantier } from './Photos';
 import {
   deposer,
   partager,
@@ -252,7 +254,9 @@ export function FichesMaterielEcran({ ctx, hidden }: { ctx: Ctx; hidden?: boolea
 }
 
 /** La fiche d'un chantier : formations nécessaires et documents. */
-export function ChantierDocsEcran({ ctx, id, hidden }: { ctx: Ctx; id: string; hidden?: boolean }) {
+export function ChantierDocsEcran({ ctx, id: premier, hidden }: { ctx: Ctx; id: string; hidden?: boolean }) {
+  // « Précédent » et « Suivant » changent de fiche sans empiler les écrans.
+  const [id, setId] = useState(premier);
   const e = useDocumentsVivants();
   const suivis = useSuivis();
   const [ouvert, setOuvert] = useState<DocAgent | null>(null);
@@ -288,13 +292,88 @@ export function ChantierDocsEcran({ ctx, id, hidden }: { ctx: Ctx; id: string; h
     }
   };
   const membreOuvert = c.membres.find((m) => m.id === membre) ?? null;
+  const ordre = [...e.chantiers.filter((x) => x.inscrit), ...e.chantiers.filter((x) => !x.inscrit)];
+  const rang = ordre.findIndex((x) => x.id === c.id);
+  const etat = etatChantier(c, aujourdhui());
+  // En bas de l'écran : ce qu'il y a à faire en premier.
+  const prochain = c.documents.find(aSigner) ?? c.documents.find(aLire);
   return (
-    <Ecran label={`Documents · ${c.nom}`} title={c.nom} onBack={ctx.back} hidden={hidden}>
-      <p className="ds-hint doc-intro">
-        {[c.ligne ? `Ligne ${fmtLine(c.ligne)}` : null, c.lieu, textePeriode(c)].filter(Boolean).join(' · ') || 'Fiche du chantier'}
-        {aSignerN ? ` · ${pluriel(aSignerN, 'document')} à signer` : ''}
-        {!c.inscrit ? '' : aLireN ? ` · ${pluriel(aLireN, 'document')} à lire` : aSignerN || !c.documents.length ? '' : ' · tout est lu'}
-        <br />
+    <Ecran
+      key={c.id}
+      label={`Documents · ${c.nom}`}
+      title="Fiche chantier"
+      onBack={ctx.back}
+      hidden={hidden}
+      actions={
+        c.responsable ? (
+          <button className="ds-btn primary wide" onClick={() => setPartage({})}>
+            <Icon name="plus" size={20} /> Partager un document
+          </button>
+        ) : prochain ? (
+          <button className="ds-btn primary wide" onClick={() => setOuvert(prochain)}>
+            {prochain.a_signer ? `Lire et signer (${aSignerN})` : `Lire les documents (${aLireN})`}
+          </button>
+        ) : undefined
+      }
+    >
+      <PhotosChantier c={c} onOuvrir={setOuvert} onToast={ctx.onToast} />
+      <h2 className="fc-titre">{c.nom}</h2>
+      <ul className="fc-infos">
+        {textePeriode(c) && (
+          <li>
+            <Icon name="calendar" size={20} /> {textePeriode(c)}
+          </li>
+        )}
+        {(c.ligne || c.lieu) && (
+          <li>
+            <Icon name="map" size={20} /> {[c.ligne ? `Ligne ${fmtLine(c.ligne)}` : null, c.lieu].filter(Boolean).join(' · ')}
+          </li>
+        )}
+        {c.responsables.length > 0 && (
+          <li>
+            <Icon name="people" size={20} /> {c.responsables.length > 1 ? 'Responsables' : 'Responsable'} : {c.responsables.join(', ')}
+          </li>
+        )}
+      </ul>
+      {ordre.length > 1 && (
+        <nav className="fc-nav" aria-label="Autres fiches">
+          <button className="ds-btn text" disabled={rang <= 0} onClick={() => setId(ordre[rang - 1].id)}>
+            <Icon name="back" size={18} /> Précédent
+          </button>
+          <button className="ds-btn text" disabled={rang >= ordre.length - 1} onClick={() => setId(ordre[rang + 1].id)}>
+            Suivant <Icon name="right" size={18} />
+          </button>
+        </nav>
+      )}
+      <section className="fc-carte" aria-label="État du chantier">
+        {etat && (
+          <div className={`fc-carte-tete ${etat.pastille === 'Dernière semaine' || etat.pastille === 'Terminé' ? 'fin' : ''}`}>
+            <span>
+              {etat.avant}
+              <b>{etat.valeur}</b>
+            </span>
+            <span>
+              {etat.quand}
+              <b>{etat.jour}</b>
+            </span>
+          </div>
+        )}
+        <div className="fc-carte-corps">
+          <span>
+            <b>{c.formations.length}</b> {c.formations.length > 1 ? 'formations' : 'formation'}
+          </span>
+          <span>
+            <b>{c.documents.length}</b> {c.documents.length > 1 ? 'documents' : 'document'}
+          </span>
+          {etat && <i>{etat.pastille}</i>}
+        </div>
+        {c.inscrit && c.documents.length > 0 && (
+          <p>
+            {[aSignerN ? `${pluriel(aSignerN, 'document')} à signer` : null, aLireN ? `${pluriel(aLireN, 'document')} à lire` : null].filter(Boolean).join(' · ') || 'Tout est lu et signé.'}
+          </p>
+        )}
+      </section>
+      <p className="ds-hint">
         {c.responsable
           ? 'Tu es responsable : tu mets cette fiche à jour.'
           : `${c.inscrit ? '' : 'Tu consultes cette fiche sans être inscrit au chantier. '}${
@@ -315,11 +394,6 @@ export function ChantierDocsEcran({ ctx, id, hidden }: { ctx: Ctx; id: string; h
       <h2 className="ds-section-title">
         <span>Documents ({c.documents.length})</span>
       </h2>
-      {c.responsable && (
-        <button className="ds-btn primary wide" onClick={() => setPartage({})}>
-          <Icon name="plus" size={20} /> Partager un document
-        </button>
-      )}
       <div className="ds-list doc-suivre">
         <Interrupteur
           checked={suivi}
@@ -369,7 +443,7 @@ export function ChantierDocsEcran({ ctx, id, hidden }: { ctx: Ctx; id: string; h
           onClose={() => setOuvert(null)}
           onToast={ctx.onToast}
           pied={
-            c.responsable ? (
+            c.responsable && ouvert.categorie !== 'photo' ? (
               <SuiviResponsable
                 d={ouvert}
                 membres={c.membres}
@@ -587,7 +661,8 @@ function SuiviResponsable({ d, membres, onVersion }: { d: DocAgent; membres: Mem
 /** Le responsable partage un document dans le chantier, ou l'envoie dans le dossier d'un agent du chantier. */
 function FormPartage(p: { titre: string; chantier: ChantierDocs; agent?: MembreChantier; remplace?: DocAgent; onClose: () => void; onToast: (t: string) => void }) {
   const perso = !!p.agent;
-  const cats = perso ? CATEGORIES_PERSO : CATEGORIES_CHANTIER;
+  // Les photos s'ajoutent en haut de la fiche.
+  const cats = perso ? CATEGORIES_PERSO : CATEGORIES_CHANTIER.filter((c) => c.id !== 'photo');
   const [categorie, setCategorie] = useState<Categorie>(p.remplace?.categorie ?? (perso ? 'habilitation' : 'autre'));
   const [titre, setTitre] = useState(p.remplace?.titre ?? '');
   const [reference, setReference] = useState('');

@@ -114,6 +114,7 @@ function FormDocument(p: {
   const [fichier, setFichier] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const photo = categorie === 'photo';
   const aide = cats.find((c) => c.id === categorie)?.aide;
   const choisir = (f: File | null) => {
     setErr(f && !typeFichier(f) ? 'Seuls les PDF et les photos (JPEG, PNG) sont acceptés.' : null);
@@ -128,9 +129,10 @@ function FormDocument(p: {
         onSubmit={(e) => {
           e.preventDefault();
           if (!fichier || !titre.trim()) return;
+          if (photo && typeFichier(fichier) === 'application/pdf') return setErr('Choisis une photo (JPEG ou PNG), pas un PDF.');
           setBusy(true);
           setErr(null);
-          p.onValider({ categorie, titre, reference, valide_au: fin, a_signer: aSigner, fichier })
+          p.onValider({ categorie, titre, reference, valide_au: fin, a_signer: aSigner && !photo, fichier })
             .then(p.onClose)
             .catch((x: unknown) => setErr(x instanceof Error ? x.message : 'Document non enregistré.'))
             .finally(() => setBusy(false));
@@ -173,10 +175,12 @@ function FormDocument(p: {
         <input id="adm-doc-fin" className="asp-input" type="date" value={fin} onChange={(e) => setFin(e.target.value)} />
         <small className="muted">{p.perso ? 'Un mois avant, l’agent et toi êtes prévenus.' : 'Une fois la date passée, le document est signalé périmé.'}</small>
         <label className="adm-coche">
-          <input type="checkbox" checked={aSigner} onChange={(e) => setASigner(e.target.checked)} /> À faire signer
+          <input type="checkbox" checked={aSigner && !photo} disabled={photo} onChange={(e) => setASigner(e.target.checked)} /> À faire signer
         </label>
         <small className="muted">
-          {aSigner
+          {photo
+            ? 'Une photo se regarde en haut de la fiche : rien à lire ni à signer.'
+            : aSigner
             ? p.perso
               ? 'L’agent le lit sur son téléphone puis signe au doigt.'
               : 'Chaque agent du chantier le lit puis signe au doigt (accueil sécurité…).'
@@ -252,7 +256,7 @@ export function DocumentsChantiers(p: Props) {
       ) : (
         <div className="ds-list" role="list" aria-label="Fiches des chantiers">
           {liste.map((c) => {
-            const docs = d.documents.filter((x) => x.chantier_id === c.id);
+            const docs = d.documents.filter((x) => x.chantier_id === c.id && x.categorie !== 'photo');
             const inscrits = d.docMembres.filter((m) => m.chantier_id === c.id);
             const resp = inscrits.filter((m) => m.responsable).length;
             const formations = d.docFormations.filter((x) => x.chantier_id === c.id).length;
@@ -546,7 +550,7 @@ function FicheChantier(p: {
                             .join(' · ')}
                         </small>
                       </span>
-                      <Pastille t={teinte}>{x.a_signer ? (sg ? texteSignataires(sg) : '…') : l ? texteLecteurs(l) : '…'}</Pastille>
+                      {x.categorie !== 'photo' && <Pastille t={teinte}>{x.a_signer ? (sg ? texteSignataires(sg) : '…') : l ? texteLecteurs(l) : '…'}</Pastille>}
                     </button>
                     {ouvert && (
                       <div className="adm-doc-detail">
@@ -582,7 +586,7 @@ function FicheChantier(p: {
                             {sg.pasSigne.length ? <p className="adm-pas-lu">{sg.pasSigne.map((y) => y.nom).join(', ')}</p> : <p className="adm-vide">Tout le monde l’a signé.</p>}
                           </>
                         )}
-                        {l && !sg && (
+                        {l && !sg && x.categorie !== 'photo' && (
                           <>
                             <h4>Ont lu ({l.lu.length})</h4>
                             {l.lu.length ? (

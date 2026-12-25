@@ -89,6 +89,8 @@ function donnees(now: number) {
         d({ id: 'demo-ppsps', chantier_id: c1, categorie: 'ppsps', titre: 'PPSPS · Entreprise Démo', taille: 820_000 }, now, 25),
         d({ id: 'demo-pdp', chantier_id: c1, categorie: 'pdp', titre: 'Plan de prévention' }, now, 25),
         d({ id: 'demo-acces', chantier_id: c1, categorie: 'acces', titre: 'Livret des accès', reference: 'Version de novembre' }, now, 20),
+        d({ id: 'demo-photo-1', chantier_id: c1, categorie: 'photo', titre: 'Voie 1, côté Melun', nom_fichier: 'photo-1.png', type: 'image/png', par_responsable: true, ajoute_par: 'Agent démo' }, now, 1),
+        d({ id: 'demo-photo-2', chantier_id: c1, categorie: 'photo', titre: 'Accès du chantier', nom_fichier: 'photo-2.png', type: 'image/png' }, now, 3),
         d({ id: 'demo-situation', chantier_id: c1, categorie: 'plan', titre: 'Situation géographique', nom_fichier: 'situation.png', type: 'image/png', taille: 95_000 }, now, 20),
       ]
         .filter((x) => !retires.has(x.id))

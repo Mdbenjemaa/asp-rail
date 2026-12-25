@@ -234,7 +234,7 @@ gardé en empreinte SHA-256 seulement) ; droits par entreprise sur toutes les ta
 ## Fiches chantier
 
 Une **fiche par chantier** (onglet « Documents » de l'appli ; « Chantiers » › « Fiches chantier » de l'espace
-administrateur) : les **formations nécessaires** et les **documents** du chantier. L'administrateur et les responsables
+administrateur) : photos, état du chantier, **formations nécessaires** et **documents**. L'administrateur et les responsables
 qu'il désigne la mettent à jour ; tous les agents de l'entreprise la consultent, sauf si l'administrateur la réserve aux
 agents inscrits. Seuls les inscrits confirment « J'ai lu » et signent. Les dossiers personnels restent privés.
 

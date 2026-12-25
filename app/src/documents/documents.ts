@@ -6,7 +6,7 @@
  * Ici : les types et les règles (fonctions pures, testées).
  */
 
-export type CategorieChantier = 'isf' | 'csf' | 'ppsps' | 'pdp' | 'acces' | 'plan' | 'autre';
+export type CategorieChantier = 'isf' | 'csf' | 'ppsps' | 'pdp' | 'acces' | 'plan' | 'photo' | 'autre';
 export type CategoriePerso = 'habilitation' | 'emprise' | 'autre';
 export type Categorie = CategorieChantier | CategoriePerso;
 export type TypeFichier = 'application/pdf' | 'image/jpeg' | 'image/png';
@@ -19,6 +19,7 @@ export const CATEGORIES_CHANTIER: { id: CategorieChantier; nom: string; aide: st
   { id: 'pdp', nom: 'Plan de prévention', aide: 'Risques et mesures entre entreprises' },
   { id: 'acces', nom: 'Livret des accès', aide: 'Accès, cheminements, points de rendez-vous' },
   { id: 'plan', nom: 'Plans et situation', aide: 'Plans, schémas, situation géographique' },
+  { id: 'photo', nom: 'Photos du chantier', aide: 'Montrées en haut de la fiche ; rien à lire ni à signer' },
   { id: 'autre', nom: 'Autres documents', aide: 'Tout autre document utile au chantier' },
 ];
 
@@ -99,6 +100,8 @@ export interface ChantierDocs {
   /** Noms des responsables du chantier. */
   responsables: string[];
   formations: Formation[];
+  /** Photos du chantier, les plus récentes d'abord : à part des documents (rien à lire ni à signer). */
+  photos: DocAgent[];
   documents: DocAgent[];
   /** Les agents du chantier (seulement pour son responsable). */
   membres: MembreChantier[];
@@ -222,6 +225,31 @@ export function textePeriode(c: Pick<ChantierDocs, 'du' | 'au'>): string | null 
   return null;
 }
 
+export interface EtatChantier {
+  /** « Se termine dans » + « 90 jours », avec à droite « Fin du chantier » + la date. */
+  avant: string;
+  valeur: string;
+  quand: string;
+  jour: string | null;
+  pastille: 'À venir' | 'En cours' | 'Dernière semaine' | 'Terminé';
+}
+
+/** Où en est le chantier au jour `aujourdhui`, pour l'encadré de sa fiche ; null sans aucune date. */
+export function etatChantier(c: Pick<ChantierDocs, 'du' | 'au'>, aujourdhui: string): EtatChantier | null {
+  const dans = (j: string) => Math.round((jourMs(j) - jourMs(aujourdhui)) / 86_400_000);
+  const jours = (n: number) => `${n} jour${n > 1 ? 's' : ''}`;
+  if (c.du && dans(c.du) > 0) return { avant: 'Commence dans', valeur: jours(dans(c.du)), quand: 'Début du chantier', jour: dateCourte(c.du), pastille: 'À venir' };
+  if (c.au) {
+    const n = dans(c.au);
+    const fin = { quand: 'Fin du chantier', jour: dateCourte(c.au) };
+    if (n < 0) return { avant: 'Terminé depuis', valeur: jours(-n), ...fin, pastille: 'Terminé' };
+    if (n === 0) return { avant: 'Se termine', valeur: 'aujourd’hui', ...fin, pastille: 'Dernière semaine' };
+    return { avant: 'Se termine dans', valeur: jours(n), ...fin, pastille: n <= 7 ? 'Dernière semaine' : 'En cours' };
+  }
+  if (c.du) return { avant: 'En cours depuis', valeur: jours(1 - dans(c.du)), quand: 'Début du chantier', jour: dateCourte(c.du), pastille: 'En cours' };
+  return null;
+}
+
 /** Chantiers dans l'ordre de l'écran : ceux que l'agent suit d'abord. */
 export function trierChantiers(chantiers: ChantierDocs[], suivis: string[]): ChantierDocs[] {
   return [...chantiers].sort((a, b) => Number(suivis.includes(b.id)) - Number(suivis.includes(a.id)));
@@ -229,7 +257,7 @@ export function trierChantiers(chantiers: ChantierDocs[], suivis: string[]): Cha
 
 /** Les fichiers à garder sur le téléphone : documents des chantiers suivis et du dossier personnel. */
 export function aGarder(chantiers: ChantierDocs[], perso: DocAgent[], suivis: string[]): DocAgent[] {
-  return [...chantiers.filter((c) => suivis.includes(c.id)).flatMap((c) => c.documents), ...perso];
+  return [...chantiers.filter((c) => suivis.includes(c.id)).flatMap((c) => [...c.photos, ...c.documents]), ...perso];
 }
 
 /** Lecture d'un document reçu du serveur : null s'il est mal formé. */
@@ -283,6 +311,10 @@ export function lireChantier(x: unknown): ChantierDocs | null {
   );
   // Sans l'indication du serveur (copie gardée d'avant les fiches), c'est un chantier où l'agent est inscrit.
   const inscrit = c.inscrit !== false;
+  // Les photos arrivent parmi les documents (serveur), ou déjà à part (copie du téléphone).
+  const tous = [...docs(c.documents), ...docs(c.photos)];
+  const photos = tous.filter((d) => d.categorie === 'photo' && d.type !== 'application/pdf').sort((a, b) => b.cree_le.localeCompare(a.cree_le));
+  const documents = tous.filter((d) => !photos.includes(d));
   return {
     id: c.id,
     nom: c.nom,
@@ -294,7 +326,8 @@ export function lireChantier(x: unknown): ChantierDocs | null {
     inscrit,
     responsables: (Array.isArray(c.responsables) ? c.responsables : []).filter((x): x is string => typeof x === 'string'),
     formations,
-    documents: inscrit ? docs(c.documents) : docs(c.documents).map((d) => ({ ...d, consultation: true })),
+    photos: photos.map((d) => ({ ...d, consultation: true })),
+    documents: inscrit ? documents : documents.map((d) => ({ ...d, consultation: true })),
     membres,
   };
 }

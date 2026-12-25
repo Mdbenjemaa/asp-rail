@@ -84,10 +84,27 @@ test('documents (démo) : sac d’un chantier, lecture et « J’ai lu », sans 
 });
 
 test('fiche chantier (démo) : formations tenues par le responsable, fiche d’un autre chantier en consultation', async ({ page }) => {
+  page.on('dialog', (d) => void d.accept());
   await openApp(page, { home: true, general: true, storage: DEMO });
   const docs = await ongletDocuments(page);
   await docs.getByRole('button', { name: /^RVB Démo · Lieusaint – Melun/ }).click();
   const fiche = page.getByRole('dialog', { name: 'Documents · RVB Démo · Lieusaint – Melun' });
+  // En haut : photos, infos, où en est le chantier.
+  await expect(fiche.getByRole('heading', { name: 'RVB Démo · Lieusaint – Melun' })).toBeVisible();
+  await expect(fiche.getByRole('img', { name: 'Voie 1, côté Melun' })).toBeVisible();
+  await expect(fiche.getByLabel('Photo 1 sur 2')).toBeVisible();
+  const etat = fiche.getByRole('region', { name: 'État du chantier' });
+  await expect(etat).toContainText('Se termine dans90 jours');
+  await expect(etat).toContainText('En cours');
+  await shot(page, '92a-fiche-haut');
+  await fiche.getByLabel('Photo du chantier', { exact: true }).setInputFiles('e2e/fixtures/photo-vegetation.jpg');
+  await expect(page.locator('.ds-snack')).toContainText('Photo ajoutée à la fiche.');
+  await expect(fiche.getByLabel('Photo 1 sur 3')).toBeVisible();
+  await fiche.getByRole('button', { name: 'Agrandir' }).click();
+  const photo = page.getByRole('dialog', { name: 'Document : Photo du chantier' });
+  await expect(photo.getByRole('button', { name: 'J’ai lu ce document' })).toHaveCount(0);
+  await photo.getByRole('button', { name: 'Retirer du chantier' }).click();
+  await expect(fiche.getByLabel('Photo 1 sur 2')).toBeVisible();
   await expect(fiche).toContainText('Tu es responsable : tu mets cette fiche à jour.');
   await expect(fiche.getByRole('heading', { name: 'Formations nécessaires (3)' })).toBeVisible();
 
@@ -108,6 +125,11 @@ test('fiche chantier (démo) : formations tenues par le responsable, fiche d’u
   await fiche.getByRole('button', { name: /^CACES R490/ }).click();
   await modif.getByRole('button', { name: 'Retirer de la fiche' }).click();
   await expect(fiche.getByRole('heading', { name: 'Formations nécessaires (3)' })).toBeVisible();
+  // Fiche suivante, puis précédente.
+  await fiche.getByRole('button', { name: 'Suivant' }).click();
+  const nuit = page.getByRole('dialog', { name: 'Documents · Suite rapide Démo · nuit' });
+  await expect(nuit.getByRole('button', { name: 'Lire les documents (2)' })).toBeVisible();
+  await nuit.getByRole('button', { name: 'Précédent' }).click();
   await fiche.getByRole('button', { name: 'Retour' }).click();
 
   // Un chantier où je ne suis pas inscrit : je lis tout, je ne change rien, je n'ai rien à signer.

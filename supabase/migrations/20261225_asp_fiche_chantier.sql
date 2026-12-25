@@ -7,6 +7,24 @@
 alter table public.asp_doc_chantiers add column if not exists consultation text not null default 'tous'
   check (consultation in ('tous', 'inscrits'));
 
+-- Photos du chantier, en haut de sa fiche : une catégorie de plus (des images seulement, rien à signer).
+do $$
+declare k text;
+begin
+  for k in select conname from pg_constraint
+           where conrelid = 'public.asp_documents'::regclass and contype = 'c' and pg_get_constraintdef(oid) like '%ppsps%' loop
+    execute format('alter table public.asp_documents drop constraint %I', k);
+  end loop;
+end $$;
+alter table public.asp_documents
+  add constraint asp_documents_categorie_check
+    check (categorie in ('isf', 'csf', 'ppsps', 'pdp', 'acces', 'plan', 'photo', 'habilitation', 'emprise', 'autre')),
+  add constraint asp_documents_categorie_chantier_check
+    check (chantier_id is null or categorie in ('isf', 'csf', 'ppsps', 'pdp', 'acces', 'plan', 'photo', 'autre'));
+alter table public.asp_documents drop constraint if exists asp_documents_photo_check;
+alter table public.asp_documents add constraint asp_documents_photo_check
+  check (categorie <> 'photo' or (type <> 'application/pdf' and not a_signer));
+
 create table if not exists public.asp_doc_formations (
   id uuid primary key default gen_random_uuid(),
   entreprise_id uuid not null references public.asp_entreprises(id) on delete cascade,

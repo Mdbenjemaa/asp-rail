@@ -73,6 +73,23 @@ begin
   assert (public.asp_doc_formation_retirer('RESPAAAA', f) ->> 'ok')::boolean, 'le responsable retire';
 end $$;
 
+-- Photos : des images d'un chantier, jamais dans un dossier personnel.
+insert into public.asp_documents (entreprise_id, chantier_id, categorie, titre, chemin, nom_fichier, type, taille, ajoute_par)
+values ('e0000000-0000-0000-0000-000000000001', 'd0000000-0000-0000-0000-000000000001', 'photo', 'Photo', 'a/3', '3.jpg', 'image/jpeg', 1000, 'Responsable');
+do $$
+begin
+  begin
+    update public.asp_documents set type = 'application/pdf' where categorie = 'photo';
+    raise exception 'un PDF ne doit pas passer pour une photo';
+  exception when check_violation then null;
+  end;
+  begin
+    update public.asp_documents set categorie = 'photo', type = 'image/png' where code_id is not null;
+    raise exception 'pas de photo de chantier dans un dossier personnel';
+  exception when check_violation then null;
+  end;
+end $$;
+
 -- Les agents (rôle anon) ne touchent pas la table ni les fonctions internes.
 do $$
 begin
