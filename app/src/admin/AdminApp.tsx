@@ -47,7 +47,7 @@ export function AdminApp(p: { role: Role; msg: string | null; setMsg: (m: string
   const [chantierCreer, setChantierCreer] = useState(false);
   const [materielFiche, setMaterielFiche] = useState<string | null>(null);
   const [materielCreer, setMaterielCreer] = useState<string | true | null>(null);
-  /** Onglet Chantiers : les chantiers partagés, ou les sacs à documents. */
+  /** Onglet Chantiers : les chantiers partagés, ou les fiches des chantiers. */
   const [vueChantiers, setVueChantiers] = useState<'partages' | 'documents'>('partages');
   const [sacFiche, setSacFiche] = useState<string | null>(null);
   /** Onglet Agents : la liste des agents, ou les équipes d'annonce (fiches importées) d'un jour. */
@@ -174,12 +174,12 @@ export function AdminApp(p: { role: Role; msg: string | null; setMsg: (m: string
           </>
         ) : onglet === 'chantiers' ? (
           <>
-          <div className="ds-seg adm-vue" role="radiogroup" aria-label="Chantiers partagés ou documents">
+          <div className="ds-seg adm-vue" role="radiogroup" aria-label="Chantiers partagés ou fiches chantier">
             <button role="radio" aria-checked={vueChantiers === 'partages'} onClick={() => setVueChantiers('partages')}>
               Chantiers partagés
             </button>
             <button role="radio" aria-checked={vueChantiers === 'documents'} onClick={() => setVueChantiers('documents')}>
-              Documents
+              Fiches chantier
             </button>
           </div>
           {vueChantiers === 'documents' ? (
@@ -193,6 +193,7 @@ export function AdminApp(p: { role: Role; msg: string | null; setMsg: (m: string
               majChantiers={(f) => setD((x) => ({ ...x, docChantiers: f(x.docChantiers) }))}
               majDocuments={majDocuments}
               majMembres={(f) => setD((x) => ({ ...x, docMembres: f(x.docMembres) }))}
+              majFormations={(f) => setD((x) => ({ ...x, docFormations: f(x.docFormations) }))}
               fiche={sacFiche}
               setFiche={setSacFiche}
             />

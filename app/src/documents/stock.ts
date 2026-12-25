@@ -12,7 +12,7 @@ import { loadPref, savePref } from '../lib/me';
 import { magasin } from '../lib/magasin';
 import { reduirePhoto } from '../lib/photos';
 import { SB_KEY, SB_URL } from '../lib/server';
-import { aGarder, alertes, jourLocal, lireChantier, lireDoc, texteAlertes, type Categorie, type CategoriePerso, type ChantierDocs, type DocAgent, type TypeFichier } from './documents';
+import { aGarder, alertes, jourLocal, lireChantier, lireDoc, texteAlertes, type Categorie, type CategoriePerso, type ChantierDocs, type DocAgent, type Formation, type TypeFichier } from './documents';
 
 const CACHE = 'asp-documents-v1';
 const SUIVIS = 'asp-docs-suivis';
@@ -30,7 +30,8 @@ interface Liste {
 const VIDE: Liste = { chantiers: [], perso: [], lu: null };
 function copie(): Liste {
   const l = loadPref<Liste>(CACHE, VIDE);
-  return l.code && l.code === loadAccess()?.code ? l : VIDE;
+  // Relue comme une réponse du serveur : une copie d'une version d'avant n'a pas tous les champs.
+  return l.code && l.code === loadAccess()?.code ? { ...l, ...lireListe(l) } : VIDE;
 }
 export interface EtatDocs extends Liste {
   erreur: string | null;
@@ -345,7 +346,7 @@ export async function deposer(x: Depot): Promise<void> {
 
 export interface Partage {
   chantier: string;
-  /** Dans le dossier de cet agent du chantier (habilitation, accès aux emprises…), sinon dans le sac du chantier. */
+  /** Dans le dossier de cet agent du chantier (habilitation, accès aux emprises…), sinon dans la fiche du chantier. */
   agent?: string;
   /** Nouvelle version de ce document (retiré une fois la nouvelle enregistrée). */
   remplace?: string;
@@ -407,6 +408,31 @@ export async function retirerPartage(doc: DocAgent): Promise<void> {
   }
   await rafraichirDocuments();
 }
+
+/* ---------- Formations nécessaires (responsable du chantier) ---------- */
+
+async function changerFormation(nom: string, corps: Record<string, unknown>): Promise<void> {
+  const code = loadAccess()?.code;
+  if (!code) throw new Error('Code d’accès manquant.');
+  if (!estDemo() && !navigator.onLine) throw new Error('Pas de réseau : réessaie quand le téléphone capte.');
+  const r = await rpc<{ ok: boolean; raison?: string }>(nom, { p_code: code, ...corps });
+  if (!r.ok) {
+    const raisons: Record<string, string> = {
+      ...raisonPartage,
+      trop: 'Trop de formations : retires-en une d’abord.',
+      formation: 'Cette formation a déjà été retirée.',
+    };
+    throw new Error(raisons[r.raison ?? ''] ?? 'Le serveur a refusé la modification.');
+  }
+  await rafraichirDocuments();
+}
+
+/** Le responsable ajoute une formation nécessaire à la fiche de son chantier, ou la corrige (avec son id). */
+export const poserFormation = (chantier: string, x: { id?: string; nom: string; detail: string }) =>
+  changerFormation('asp_doc_formation_poser', { p_chantier: chantier, p_formation: x.id ?? null, p_nom: x.nom.trim(), p_detail: x.detail.trim() });
+
+/** Le responsable retire une formation de la fiche de son chantier. */
+export const retirerFormation = (f: Formation) => changerFormation('asp_doc_formation_retirer', { p_formation: f.id });
 
 /** L'agent retire un document qu'il a déposé lui-même. */
 export async function retirerPerso(doc: DocAgent): Promise<void> {

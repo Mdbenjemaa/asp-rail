@@ -231,6 +231,16 @@ gardé en empreinte SHA-256 seulement) ; droits par entreprise sur toutes les ta
 `asp_inviter_admin`, `asp_voir_invitation`, `asp_accepter_invitation`, et la fonction serveur `asp-invitation`
 (`supabase/functions/asp-invitation`), qui crée le compte de la personne invitée avec le mot de passe qu'elle a choisi.
 
+## Fiches chantier
+
+Une **fiche par chantier** (onglet « Documents » de l'appli ; « Chantiers » › « Fiches chantier » de l'espace
+administrateur) : photos, état du chantier, **formations nécessaires** et **documents**. L'administrateur et les responsables
+qu'il désigne la mettent à jour ; tous les agents de l'entreprise la consultent, sauf si l'administrateur la réserve aux
+agents inscrits. Seuls les inscrits confirment « J'ai lu » et signent. Les dossiers personnels restent privés.
+
+Côté serveur : `asp_doc_chantiers` (`consultation` : `tous` ou `inscrits`), `asp_doc_formations`, `asp_doc_membres`,
+`asp_documents` ; règle de lecture dans `asp_doc_consulte`. Test : `supabase/tests/fiche_chantier.test.sql`.
+
 ## Chantier partagé
 
 L'administrateur crée un **chantier partagé** (onglet « Chantiers » de l'espace administrateur : un nom, une
