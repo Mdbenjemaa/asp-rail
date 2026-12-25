@@ -145,8 +145,10 @@ function CodeScreen(p: { raison: Raison; initialCode: string; autoSubmit: boolea
   const [error, setError] = useState<string | null>(null);
   const [confidentialite, setConfidentialite] = useState(false);
   const tried = useRef(false);
+  const nbSignes = cleanCode(value).length;
 
   const submit = async (raw: string) => {
+    if (busy) return;
     const code = cleanCode(raw);
     if (code.length !== 8) {
       setError('Le code a 8 signes, par exemple ABCD-EF23.');
@@ -191,6 +193,7 @@ function CodeScreen(p: { raison: Raison; initialCode: string; autoSubmit: boolea
         <p className={`gate-sub ${p.raison !== 'premier' ? 'warn-text' : ''}`}>{message(p.raison)}</p>
         <form
           className="gate-form"
+          aria-busy={busy}
           onSubmit={(e) => {
             e.preventDefault();
             void submit(value);
@@ -203,7 +206,8 @@ function CodeScreen(p: { raison: Raison; initialCode: string; autoSubmit: boolea
             id="gate-code"
             className="gate-input"
             value={value}
-            onChange={(e) => setValue(formatCode(e.target.value))}
+            onChange={(e) => { setValue(formatCode(e.target.value)); setError(null); }}
+            disabled={busy}
             placeholder="ABCD-EF23"
             autoCapitalize="characters"
             autoCorrect="off"
@@ -212,12 +216,14 @@ function CodeScreen(p: { raison: Raison; initialCode: string; autoSubmit: boolea
             enterKeyHint="go"
             maxLength={9}
             aria-invalid={!!error}
-            aria-describedby={error ? 'gate-msg' : undefined}
+            aria-describedby={error ? 'gate-indice gate-msg' : 'gate-indice'}
           />
+          <p id="gate-indice" className="gate-indice"><span>8 lettres ou chiffres</span><strong aria-live="polite">{nbSignes}/8</strong></p>
           <button className="btn primary gate-btn" disabled={busy}>
             {busy ? 'Vérification…' : 'Entrer'}
           </button>
         </form>
+        {busy && <p className="gate-progress" role="status">Vérification du code en cours…</p>}
         {error && (
           <p id="gate-msg" className="gate-error" role="alert">
             {error}

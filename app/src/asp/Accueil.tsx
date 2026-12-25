@@ -42,6 +42,7 @@ import { RecupererMissions } from '../sauvegarde/Recuperer';
 import { MonMateriel, RappelMateriel } from '../materiel/MonMateriel';
 import { MonEquipeAnnonce } from '../equipes/MonEquipe';
 import { CadaAccueil, RappelCada } from '../cada/Cada';
+import { GuideAccueil } from './GuideAccueil';
 
 interface AccueilProps {
   ctx: Ctx;
@@ -177,7 +178,9 @@ function AccueilGeneral(p: AccueilProps) {
       {estDemo() ? <BandeauDemo /> : <RecupererMissions onToast={p.ctx.onToast} />}
       <BandeauEntreprise />
       <RappelCloture ctx={p.ctx} />
+      <GuideAccueil />
       <h2 className="ds-section-title">Choisis ta mission</h2>
+      <p className="ac-mission-hint">Ouvre ton espace du jour. Tu peux changer de mission à tout moment depuis l’accueil.</p>
       <div className="ac-missions">
         {MISSIONS.map((m) => {
           const e = enCours[m.a];
