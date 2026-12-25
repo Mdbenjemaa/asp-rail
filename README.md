@@ -33,7 +33,7 @@ des boutons** : Compact (plus de choses à l'écran), Normal, ou Grand (soleil, 
 | Dans la chaîne | En haut de l'accueil de l'Annonce : **ASP** (je prépare le chantier) ou **Dans la chaîne** (annonceur, répétiteur, sentinelle ; gardé sur le téléphone). Côté chaîne : **mon poste** (rôle et code A1, R1, S1…, ligne et PK, ce que je surveille, jusqu'où je dois voir arriver les trains, mon ASP avec « Appeler »), saisi à la main ou **pris dans la chaîne que mon ASP partage** sur le chantier partagé (PK, voies et point d'annonce viennent de lui et suivent quand il me déplace). Le GPS dit si je suis à mon poste (« Ton poste est à 218 m, vers les PK décroissants »). **Mon service** : « Je suis en place », +1 à chaque train annoncé (par point d'annonce s'il y en a plusieurs), incidents et observations, « Fin de poste », puis **compte rendu de poste en PDF** signé par l'agent et l'ASP. **Mes gestes et signaux** : fiche réflexe annonceur, répétiteur, sentinelle, et ce qui vaut pour tous (avant le poste, ce que j'annonce, si je ne peux plus assurer mon poste, arrêt d'urgence), reprise du mémo. Mon poste et ce que je dois voir sont aussi sur la carte. Côté ASP, la fiche et l'accueil montrent qui a pris chaque poste de sa chaîne et s'il est en place. |
 | Intervention | Dans la fiche (et sur l'accueil pour le chantier du jour) : un bouton pour le prochain moment, qui note l'heure d'un toucher (arrivée, dispositif en place, début et fin des travaux, dispositif levé ; chaque heure se corrige), « +1 » par voie et sens à chaque train annoncé (le dernier s'annule), incidents et observations avec l'heure. Au « Dispositif levé », le compte rendu est proposé : **PDF** (horaires et durées, trains annoncés par voie avec leurs heures, incidents et observations, plan de situation, dispositif, signatures au doigt de l'ASP et du responsable du chantier) ou par message. |
 | Carte | Une seule barre en bas (les onglets) : « Rechercher » et « Me repérer » en ronds, « Suivre le PK » au milieu. Le repérage (voir plus bas), plus la zone de travail, les points d'annonce et les agents du chantier. **Appui long sur un agent** (ASP, annonceur, répétiteur, sentinelle), puis le glisser : il reste posé sur la voie du chantier, son PK et sa distance au point d'annonce s'affichent en direct ; au relâcher, le PK est enregistré dans la fiche (avec « Annuler ») et ce qu'il doit voir, ou ce qui devient à régler, est signalé. Sans appui long (pratique sur iPhone) : toucher l'agent, « Déplacer A1 », puis toucher ou glisser sur la voie ; deux doigts pour zoomer pendant ce temps. Chaque annonceur (et sentinelle) a un trait pointillé jusqu'au point d'annonce qu'il doit voir, avec la distance (« A1 → PA V1 ▲ · 432 m », gris s'il est au-delà du point) ; en le touchant, sa fiche donne son point d'annonce, ce qu'il doit voir et le calcul (vitesse × délai = distance avant le chantier). |
-| Calcul | Distance d'annonce selon la vitesse, le dégagement et la marge, avec le tableau complet (30 à 300 km/h, 5 à 60 s). |
+| Calcul | Distance d'annonce selon la vitesse, le dégagement et la marge, avec le tableau des valeurs applicables (30 à 200 km/h, jusqu’à 220 km/h uniquement pour les TGV et matériels assimilés hors LGV, 5 à 60 s). |
 | Réviser | Une mission à la fois (bascule Annonce · Agent PN · LAM / S9, celle du jour par défaut). « Ma séance » : la progression au quiz en grand et **Réviser 5 min** (10 questions, mes erreurs d'abord, puis celles jamais vues). Trois cases avec leur barre de progression : mémo des règles du support (avec recherche, fiches lues), quiz avec explications (série de 10, par thème, « mes erreurs »), cas pratiques (les 7 exercices « Terrain et CADA » corrigés par le même moteur de calcul, ou les procédures à remettre dans l'ordre). « À savoir par cœur » : les règles essentielles en cartes à retourner. |
 
 ### Trois activités : Annonce (TES M), Agent PN (TES F), LAM / S9
@@ -231,6 +231,16 @@ gardé en empreinte SHA-256 seulement) ; droits par entreprise sur toutes les ta
 `asp_inviter_admin`, `asp_voir_invitation`, `asp_accepter_invitation`, et la fonction serveur `asp-invitation`
 (`supabase/functions/asp-invitation`), qui crée le compte de la personne invitée avec le mot de passe qu'elle a choisi.
 
+## Fiches chantier
+
+Une **fiche par chantier** (onglet « Documents » de l'appli ; « Chantiers » › « Fiches chantier » de l'espace
+administrateur) : photos, état du chantier, **formations nécessaires** et **documents**. L'administrateur et les responsables
+qu'il désigne la mettent à jour ; tous les agents de l'entreprise la consultent, sauf si l'administrateur la réserve aux
+agents inscrits. Seuls les inscrits confirment « J'ai lu » et signent. Les dossiers personnels restent privés.
+
+Côté serveur : `asp_doc_chantiers` (`consultation` : `tous` ou `inscrits`), `asp_doc_formations`, `asp_doc_membres`,
+`asp_documents` ; règle de lecture dans `asp_doc_consulte`. Test : `supabase/tests/fiche_chantier.test.sql`.
+
 ## Chantier partagé
 
 L'administrateur crée un **chantier partagé** (onglet « Chantiers » de l'espace administrateur : un nom, une
@@ -297,6 +307,24 @@ téléphone, brouillons, stockage plein), `lib/temps.ts` (heures et dates), `lib
 
 L'import d'un lien Google My Maps (« Mes accès ») passe par la fonction serveur `asp-mymaps`
 (`supabase/functions/asp-mymaps`, propre à ASP Rail) : le navigateur ne peut pas lire Google directement.
+
+### Base de données : recréer, tester, comparer
+
+```bash
+bash scripts/tester_base.sh                         # Supabase local (Docker) : migrations + tests de cloisonnement
+PROD_DB_URL='postgresql://…' bash scripts/ecart_schema.sh   # écart entre la production et le dépôt
+```
+
+`tester_base.sh` recrée la base depuis `supabase/migrations` dans un Supabase local, puis lance
+`supabase/tests/cloisonnement.test.sql` (pgTAP) : RLS partout, rien d'ouvert à `anon`, un administrateur ne voit,
+ne modifie ni ne crée rien dans une autre entreprise, un e-mail non confirmé ne donne aucun droit.
+`ecart_schema.sh` compare l'empreinte du schéma (`supabase/tests/empreinte.sql` : tables, colonnes, contraintes,
+index, fonctions et leurs droits, règles RLS, espaces de stockage) entre la production, lue en lecture seule, et la
+base recréée. **Toute modification de la base passe par une migration dans le dépôt.**
+
+Le workflow GitHub « Vérifier » (`.github/workflows/verifier.yml`) lance l'appli (lint, tests, construction, tests
+dans Chrome) et la base à chaque pull request, et chaque nuit compare la production au dépôt si le secret
+`PROD_DB_URL` est défini.
 
 ### Tests dans un navigateur
 

@@ -3,6 +3,8 @@
  */
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import App from '../App';
+import { proprietaireDe } from './proprietaire';
+import { changerDossierAgent } from '../documents/stock';
 import { PREVIEW } from '../lib/env';
 import { definirChef } from '../partage/session';
 import { installerDemo } from '../demo/demo';
@@ -21,6 +23,7 @@ const VERIF_MS = 60_000;
 /** Le code gardé, mis à jour après une vérification réussie. */
 const apresVerif = (stored: StoredAccess, r: Verification): StoredAccess => ({
   ...stored,
+  proprietaire: r.proprietaire,
   nom: r.nom ?? stored.nom,
   verifie: Date.now(),
   horsLigneH: r.horsLigneH ?? stored.horsLigneH,
@@ -37,8 +40,22 @@ export function Root() {
 
   useEffect(() => {
     const onHash = () => setAdmin(!PREVIEW && isAdminRoute(location.hash, location.search));
+    const autreOnglet = (e: StorageEvent) => {
+      if (e.key !== 'asp-acces' && e.key !== null) return;
+      try {
+        const avant = JSON.parse(e.oldValue ?? 'null');
+        const apres = loadAccess();
+        if (avant?.code !== apres?.code || proprietaireDe(avant) !== proprietaireDe(apres)) location.reload();
+      } catch {
+        location.reload();
+      }
+    };
     window.addEventListener('hashchange', onHash);
-    return () => window.removeEventListener('hashchange', onHash);
+    window.addEventListener('storage', autreOnglet);
+    return () => {
+      window.removeEventListener('hashchange', onHash);
+      window.removeEventListener('storage', autreOnglet);
+    };
   }, []);
 
   // Appli ouverte : le code est revérifié tout de suite, puis chaque minute et à chaque retour sur l'appli.
@@ -66,9 +83,13 @@ export function Root() {
       checkCode(stored.code)
         .then(
           (r) => {
-            if (cancel) return;
+            const courant = loadAccess();
+            if (cancel || courant?.code !== stored.code || courant.proprietaire !== stored.proprietaire) return;
             if (r.ok) {
-              saveAccess(apresVerif(stored, r));
+              const nouveau = apresVerif(stored, r);
+              if (stored.proprietaire && stored.proprietaire !== nouveau.proprietaire) return fermer('coupe');
+              saveAccess(nouveau);
+              if (proprietaireDe(stored) !== proprietaireDe(nouveau)) changerDossierAgent();
               retenirEntreprise(stored.code, r.entreprise);
               if (typeof r.chef === 'boolean' || r.demo) definirChef(!!(r.chef || r.demo));
             }
@@ -115,6 +136,7 @@ export function Root() {
       autoSubmit={!!linkCode || raison === 'expire'}
       onOk={(code, r) => {
         saveAccess(apresVerif({ code, nom: '', verifie: Date.now() }, r));
+        changerDossierAgent();
         retenirEntreprise(code, r.entreprise);
         // Code démo : chantier, missions et équipe fictifs, déjà sur un chantier partagé (faux serveur).
         if (r.demo) {
@@ -145,8 +167,10 @@ function CodeScreen(p: { raison: Raison; initialCode: string; autoSubmit: boolea
   const [error, setError] = useState<string | null>(null);
   const [confidentialite, setConfidentialite] = useState(false);
   const tried = useRef(false);
+  const nbSignes = cleanCode(value).length;
 
   const submit = async (raw: string) => {
+    if (busy) return;
     const code = cleanCode(raw);
     if (code.length !== 8) {
       setError('Le code a 8 signes, par exemple ABCD-EF23.');
@@ -191,6 +215,7 @@ function CodeScreen(p: { raison: Raison; initialCode: string; autoSubmit: boolea
         <p className={`gate-sub ${p.raison !== 'premier' ? 'warn-text' : ''}`}>{message(p.raison)}</p>
         <form
           className="gate-form"
+          aria-busy={busy}
           onSubmit={(e) => {
             e.preventDefault();
             void submit(value);
@@ -203,7 +228,8 @@ function CodeScreen(p: { raison: Raison; initialCode: string; autoSubmit: boolea
             id="gate-code"
             className="gate-input"
             value={value}
-            onChange={(e) => setValue(formatCode(e.target.value))}
+            onChange={(e) => { setValue(formatCode(e.target.value)); setError(null); }}
+            disabled={busy}
             placeholder="ABCD-EF23"
             autoCapitalize="characters"
             autoCorrect="off"
@@ -212,12 +238,14 @@ function CodeScreen(p: { raison: Raison; initialCode: string; autoSubmit: boolea
             enterKeyHint="go"
             maxLength={9}
             aria-invalid={!!error}
-            aria-describedby={error ? 'gate-msg' : undefined}
+            aria-describedby={error ? 'gate-indice gate-msg' : 'gate-indice'}
           />
+          <p id="gate-indice" className="gate-indice"><span>8 lettres ou chiffres</span><strong aria-live="polite">{nbSignes}/8</strong></p>
           <button className="btn primary gate-btn" disabled={busy}>
             {busy ? 'Vérification…' : 'Entrer'}
           </button>
         </form>
+        {busy && <p className="gate-progress" role="status">Vérification du code en cours…</p>}
         {error && (
           <p id="gate-msg" className="gate-error" role="alert">
             {error}

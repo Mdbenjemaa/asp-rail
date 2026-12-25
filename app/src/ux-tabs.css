@@ -1,0 +1,39 @@
+/* Navigation et onglets : confort tactile, lisibilité, retours d'état. Aucune règle métier. */
+.ds-nav-btn { min-height: 44px; min-width: 0; gap: 2px; }
+.ds-nav-ico { width: min(60px, 100%); height: 26px; flex: none; }
+.ds-nav-txt { max-width: 100%; padding: 0 2px; font-size: clamp(10px, 2.8vw, 12.5px); line-height: 1.12; white-space: normal; overflow-wrap: anywhere; text-align: center; }
+/* Le libellé PN est long : lui réserver davantage de place sans tronquer le mot. */
+.ds-nav[data-activite='pn'] .ds-nav-btn:nth-child(3) .ds-nav-txt { font-size: clamp(9px, 2.55vw, 11px); white-space: nowrap; overflow-wrap: normal; }
+.ds-nav-btn:focus-visible, .act:focus-visible { outline: 3px solid var(--link); outline-offset: -2px; border-radius: 12px; }
+.app.has-nav .action-bar:not(.live) { grid-template-columns: minmax(64px, 1fr) minmax(0, 1.75fr) minmax(64px, 1fr); gap: 8px; }
+.app.has-nav .action-bar:not(.live) .act:not(.act-main) { width: 100%; border-radius: 18px; font-size: clamp(10px, 2.9vw, 13px); padding: 4px; gap: 3px; }
+.app.has-nav .action-bar:not(.live) .act-main { width: 100%; border-radius: 22px; white-space: normal; gap: 5px; font-size: clamp(14px, 4vw, 17px); line-height: 1.1; padding: 4px; }
+.action-bar .act > span { min-width: 0; text-align: center; overflow-wrap: anywhere; }
+.action-bar .act > svg { flex: none; }
+.ux-tab-titre { color: var(--ink); font-size: calc(20px * var(--fs)); line-height: 1.2; margin: 0 0 6px; }
+.ux-tab-note { font-size: calc(14px * var(--fs)); line-height: 1.4; color: var(--muted); margin: 4px 2px 12px; overflow-wrap: anywhere; }
+.ux-calcul-rappel { font-size: calc(13px * var(--fs)); margin: 10px 0 12px; padding: 10px 12px; line-height: 1.4; color: var(--warn-ink, #92400e); background: var(--warn-bg, #fff5cc); border-radius: 12px; }
+.ux-calcul-parametres { padding: 16px; border: 1px solid var(--line); background: var(--bg); border-radius: 20px; box-shadow: var(--elev); }
+.ux-calcul-parametres .ds-section-title { margin: 16px 0 8px; }
+.ux-calcul-parametres .ds-chips.scroll { margin: 0; padding: 2px 0 4px; }
+.ux-calcul-parametres .ds-chip { min-height: 44px; }
+.ux-calcul-parametres .ds-chip:focus-visible, .asp-table-wrap:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
+.ux-doc-etat { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); }
+.ux-doc-etat > span { flex: 1 1 140px; min-width: 0; overflow-wrap: anywhere; }
+.ux-doc-etat .ds-btn.text { min-height: 44px; white-space: normal; line-height: 1.2; }
+.ux-doc-traiter { margin: 12px 0; padding: 14px; background: var(--warn-bg, #fff5cc); color: var(--warn-ink, #92400e); border: 1px solid var(--brand-line); border-radius: 16px; }
+.ux-doc-traiter h2 { display: flex; align-items: center; gap: 8px; color: inherit; }
+.ux-doc-traiter p { margin: 6px 0 0; line-height: 1.4; font-weight: 600; }
+.ux-doc-traiter .doc-alerte { margin: 6px 0 0; padding: 0; background: transparent; }
+.ux-doc-sommaire { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 12px 0; }
+.ux-doc-sommaire .ds-btn { min-width: 0; min-height: 64px; flex-direction: column; padding: 8px 4px; gap: 4px; font-size: calc(13px * var(--fs)); line-height: 1.15; white-space: normal; text-align: center; overflow-wrap: anywhere; border-radius: 14px; background: var(--bg); box-shadow: var(--elev); border: 1px solid var(--line); }
+.doc-onglet section[id] { scroll-margin-top: 12px; }
+.doc-onglet section[id]:focus-visible, .ux-doc-sommaire button:focus-visible { outline: 3px solid var(--link); outline-offset: 1px; border-radius: 14px; }
+.rv-seance .ux-tab-titre { margin-bottom: 12px; }
+.rv-cases { margin-top: 0; grid-template-columns: repeat(auto-fit,minmax(min(126px, 100%),1fr)); }
+.rv-case { min-width: 0; overflow-wrap: anywhere; }
+.ux-revision-fin { color: var(--muted); font-size: calc(13px * var(--fs)); line-height: 1.4; }
+.ux-revision-fin:empty { margin: 0; }
+.ux-etape { margin: 0 0 8px; color: var(--muted); font-size: 13px; font-weight: 700; }
+.ux-retour-fiche { white-space: normal; max-width: 100%; width: 100%; line-height: 1.2; padding-block: 8px; min-height: 44px; }
+@media (min-width: 380px) { .rv-cases { grid-template-columns: repeat(auto-fit,minmax(106px,1fr)); } }

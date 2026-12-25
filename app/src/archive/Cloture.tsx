@@ -4,6 +4,7 @@
  */
 import { useMemo, useState } from 'react';
 import { Icon } from '../components/parts';
+import { proprietaireActuel } from '../access/proprietaire';
 import { useEntreprise } from '../access/entreprise';
 import type { Ctx } from '../asp/contexte';
 import { jourTexte } from '../asp/etat';
@@ -28,6 +29,7 @@ function etatEnvoi(d: Dossier, entreprise: string | null): { texte: string; clas
 /** Feuille de clôture : le dossier PDF complet, signé, téléchargé ; puis la mission est archivée. */
 export function FeuilleCloture(p: { type: TypeMission; id: string; ctx: Ctx; onClose: () => void }) {
   const ent = useEntreprise();
+  const [auteur] = useState(proprietaireActuel);
   const photos = usePhotos(cleMission(p.type, p.id));
   const nPhotos = Math.min(photos?.length ?? 0, MAX_PHOTOS_DOSSIER);
   const prep = useMemo(() => {
@@ -35,6 +37,13 @@ export function FeuilleCloture(p: { type: TypeMission; id: string; ctx: Ctx; onC
     return u && !u.x.cloture ? preparation(u) : null;
   }, [p.type, p.id]);
   if (!prep) return null;
+  if (!auteur) {
+    return (
+      <Ecran label="Clôture suspendue" title="Clôture suspendue" onBack={p.onClose}>
+        <p role="alert">Reconnecte-toi au réseau avec ton code pour confirmer ton identité, puis rouvre cette mission.</p>
+      </Ecran>
+    );
+  }
   return (
     <FeuilleExportPdf
       metier={p.type}
@@ -48,7 +57,7 @@ export function FeuilleCloture(p: { type: TypeMission; id: string; ctx: Ctx; onC
       preparer={prep.preparer}
       onClose={p.onClose}
       onFichier={async (file, x) => {
-        await cloturer(p.type, p.id, file, x);
+        await cloturer(p.type, p.id, file, x, auteur);
       }}
       onFini={(e) => {
         p.onClose();

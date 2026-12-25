@@ -32,15 +32,15 @@ export function ActionBar(p: Props) {
     <nav className="action-bar" aria-label="Actions principales">
       <button className="act" onClick={p.onSearch}>
         <Icon name="search" />
-        Rechercher
+        <span>Rechercher</span>
       </button>
       <button className="act act-main" onClick={p.onFollow}>
         <Icon name="play" size={22} />
-        Suivre le PK
+        <span>Suivre le PK</span>
       </button>
-      <button className="act" onClick={p.onLocate} disabled={p.acquiring}>
+      <button className="act" onClick={p.onLocate} disabled={p.acquiring} aria-busy={p.acquiring}>
         <Icon name="locate" />
-        {p.acquiring ? 'GPS…' : 'Me repérer'}
+        <span>{p.acquiring ? 'GPS…' : 'Me repérer'}</span>
       </button>
     </nav>
   );

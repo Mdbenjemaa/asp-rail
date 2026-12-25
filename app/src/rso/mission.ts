@@ -236,8 +236,15 @@ export const manquantes = (m: MissionRso, p: Phase) => p.mesures.filter((x) => !
  */
 export const mesuresPour = (p: Phase, r: Rce | undefined) => p.mesures.filter((x) => !(r?.catenaire && x.genre === 'AMHT'));
 
-/** La phase est prête pour l'ARF de ce RCE : toutes ses mesures ont leur attestation. */
-export const pretPour = (m: MissionRso, p: Phase, r: Rce | undefined) => casPhase(p) === 'arf' && mesuresPour(p, r).every((x) => !!attestationDe(m, x.id));
+// Normaliser aussi la clé de regroupement des limites, pas uniquement le message d’écart.
+const voieNormalisee = (voie: string) => voie.trim().toUpperCase().replace(/^V(OIE)?\s*(?=\d|$)/, '');
+
+function erreurVoie(x: MesureIsf, a: Pick<Attestation, 'voie'>): string | null {
+  const voie = voieNormalisee(x.voie);
+  const recue = voieNormalisee(a.voie);
+  if (!voie || !recue || voie === '?' || recue === '?') return 'Voie manquante sur l’ISF ou l’attestation';
+  return voie === recue ? null : `Voie ${a.voie} au lieu de ${x.voie} prévue à l’ISF`;
+}
 
 const min = (a: number | null, b: number | null) => (a === null ? b : b === null ? a : Math.min(a, b));
 const max = (a: number | null, b: number | null) => (a === null ? b : b === null ? a : Math.max(a, b));
@@ -252,9 +259,10 @@ export function limitesArf(m: MissionRso, p: Phase, r?: Rce): Limite[] {
   const parVoie = new Map<string, Limite>();
   for (const x of mesuresPour(p, r)) {
     const a = attestationDe(m, x.id);
+    if (!a || a.genre !== x.genre || erreurVoie(x, a)) return [];
     const [d1, f1] = ordonne(x.pkDebut, x.pkFin);
-    const [d2, f2] = a ? ordonne(a.pkDebut, a.pkFin) : [null, null];
-    const voie = x.voie.trim() || '?';
+    const [d2, f2] = ordonne(a.pkDebut, a.pkFin);
+    const voie = voieNormalisee(x.voie);
     const deb = max(d1, d2);
     const fin = min(f1, f2);
     const l = parVoie.get(voie);
@@ -269,14 +277,29 @@ export const limiteVide = (l: Limite) => l.pkDebut !== null && l.pkFin !== null 
 /** Écarts entre une attestation reçue et la mesure de l'ISF : autre voie, limites plus courtes. */
 export function ecarts(x: MesureIsf, a: Pick<Attestation, 'voie' | 'pkDebut' | 'pkFin'>): string[] {
   const e: string[] = [];
-  const norm = (v: string) => v.trim().toUpperCase().replace(/^V(OIE)?\s*/, '');
-  if (x.voie.trim() && a.voie.trim() && norm(x.voie) !== norm(a.voie)) e.push(`Voie ${a.voie} au lieu de ${x.voie} prévue à l’ISF`);
+  const erreur = erreurVoie(x, a);
+  if (erreur) return [erreur];
   const [d1, f1] = ordonne(x.pkDebut, x.pkFin);
   const [d2, f2] = ordonne(a.pkDebut, a.pkFin);
   if ((d1 !== null && d2 !== null && d2 > d1) || (f1 !== null && f2 !== null && f2 < f1))
     e.push('Limites plus courtes que l’ISF : l’ARF portera ces limites, le travail est autorisé seulement entre elles');
   return e;
 }
+
+/** Même vérification pour le résumé, la ligne du RCE, la feuille et l’enregistrement. */
+export function bilanArf(m: MissionRso, p: Phase, r?: Rce) {
+  const mesures = mesuresPour(p, r);
+  const manque = mesures.filter((x) => !attestationDe(m, x.id));
+  const limites = limitesArf(m, p, r);
+  let blocage: string | null = null;
+  if (casPhase(p) !== 'arf' || !mesures.length) blocage = 'Aucune mesure applicable';
+  else if (manque.length) blocage = `Obtenir ${manque.map((x) => `l’${x.genre} V${x.voie}`).join(', ')}`;
+  else if (!limites.length) blocage = 'Vérifier la voie et la nature des attestations';
+  else if (limites.some(limiteVide)) blocage = 'Les limites des attestations et de l’ISF ne se recoupent pas';
+  return { limites, blocage, manque };
+}
+
+export const pretPour = (m: MissionRso, p: Phase, r: Rce | undefined) => bilanArf(m, p, r).blocage === null;
 
 /** ARF encore en cours (pas restituée). */
 export const arfsEnCours = (m: MissionRso) => m.arfs.filter((a) => a.restituee === null);
@@ -297,14 +320,17 @@ export function prochaine(m: MissionRso): Prochaine {
   if (!m.fin) {
     for (const p of m.phases) {
       if (casPhase(p) !== 'arf') continue;
-      const dejaArf = m.arfs.some((a) => a.phase === p.id);
-      if (dejaArf) continue;
-      const manque = manquantes(m, p);
-      if (manque.length)
-        return { titre: `Obtenir ${manque.map((x) => `l’${x.genre} V${x.voie}`).join(', ')}`, aide: `${nomPhase(p)} : l’ARF ne peut être délivrée qu’avec toutes les attestations prévues à l’ISF.` };
+      if (!m.rces.length) return { titre: 'Renseigner les RCE', aide: 'Ajoute les RCE de l’ISF pour cette phase.' };
       const sans = m.rces.filter((r) => !m.arfs.some((a) => a.phase === p.id && a.rce === r.id));
-      if (sans.length || !m.rces.length)
-        return { titre: `Délivrer l’ARF · ${nomPhase(p)}`, aide: m.rces.length ? `À ${sans.map(nomRce).join(', ')}.` : 'Ajoute les RCE de l’ISF pour leur délivrer l’ARF.' };
+      if (!sans.length) continue;
+      for (const r of sans) {
+        const { blocage, manque } = bilanArf(m, p, r);
+        if (blocage) return {
+          titre: manque.length ? blocage : 'Vérifier les attestations',
+          aide: `${nomPhase(p)} · ${nomRce(r)} · ${blocage}`,
+        };
+      }
+      return { titre: `Délivrer l’ARF · ${nomPhase(p)}`, aide: `À ${sans.map(nomRce).join(', ')}.` };
     }
     const enCours = arfsEnCours(m);
     if (enCours.length) return { titre: 'Pendant les travaux', aide: 'Seules les interventions prévues à l’ISF. Toute évolution des mesures : nouvelle ARF, puis cessation de la précédente.' };
@@ -349,9 +375,15 @@ export function rendreAttestation(m: MissionRso, id: string, t: number | null = 
 
 /** Délivre l'ARF de la phase au RCE, avec les limites les plus restrictives. */
 export function delivrerArf(m: MissionRso, phase: Phase, rce: Rce, numero: string): MissionRso {
-  const arf: Arf = { id: newId(), phase: phase.id, rce: rce.id, numero: numero.trim(), limites: limitesArf(m, phase, rce), t: Date.now(), restituee: null };
+  const courante = m.phases.find((p) => p.id === phase.id);
+  const destinataire = m.rces.find((r) => r.id === rce.id);
+  if (!courante || !destinataire || m.fin || m.cloture) return m;
+  if (m.arfs.some((a) => a.phase === phase.id && a.rce === rce.id && a.restituee === null)) return m;
+  const { limites, blocage } = bilanArf(m, courante, destinataire);
+  if (blocage) return m;
+  const arf: Arf = { id: newId(), phase: phase.id, rce: rce.id, numero: numero.trim(), limites, t: Date.now(), restituee: null };
   const note = [arf.numero && `n° ${arf.numero}`, isfTexte(m), ...arf.limites.map((l) => `V${l.voie} ${pkTexte(l.pkDebut, l.pkFin)}`)].filter(Boolean).join(' · ');
-  return { ...m, arfs: [...m.arfs, arf], journal: [...m.journal, ev(`ARF délivrée à ${nomRce(rce)} · ${nomPhase(phase, m.phases.indexOf(phase))}`, 'arf', note)] };
+  return { ...m, arfs: [...m.arfs, arf], journal: [...m.journal, ev(`ARF délivrée à ${nomRce(destinataire)} · ${nomPhase(courante, m.phases.indexOf(courante))}`, 'arf', note)] };
 }
 
 export function restituerArf(m: MissionRso, id: string): MissionRso {
