@@ -1,0 +1,73 @@
+/* Shared responsive shell. Media queries modify layout only, never permission checks. */
+:root { --saas-rail:232px; --saas-navy:#12284a; --saas-navy-soft:#213b60; --saas-text:#dfe9f8; --saas-accent:#ffc400; }
+.saas-brand {display:flex;align-items:center;gap:12px;padding:4px 8px;min-width:0;}
+.saas-brand img {border-radius:8px;flex:none;}
+.saas-brand span {display:grid;min-width:0;gap:2px;}
+.saas-brand b {font-size:20px;letter-spacing:-.03em;line-height:1.04;}
+.saas-brand small {font-size:11px;color:#b9c9df;white-space:normal;}
+.saas-side { display:none; }
+.saas-kicker { font-size:11px;text-transform:uppercase;letter-spacing:.08em;font-weight:800;color:var(--muted); }
+.saas-metrics {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+.saas-metric {position:relative;display:grid;gap:7px;min-width:0;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--bg);color:var(--ink);}
+.saas-metric-icon {width:34px;height:34px;display:grid;place-items:center;border-radius:10px;background:var(--surface-2);color:var(--link);}
+.saas-metric-label {font-size:13px;font-weight:700;color:var(--muted);}
+.saas-metric strong {font-variant-numeric:tabular-nums;font-size:clamp(23px,3vw,34px);line-height:1.1;overflow-wrap:anywhere;letter-spacing:-.035em;}
+.saas-metric small {font-size:12px;color:var(--muted);}
+.saas-metric.accent {border-color:var(--brand-line);}
+.saas-metric.accent .saas-metric-icon {background:var(--brand-soft);color:var(--ink);}
+.saas-distribution {display:grid;gap:12px;}
+.saas-segment-bar {display:flex;overflow:hidden;height:12px;border-radius:10px;background:var(--surface-2);gap:2px;}
+.saas-segment {display:block;flex:none;}
+.saas-segment.blue {background:#2563eb}.saas-segment.amber {background:#f59e0b}.saas-segment.green {background:#16a34a}.saas-segment.indigo {background:#6366f1}.saas-segment.grey,.saas-segment.vide {background:#94a3b8}.saas-segment.red {background:#dc2626}
+.saas-legend {display:grid;gap:9px;list-style:none;padding:0;margin:0;}
+.saas-legend li {display:grid;grid-template-columns:11px minmax(0,1fr) auto;align-items:center;gap:8px;font-size:13px;}
+.saas-legend i {width:10px;height:10px;border-radius:3px;}
+.saas-legend b {font-variant-numeric:tabular-nums;}
+.saas-panel-title {display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;}
+.saas-panel-title h2 {margin:0;font-size:18px;letter-spacing:-.015em;}
+.saas-subtitle {font-size:14px;color:var(--muted);}
+.saas-table {border-collapse:collapse;width:100%;font-size:14px;text-align:left;}
+.saas-table th {font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);font-weight:800;background:var(--surface-2);position:sticky;top:0;}
+.saas-table th,.saas-table td {padding:13px 10px;border-bottom:1px solid var(--line);vertical-align:middle;}
+.saas-table td small {display:block;color:var(--muted);font-size:12px;}
+.saas-table tr[data-selected='true'] td {background:var(--brand-soft);}
+.saas-table td:last-child,.saas-table th:last-child {text-align:right;}
+.saas-table-wrap {overflow:auto;min-width:0;border:1px solid var(--line);border-radius:12px;}
+.saas-table button {min-height:44px;}
+.saas-login-hero {display:none;}
+@media (min-width:1180px) {
+  .saas-metrics {grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;}
+}
+@media(min-width:768px) {
+ :root {--saas-rail:186px;}
+ .saas-side {display:flex;flex-direction:column;min-width:0;gap:20px;background:var(--saas-navy);color:var(--saas-text);padding:22px 10px 16px;overflow:auto;overscroll-behavior:contain;}
+ .saas-side .saas-kicker {color:#b9c9df;margin:0 10px 5px;}
+ .saas-side-nav {display:grid;gap:4px;}
+ .saas-side-btn {display:flex;align-items:center;gap:10px;padding:11px 10px;min-height:46px;color:var(--saas-text);background:transparent;text-align:left;border:1px solid transparent;border-radius:9px;text-decoration:none;font-size:13px;font-weight:600;white-space:normal;overflow-wrap:anywhere;}
+ .saas-side-btn .ico {flex:none;color:#b9c9df;}
+ .saas-side-btn:hover {background:var(--saas-navy-soft);}
+ .saas-side-btn[aria-current='page'] {background:var(--saas-navy-soft);color:white;border-color:#416082;box-shadow:inset 3px 0 var(--saas-accent);}
+ .saas-side-btn[aria-current='page'] .ico {color:var(--saas-accent);}
+ .saas-side-btn span {min-width:0;}
+ .saas-side-btn .saas-badge {margin-left:auto;background:var(--saas-accent);color:#18202a;padding:3px 7px;border-radius:20px;font-size:11px;font-weight:800;}
+ .saas-side-footer {margin-top:auto;border-top:1px solid #3c5375;padding:12px 0 0;display:grid;gap:5px;}
+ .saas-login.gate {display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,0.8fr);justify-items:center;align-items:center;padding:0;overflow:auto;background:var(--page);}
+ .saas-login-hero {display:flex;flex-direction:column;justify-content:center;align-self:stretch;width:100%;gap:30px;background:var(--saas-navy);color:#fff;padding:clamp(30px,5vw,80px);}
+ .saas-login-hero h2 {font-size:clamp(28px,4vw,48px);line-height:1.12;letter-spacing:-.045em;margin:0;max-width:560px;}
+ .saas-login-hero p {color:#dbe5f5;max-width:470px;line-height:1.6;margin:0;}
+ .saas-login-features {display:grid;gap:15px;list-style:none;padding:0;margin:0;}
+ .saas-login-features li {display:flex;align-items:center;gap:10px;font-weight:650;}
+ .saas-login-features .ico {color:#ffc400;}
+ .saas-login .org-login {width:min(100% - 32px,440px);max-width:440px;margin:25px auto;}
+}
+@media(min-width:1200px) {:root{--saas-rail:246px;} .saas-side{padding-inline:16px;} .saas-side-btn{font-size:14px;}}
+.saas-entry-main {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;width:100%;margin:auto 0;}
+@media(min-width:768px){
+ .saas-login.gate,.saas-entry.gate {display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,.8fr);justify-items:center;align-items:center;gap:0;padding:0;overflow:auto;background:var(--page);color:var(--ink);}
+ .saas-login.gate>.saas-login-hero,.saas-entry.gate>.saas-login-hero {margin:0;min-height:100%;align-self:stretch;}
+ .saas-login.gate>.gate-card {width:min(calc(100% - 32px),440px);max-width:440px;margin:25px auto;}
+ .saas-entry-main {padding:24px;min-width:0;height:100%;margin:0;}
+ .saas-entry-main .gate-card {width:min(100%,440px);max-width:440px;box-shadow:var(--elev);border:1px solid var(--line);}
+ .saas-entry-main .gate-liens {max-width:440px;gap:12px;}
+ .saas-entry-main .gate-admin {color:var(--link);font-size:14px;}
+}

@@ -1,4 +1,5 @@
 import { Icon } from './parts';
+import { SaasBrand } from '../saas/ui';
 
 export type Onglet = 'accueil' | 'carte' | 'calcul' | 'documents' | 'reviser';
 
@@ -36,6 +37,7 @@ export function BottomNav({
   );
   return (
     <nav className="ds-nav" aria-label="Navigation principale" data-activite={activite} style={{ gridTemplateColumns: onglets.map(([id]) => id === 'calcul' && activite === 'pn' ? 'minmax(0, 1.25fr)' : 'minmax(0, 1fr)').join(' ') }}>
+      <div className="terrain-brand"><SaasBrand sub="Espace terrain"/></div>
       {onglets.map(([id, label, ic]) => (
         <button key={id} className="ds-nav-btn" aria-current={tab === id ? 'page' : undefined} onClick={() => onTab(id)}>
           <span className="ds-nav-ico">
@@ -46,6 +48,7 @@ export function BottomNav({
           <span className="ds-nav-txt">{label}</span>
         </button>
       ))}
+      <a className="terrain-gestion saas-side-btn" href="#gestion"><Icon name="people" size={20}/><span>Espace professionnel</span></a>
     </nav>
   );
 }

@@ -4,6 +4,7 @@
  */
 import { useState } from 'react';
 import { Icon } from '../components/parts';
+import { SaasStatusBar } from '../saas/ui';
 import { NIVEAU_TEXTE } from '../partage/presence';
 import { heure, jourHeure, TEINTE_NIVEAU } from './commun';
 import { Pastille } from './Pastille';
@@ -21,7 +22,11 @@ export function Tableau({ d, now, aller }: { d: DonneesAdmin; now: number; aller
   const vus = tout ? jour.slice(0, 80) : jour.slice(0, 12);
 
   return (
-    <div className="adm-page">
+    <div className="adm-page adm-dashboard">
+      <div className="adm-dashboard-title">
+        <div><p className="saas-kicker">Pilotage opérationnel</p><h2>Vue d’ensemble</h2><p>{new Date(now).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})} · données relues toutes les 30 s</p></div>
+        <span className="adm-live"><i/> Dernière synchronisation : {heure(new Date(d.lu).toISOString())}</span>
+      </div>
       <div className="adm-chiffres" role="list" aria-label="En ce moment">
         <button role="listitem" className="adm-chiffre vert" onClick={() => aller({ onglet: 'agents' })}>
           <b>{r.enPoste}</b>
@@ -41,21 +46,7 @@ export function Tableau({ d, now, aller }: { d: DonneesAdmin; now: number; aller
         </button>
       </div>
 
-      {r.alertes.length > 0 && (
-        <>
-          <h2 className="ds-section-title">À surveiller</h2>
-          <ul className="adm-alertes">
-            {r.alertes.map((a, i) => (
-              <li key={i} className={a.niveau === 1 ? 'urgent' : ''}>
-                <button onClick={() => (a.session ? aller({ onglet: 'chantiers', id: a.session }) : a.code ? aller({ onglet: 'agents', id: a.code }) : a.materiel ? aller({ onglet: 'materiel', id: a.materiel }) : a.equipe ? aller({ onglet: 'agents', equipes: a.equipe }) : a.docChantier ? aller({ onglet: 'chantiers', docs: a.docChantier }) : undefined)}>
-                  <Icon name={a.niveau === 1 ? 'alert' : 'clock'} size={20} />
-                  <span>{a.texte}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
+      <div className="adm-dashboard-grid"><div className="adm-dashboard-main">
 
       <h2 className="ds-section-title">
         Chantiers ouverts
@@ -113,6 +104,27 @@ export function Tableau({ d, now, aller }: { d: DonneesAdmin; now: number; aller
         </>
       )}
 
+      </div><aside className="adm-dashboard-secondary">
+      <section className="adm-dash-panel" aria-label="Répartition des présences"><h2 className="ds-section-title">Présences déclarées</h2><p className="saas-subtitle">Répartition des états visibles, pas un effectif prévisionnel.</p>
+        <SaasStatusBar label="Répartition des présences" rows={[{label:'En poste',count:pres.filter(p=>p.niveau==='en-place').length,color:'green'},{label:'En attente',count:pres.filter(p=>p.niveau==='attente').length,color:'amber'},{label:'Sans mission',count:pres.filter(p=>p.niveau==='aucune').length,color:'grey'},{label:'Mission finie',count:pres.filter(p=>p.niveau==='fini').length,color:'blue'}]}/>
+      </section>
+      <section className="adm-dash-panel" aria-label="Alertes opérationnelles">      {r.alertes.length > 0 ? (
+        <>
+          <h2 className="ds-section-title">À surveiller</h2>
+          <ul className="adm-alertes">
+            {r.alertes.map((a, i) => (
+              <li key={i} className={a.niveau === 1 ? 'urgent' : ''}>
+                <button onClick={() => (a.session ? aller({ onglet: 'chantiers', id: a.session }) : a.code ? aller({ onglet: 'agents', id: a.code }) : a.materiel ? aller({ onglet: 'materiel', id: a.materiel }) : a.equipe ? aller({ onglet: 'agents', equipes: a.equipe }) : a.docChantier ? aller({ onglet: 'chantiers', docs: a.docChantier }) : undefined)}>
+                  <Icon name={a.niveau === 1 ? 'alert' : 'clock'} size={20} />
+                  <span>{a.texte}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : <><h2 className="ds-section-title">À surveiller</h2><p className="adm-vide">Aucune alerte remontée pour le moment.</p></>}
+</section>
+      <section className="adm-dash-panel">
       <h2 className="ds-section-title">Dernières 24 heures</h2>
       {!jour.length ? (
         <p className="adm-vide">Rien pour le moment : les arrivées sur les chantiers, ouvertures de mission et prises de poste s’afficheront ici.</p>
@@ -137,6 +149,7 @@ export function Tableau({ d, now, aller }: { d: DonneesAdmin; now: number; aller
         </>
       )}
 
+      </section></aside></div>
       <div className="adm-raccourcis">
         <button className="ds-btn primary" onClick={() => aller({ onglet: 'agents', creer: true })}>
           <Icon name="plus" size={20} /> Nouvel agent

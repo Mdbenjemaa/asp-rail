@@ -3,7 +3,7 @@
  * Aujourd'hui (le tableau du jour), Agents (les codes d'accès), Chantiers (partagés), Matériel, Archives (dossiers de fin
  * de mission) et Entreprise (nom, logo, administrateurs). Les données sont relues toutes les 30 secondes.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Icon, type IconName } from '../components/parts';
 import { Modal } from '../components/Sheets';
 import { loadPref, savePref } from '../lib/me';
@@ -17,7 +17,9 @@ import { chargerDonnees, VIDE, type DonneesAdmin } from './donnees';
 import { EntrepriseOnglet } from './Entreprise';
 import { Tableau, type Aller } from './Tableau';
 import { DocumentsChantiers } from './Documents';
+import { SaasBrand } from '../saas/ui';
 import './admin.css';
+import './saas-admin.css';
 
 /** Dernière entreprise choisie dans l'espace administrateur. */
 export const CHOIX = 'asp-admin-entreprise';
@@ -37,8 +39,13 @@ export function AdminApp(p: { role: Role; msg: string | null; setMsg: (m: string
   const [gardee, setGardee] = useState(() => loadPref<string | null>(CHOIX, null));
   const id = entrepriseChoisie(p.role, gardee);
   const ent = p.role.entreprises.find((e) => e.id === id) ?? null;
-  const [d, setD] = useState<DonneesAdmin>(VIDE);
-  const [lu, setLu] = useState(false);
+  const [lecture,setLecture] = useState<{entreprise:string|null;d:DonneesAdmin}>({entreprise:null,d:VIDE});
+  const pret=lecture.entreprise===id&&id!==null;
+  const d=pret?lecture.d:VIDE;
+  // Un retour d'une mutation lancée dans l'ancien tenant ne doit jamais alimenter le nouveau.
+  const setD=(f:(x:DonneesAdmin)=>DonneesAdmin)=>setLecture(x=>x.entreprise===id&&id!==null?{...x,d:f(x.d)}:x);
+  const requete = useRef(0);
+  const invalider=useCallback(()=>{requete.current++;},[]);
   const [now, setNow] = useState(() => Date.now());
   const [menu, setMenu] = useState(false);
   const [agentFiche, setAgentFiche] = useState<string | null>(null);
@@ -60,13 +67,14 @@ export function AdminApp(p: { role: Role; msg: string | null; setMsg: (m: string
 
   const charger = useCallback(async () => {
     if (!id) return;
+    const n=++requete.current;
     try {
       const x = await chargerDonnees(id);
-      setD(x);
+      if(n!==requete.current)return;
+      setLecture({entreprise:id,d:x});
       setNow(x.lu);
-      setLu(true);
     } catch {
-      setMsg('Le serveur ne répond pas. Vérifie le réseau.');
+      if(n===requete.current)setMsg('Le serveur ne répond pas. Vérifie le réseau.');
     }
   }, [id, setMsg]);
   // Relu toutes les 30 secondes (qui est en ligne, en poste) ; l'heure avance toutes les 15 secondes.
@@ -79,8 +87,8 @@ export function AdminApp(p: { role: Role; msg: string | null; setMsg: (m: string
       if (tour % 2 === 0) void charger();
       else setNow(Date.now());
     }, 15_000);
-    return () => clearInterval(t);
-  }, [charger]);
+    return () => {clearInterval(t);invalider();};
+  }, [charger,invalider]);
 
   // Message en bas de l'écran : disparaît seul.
   useEffect(() => {
@@ -90,10 +98,12 @@ export function AdminApp(p: { role: Role; msg: string | null; setMsg: (m: string
   }, [p.msg, setMsg]);
 
   const choisir = (v: string) => {
+    requete.current++;
     setGardee(v);
     savePref(CHOIX, v);
-    setD(VIDE);
-    setLu(false);
+    setLecture({entreprise:null,d:VIDE});
+    setAgentFiche(null);setChantierFiche(null);setMaterielFiche(null);setSacFiche(null);
+    setAgentCreer(false);setChantierCreer(false);setMaterielCreer(null);
   };
   const aller: Aller = (o) => {
     setOnglet(o.onglet);
@@ -118,7 +128,7 @@ export function AdminApp(p: { role: Role; msg: string | null; setMsg: (m: string
   const titre = onglet === 'chantiers' && vueChantiers === 'documents' ? 'Documents des chantiers' : ONGLETS.find((o) => o[0] === onglet)![3];
 
   return (
-    <div className="adm">
+    <div className="adm saas-admin" data-onglet={onglet}>
       <header className="adm-tete">
         <img src={`${import.meta.env.BASE_URL}icon-192.png`} alt="" width={36} height={36} />
         <div className="adm-tete-txt">
@@ -128,16 +138,20 @@ export function AdminApp(p: { role: Role; msg: string | null; setMsg: (m: string
             {p.role.super ? ' · administrateur d’ASP Rail' : ''}
           </small>
         </div>
+        <div className="adm-wide-context">
+          {(p.role.super || p.role.entreprises.length>1)&&ent&&<label>Entreprise active<select aria-label="Entreprise active" value={ent.id} onChange={ev=>choisir(ev.target.value)}>{p.role.entreprises.map(e=><option key={e.id} value={e.id}>{e.nom}</option>)}</select></label>}
+          <button className="adm-refresh" onClick={()=>void charger()} disabled={!id}><Icon name="clock" size={18}/><span>Actualiser</span></button>
+        </div>
         <button className="icon-btn adm-compte" aria-label="Compte et entreprise" onClick={() => setMenu(true)}>
           <Icon name="dots" size={24} />
         </button>
       </header>
 
       <main className="adm-corps">
-        <a className="btn wide" href="#gestion">Organisation et frais VD</a>
+        <a className="btn wide adm-mobile-org" href="#gestion">Organisation et frais VD</a>
         {!ent ? (
           <p className="adm-vide">Aucune entreprise pour le moment.</p>
-        ) : !lu && onglet !== 'archives' && onglet !== 'entreprise' ? (
+        ) : !pret && onglet !== 'archives' && onglet !== 'entreprise' ? (
           <p className="adm-vide">Chargement…</p>
         ) : onglet === 'jour' ? (
           <Tableau d={d} now={now} aller={aller} />
@@ -253,6 +267,10 @@ export function AdminApp(p: { role: Role; msg: string | null; setMsg: (m: string
         </p>
       )}
 
+      <aside className="adm-sidebar saas-side">
+      <div className="adm-sidebar-brand"><SaasBrand sub="Administration"/></div>
+      <div className="adm-sidebar-tenant"><span className="saas-kicker">Espace actif</span><strong>{ent?.nom??'ASP Rail'}</strong><small>{p.role.super?'Plateforme':'Entreprise cliente'}</small></div>
+      <p className="saas-kicker adm-sidebar-label">Exploitation</p>
       <nav className="ds-nav adm-nav" role="tablist" aria-label="Administration">
         {ONGLETS.map(([v, l, ico]) => (
           <button
@@ -277,6 +295,16 @@ export function AdminApp(p: { role: Role; msg: string | null; setMsg: (m: string
           </button>
         ))}
       </nav>
+      <div className="adm-sidebar-links">
+        <p className="saas-kicker">Gestion professionnelle</p>
+        <a className="saas-side-btn" href="#gestion"><Icon name="people" size={20}/><span>Organisation et frais VD</span></a>
+      </div>
+      <div className="adm-side-footer saas-side-footer">
+        <button className="saas-side-btn" onClick={p.onExit}><Icon name="map" size={20}/><span>Espace terrain</span></button>
+        <button className="saas-side-btn" onClick={()=>setMenu(true)}><Icon name="sliders" size={20}/><span>Paramètres du compte</span></button>
+        <small>{p.role.email}</small>
+      </div>
+      </aside>
 
       {menu && (
         <Modal title="Compte" onClose={() => setMenu(false)}>

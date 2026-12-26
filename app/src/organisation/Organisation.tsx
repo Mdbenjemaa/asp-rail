@@ -2,7 +2,11 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js';
 import { SB_KEY, SB_URL } from '../lib/server';
 import { actions, csvVD, exportables, LIBELLES_ROLES, STATUTS, type ActionVD, type Attribution, type Entreprise, type Espace, type RoleOrg, type VD } from './modele';
+import { Icon } from '../components/parts';
+import { SaasBrand, SaasMetric, SaasStatusBar } from '../saas/ui';
+import { useDesktop } from '../saas/useDesktop';
 import './organisation.css';
+import './saas-organisation.css';
 
 let client: SupabaseClient | null = null;
 const sb = () => client ??= createClient(SB_URL, SB_KEY, { auth: { storageKey: 'asp-organisation-auth', persistSession: false, detectSessionInUrl: true, flowType: 'implicit' } });
@@ -10,6 +14,7 @@ const EUR = (v: number) => v.toLocaleString('fr-FR',{style:'currency',currency:'
 const JOUR = () => new Date().toLocaleDateString('sv', {timeZone:'Europe/Paris'});
 const MOIS = () => JOUR().slice(0,7);
 const texte = (e: unknown) => e && typeof e==='object' && 'message' in e ? String(e.message) : 'Le serveur ne répond pas. Réessaie avec du réseau.';
+type VueOrg = 'vd' | 'mes' | 'validations' | 'paie' | 'org';
 type Mutation = (rpc: 'asp_org_gerer'|'asp_org_deplacement', action: string,p: Record<string,unknown>)=>Promise<boolean>;
 const TITRES: Record<string,string> = { creer:'Brouillon créé', modifier:'Déclaration corrigée', soumettre:'Déclaration confirmée et envoyée', controler:'Contrôle du chef', valider:'Validation exploitation', corriger:'Correction demandée', transmettre:'Transmis à la paie', payer:'Marqué payé' };
 const BOUTONS: Record<ActionVD,string> = { modifier:'Modifier',soumettre:'Confirmer et envoyer',controler:'Contrôler et transmettre',valider:'Valider pour la paie',corriger:'Demander une correction',transmettre:'Marquer transmis',payer:'Marquer payé' };
@@ -49,7 +54,14 @@ function Connexion({ recovery,onRecoveryDone,onExit,message }: {recovery:boolean
       else {const {error}=await sb().auth.signInWithPassword({email:email.trim().toLowerCase(),password:mdp});if(error)throw error;}
     }catch(e){setMsg(texte(e));}finally{setBusy(false);}
   }
-  return <main className="gate admin"><div className="gate-card org-login">
+  return <main className="gate admin saas-login">
+    <aside className="saas-login-hero" aria-label="ASP Rail professionnel">
+      <SaasBrand sub="Plateforme ferroviaire professionnelle"/>
+      <div><p className="saas-kicker" style={{color:'#ffc400'}}>GESTION D’ENTREPRISE</p><h2>Le terrain et la gestion, dans un même espace.</h2></div>
+      <p>Un accès nominatif à tes équipes, aux déplacements et aux validations selon ton périmètre.</p>
+      <ul className="saas-login-features"><li><Icon name="people" size={22}/> Organisation par agence et équipe</li><li><Icon name="list" size={22}/> Déclarations et contrôles hiérarchiques</li><li><Icon name="file" size={22}/> Relevés et historique de traitement</li></ul>
+    </aside>
+    <div className="gate-card org-login">
     <img src={`${import.meta.env.BASE_URL}icon-192.png`} width={56} height={56} alt=""/>
     <h1>Espace professionnel</h1><p>Organisation, voyages de détente et frais kilométriques.</p>
     <p className="muted small">Compte nominatif obligatoire. Ton code terrain ne donne pas accès aux frais ou à la gestion.</p>
@@ -66,7 +78,7 @@ function Connexion({ recovery,onRecoveryDone,onExit,message }: {recovery:boolean
 
 function EspaceConnecte({uid,email,onExit,onLogout}:{uid:string;email:string;onExit:()=>void;onLogout:()=>void}){
   const [snapshot,setSnapshot]=useState<{cle:string;data:Espace|null}|null>(null),[mois,setMois]=useState(MOIS),[entreprise,setEntreprise]=useState(''),[version,setVersion]=useState(0);
-  const [msg,setMsg]=useState(''),[busy,setBusy]=useState(false),[tab,setTab]=useState<'vd'|'org'>('vd');
+  const [msg,setMsg]=useState(''),[busy,setBusy]=useState(false),[tab,setTab]=useState<VueOrg>('vd');
   const cle=uid+':'+mois+':'+version;
   const chargement=snapshot?.cle!==cle;
   const d=chargement?null:snapshot.data;
@@ -97,56 +109,123 @@ function EspaceConnecte({uid,email,onExit,onLogout}:{uid:string;email:string;onE
       setMsg(TITRES[action]??'Modification enregistrée.');setVersion(v=>v+1);return true;
     }catch(e){setMsg(texte(e));if(e&&typeof e==='object'&&'code' in e&&['42501','40001'].includes(String(e.code)))setVersion(v=>v+1);return false;}finally{setBusy(false);}
   };
-  return <div className="org">
-    <header className="org-head"><img src={`${import.meta.env.BASE_URL}icon-192.png`} width={42} height={42} alt=""/><div><h1>Mon espace professionnel</h1><small>{email}</small></div><button className="link-btn" onClick={onLogout}>Déconnexion</button></header>
+  const role=(r:RoleOrg)=>roles.some(x=>x.role===r&&x.actif);
+  const aTraiter=vds.filter(v=>actions(v,uid,roles).some(a=>['controler','valider','corriger'].includes(a))).length;
+  const enPaie=exportables(vds,roles).filter(v=>v.statut==='valide').length;
+  const nav: {id:VueOrg;label:string;icon:string;badge?:number}[]=[{id:'vd',label:'Tableau de bord',icon:'home'}];
+  if(role('agent')) nav.push({id:'mes',label:'Mes déplacements',icon:'map'});
+  if(role('chef')||role('exploitation')) nav.push({id:'validations',label:'Validations',icon:'check',badge:aTraiter});
+  if(role('paie')) nav.push({id:'paie',label:'Paie et exports',icon:'file',badge:enPaie});
+  if(e?.admin)nav.push({id:'org',label:'Organisation',icon:'people'});
+  const vue=nav.some(n=>n.id===tab)?tab:'vd';
+  const vdActif=role('agent')||role('chef')||role('exploitation')||role('paie');
+  return <div className="org saas-org">
+    <aside className="org-sidebar saas-side">
+      <div className="org-sidebar-brand"><SaasBrand sub="Espace professionnel"/></div>
+      <div className="org-sidebar-tenant"><span className="saas-kicker">Entreprise active</span><strong>{e?.nom??'ASP Rail'}</strong><small>{e?.admin?'Administration':roles.map(r=>LIBELLES_ROLES[r.role]).filter((r,i,a)=>a.indexOf(r)===i).join(' · ')||'Compte nominatif'}</small></div>
+      {d&&e&&<nav className="org-tabs saas-side-nav" aria-label="Espace professionnel">{nav.map(n=><button key={n.id} className={'saas-side-btn '+(vue===n.id?'on':'')} aria-current={vue===n.id?'page':undefined} onClick={()=>setTab(n.id)}><Icon name={n.icon} size={20}/><span>{n.label}</span>{!!n.badge&&<span className="saas-badge">{n.badge}</span>}</button>)}</nav>}
+      <div className="org-side-footer saas-side-footer"><button className="saas-side-btn" onClick={onExit}><Icon name="map" size={20}/> Espace terrain</button>{e?.admin&&<a className="saas-side-btn" href="#admin"><Icon name="sliders" size={20}/> Administration terrain</a>}<small>Accès vérifié par compte nominatif</small></div>
+    </aside>
+    <header className="org-head">
+      <img src={`${import.meta.env.BASE_URL}icon-192.png`} width={42} height={42} alt=""/>
+      <div><span className="org-head-kicker saas-kicker">Gestion professionnelle</span><h1>Mon espace professionnel</h1><small>{email}</small></div>
+      {d&&e&&<label className="org-tenant-switch">Entreprise<select value={e.id} onChange={ev=>{setEntreprise(ev.target.value);setTab('vd');}}>{d.entreprises.map(x=><option key={x.id} value={x.id}>{x.nom}</option>)}</select></label>}
+      <button className="org-reload btn" disabled={chargement||busy} onClick={()=>setVersion(v=>v+1)}><Icon name="clock" size={18}/><span>Actualiser</span></button>
+      <button className="link-btn" onClick={onLogout}>Déconnexion</button>
+    </header>
     <main>
-      <button className="link-btn" onClick={onExit}>← Retour au terrain</button>
+      <button className="link-btn org-mobile-back" onClick={onExit}>← Retour au terrain</button>
       {msg&&<p className="org-msg" role="status">{msg}</p>}
-      <div className="org-actions"><button className="btn" disabled={chargement||busy} onClick={()=>setVersion(v=>v+1)}>Actualiser</button></div>
       {chargement&&<p role="status">Chargement sécurisé…</p>}
       {!chargement&&!d&&<p>Impossible de charger l’espace. Vérifie la connexion et réessaie.</p>}
       {d&&!e&&<section className="org-card"><h2>En attente d’affectation</h2><p>Ton compte est connecté. L’administrateur de ton entreprise doit l’associer à une agence, une équipe et un rôle.</p></section>}
       {d&&e&&<>
-        <label>Entreprise<select value={e.id} onChange={ev=>{setEntreprise(ev.target.value);setTab('vd');}}>{d.entreprises.map(x=><option key={x.id} value={x.id}>{x.nom}</option>)}</select></label>
-        <div className="org-roles" aria-label="Mes rôles">{e.admin&&<span>Administration entreprise</span>}{roles.map(r=><span key={r.id}>{LIBELLES_ROLES[r.role]} · {d.agences.find(a=>a.id===r.agence_id)?.nom}{r.equipe_id?' / '+(d.equipes.find(q=>q.id===r.equipe_id)?.nom??''):''}</span>)}</div>
-        <nav className="org-tabs" aria-label="Espace professionnel"><button className={tab==='vd'?'on':''} onClick={()=>setTab('vd')}>Voyages de détente</button>{e.admin&&<button className={tab==='org'?'on':''} onClick={()=>setTab('org')}>Organisation</button>}</nav>
-        {tab==='org'&&e.admin?<Gestion key={e.id} e={e} d={d} busy={busy} mutate={mutate}/>:<VDPage key={e.id} e={e} d={d} uid={uid} roles={roles} vds={vds} mois={mois} setMois={setMois} mutate={mutate} busy={busy}/>}
+        <div className="org-page-context"><div><p className="saas-kicker">Espace {e.nom}</p><h2>{vue==='org'?'Organisation et accès':vue==='mes'?'Mes déplacements':vue==='validations'?'File de validation':vue==='paie'?'Paie et exports':'Tableau de bord'}</h2><p>Les données affichées sont limitées à tes affectations et droits.</p></div><div className="org-roles" aria-label="Mes rôles">{e.admin&&<span>Administration entreprise</span>}{roles.map(r=><span key={r.id}>{LIBELLES_ROLES[r.role]} · {d.agences.find(a=>a.id===r.agence_id)?.nom}{r.equipe_id?' / '+(d.equipes.find(q=>q.id===r.equipe_id)?.nom??''):''}</span>)}</div></div>
+        {vue==='org'&&e.admin?<Gestion key={e.id} e={e} d={d} busy={busy} mutate={mutate}/>:vue==='vd'&&!vdActif?(e.admin?<OrgAdminOverview e={e} d={d} onOrganisation={()=>setTab('org')}/>:<section className="org-card"><h2>Espace QSE</h2><p>Ton périmètre QSE est configuré. Le suivi des habilitations et incidents reste à intégrer ; aucun dossier financier n’est accessible avec ce seul rôle.</p></section>):<VDPage key={e.id+':'+vue} vue={vue} e={e} d={d} uid={uid} roles={roles} vds={vds} mois={mois} setMois={setMois} mutate={mutate} busy={busy}/>}
       </>}
-      <p className="muted small">Les validations sont administratives. Elles ne remplacent ni les règles de sécurité ferroviaire ni les documents de référence.</p>
+      <p className="muted small org-disclaimer">Les validations sont administratives. Elles ne remplacent ni les règles de sécurité ferroviaire ni les documents de référence.</p>
     </main>
   </div>;
 }
 
-function VDPage({e,d,uid,roles,vds,mois,setMois,mutate,busy}:{e:Entreprise;d:Espace;uid:string;roles:Attribution[];vds:VD[];mois:string;setMois:(m:string)=>void;mutate:Mutation;busy:boolean}){
+function OrgAdminOverview({e,d,onOrganisation}:{e:Entreprise;d:Espace;onOrganisation:()=>void}){
+  const agences=d.agences.filter(a=>a.entreprise_id===e.id);
+  const equipes=d.equipes.filter(q=>q.entreprise_id===e.id);
+  const membres=d.membres.filter(m=>m.entreprise_id===e.id&&m.actif);
+  const rows=Object.entries(LIBELLES_ROLES).map(([role,label],i)=>({label,count:membres.filter(m=>m.role===role).length,color:['blue','amber','indigo','grey','green'][i]}));
+  return <div className="org-vd-module">
+    <section className="org-card"><div className="saas-panel-title"><h2>Organisation de l’entreprise</h2><button className="btn primary" onClick={onOrganisation}>Gérer l’organisation</button></div><p className="saas-subtitle">Structure et droits du compte administrateur. Les déclarations financières nécessitent un rôle dédié.</p>
+    <div className="saas-metrics org-metrics" aria-label="Indicateurs organisation">
+      <SaasMetric label="Agences" value={agences.length} icon="map"/>
+      <SaasMetric label="Équipes" value={equipes.length} icon="people"/>
+      <SaasMetric label="Attributions actives" value={membres.length} icon="check"/>
+      <SaasMetric label="Barème VD" value={e.taux===null?'À définir':e.taux.toLocaleString('fr-FR')+' €/km'} icon="sliders" accent={e.taux===null?'accent':''}/>
+    </div></section>
+    <div className="org-kpi-row"><section className="org-card"><h2>Rôles attribués</h2><p className="saas-subtitle">Une personne peut avoir plusieurs attributions.</p><SaasStatusBar label="Rôles attribués" rows={rows}/></section><section className="org-card"><h2>Accès rapides</h2><p>Créer une agence, affecter une équipe ou gérer les comptes nominatifs.</p><button className="btn primary wide" onClick={onOrganisation}>Ouvrir les paramètres d’organisation</button><a className="btn wide org-link" href="#admin">Administration terrain</a></section></div>
+  </div>;
+}
+
+function VDPage({vue,e,d,uid,roles,vds,mois,setMois,mutate,busy}:{vue:VueOrg;e:Entreprise;d:Espace;uid:string;roles:Attribution[];vds:VD[];mois:string;setMois:(m:string)=>void;mutate:Mutation;busy:boolean}){
   const [edition,setEdition]=useState<VD|'nouveau'|null>(null),[filtre,setFiltre]=useState<'tous'|'moi'|'a_traiter'>('tous');
+  const [cherche,setCherche]=useState(''),[statut,setStatut]=useState('tous'),[choisi,setChoisi]=useState('');
+  const desktop=useDesktop();
   const agents=roles.filter(r=>r.role==='agent');
   const paie=exportables(vds,roles);
   const aTransmettre=paie.filter(v=>v.statut==='valide');
-  const visibles=vds.filter(v=>filtre==='tous'||(filtre==='moi'?v.agent_id===uid:actions(v,uid,roles).some(a=>!['modifier','soumettre'].includes(a))));
-  const actionsN=vds.filter(v=>actions(v,uid,roles).some(a=>!['modifier','soumettre'].includes(a))).length;
-  const moi=vds.filter(v=>v.agent_id===uid);
+  const file=vds.filter(v=>vue==='mes'?v.agent_id===uid:vue==='validations'?actions(v,uid,roles).some(a=>['controler','valider','corriger'].includes(a)):vue==='paie'?paie.includes(v):true);
+  const q=cherche.trim().toLocaleLowerCase('fr-FR');
+  const visibles=file.filter(v=>filtre==='tous'||(filtre==='moi'?v.agent_id===uid:actions(v,uid,roles).some(a=>!['modifier','soumettre'].includes(a))))
+    .filter(v=>statut==='tous'||v.statut===statut)
+    .filter(v=>!q||[v.agent_nom,v.chantier,v.depart,v.destination].some(s=>s.toLocaleLowerCase('fr-FR').includes(q)));
+  const selection=visibles.find(v=>v.id===choisi)??visibles[0];
+  const actionsN=file.filter(v=>actions(v,uid,roles).some(a=>!['modifier','soumettre'].includes(a))).length;
+  const moi=file.filter(v=>v.agent_id===uid);
   const enAttente=moi.filter(v=>['soumis','controle','valide','transmis'].includes(v.statut)).length;
+  const totalKm=file.reduce((n,v)=>n+v.km,0);
+  const showPaie=roles.some(r=>r.role==='paie')&&(vue==='vd'||vue==='paie');
+  const showAgent=agents.length>0&&(vue==='vd'||vue==='mes');
+  const counts=[
+    {label:'Brouillons / corrections',count:file.filter(v=>['brouillon','a_corriger'].includes(v.statut)).length,color:'grey'},
+    {label:'À contrôler',count:file.filter(v=>v.statut==='soumis').length,color:'amber'},
+    {label:'À valider',count:file.filter(v=>v.statut==='controle').length,color:'blue'},
+    {label:'Validés / transmis',count:file.filter(v=>['valide','transmis'].includes(v.statut)).length,color:'indigo'},
+    {label:'Payés',count:file.filter(v=>v.statut==='paye').length,color:'green'},
+  ];
   function exportCSV(selection:VD[],suffix:string){
     const url=URL.createObjectURL(new Blob([csvVD(selection)],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download=`VD-${mois}-${suffix}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
-  return <>
-    <section className="org-card">
-      <h2>Voyages de détente</h2><p>Déclaration → contrôle du chef → validation exploitation → paie.</p>
-      {roles.some(r=>r.role==='agent')&&<p className="org-msg">{e.taux===null?'Aucun barème configuré : brouillons possibles, envoi bloqué.':`Barème actuel : ${e.taux.toLocaleString('fr-FR')} €/km. Le montant est figé à la confirmation.`}</p>}
-      <label>Mois<input type="month" value={mois} onChange={ev=>{if(ev.target.value){setEdition(null);setMois(ev.target.value);}}}/></label>
-      <div className="org-stats"><div><strong>{actionsN}</strong>À traiter</div><div><strong>{enAttente}</strong>Mes VD en cours</div><div><strong>{vds.length}</strong>Visibles ce mois</div></div>
-      {agents.length>0&&<button className="btn primary wide" onClick={()=>setEdition('nouveau')}>+ Déclarer un VD</button>}
-      {roles.some(r=>r.role==='paie')&&<div className="org-card org-sous"><strong>{EUR(paie.reduce((n,v)=>n+(v.montant??0),0))}</strong><p>{paie.length} déclarations validées, transmises ou payées</p><p>{aTransmettre.length} à transmettre. Les dossiers déjà transmis ou payés sont exclus du fichier à traiter.</p><button className="btn primary wide" disabled={!aTransmettre.length} onClick={()=>exportCSV(aTransmettre,'a-transmettre')}>Exporter les VD à transmettre</button><button className="btn wide" disabled={!paie.length} onClick={()=>exportCSV(paie,'historique')}>Exporter le relevé mensuel (historique)</button></div>}
+  return <div className="org-vd-module" data-vue={vue}>
+    <section className="org-card org-overview">
+      <div className="org-overview-head"><div className="saas-panel-title"><div><h2>Voyages de détente</h2><p className="saas-subtitle">Déclaration → contrôle du chef → validation exploitation → paie.</p></div></div>
+        <div className="org-overview-controls"><label className="org-month">Mois<input type="month" value={mois} onChange={ev=>{if(ev.target.value){setEdition(null);setMois(ev.target.value);}}}/></label>{showAgent&&<button className="btn primary org-declare" onClick={()=>setEdition('nouveau')}>+ Déclarer un VD</button>}</div>
+      </div>
+      {showAgent&&<p className="org-rate-note">{e.taux===null?'Aucun barème configuré : brouillons possibles, envoi bloqué.':`Barème actuel : ${e.taux.toLocaleString('fr-FR')} €/km. Montant figé à la confirmation.`}</p>}
+      <div className="saas-metrics org-metrics" aria-label="Indicateurs des déclarations">
+        <SaasMetric label="À traiter" value={actionsN} icon="list" accent={actionsN?'accent':''} description="Actions qui me sont autorisées"/>
+        {showAgent?<SaasMetric label="Mes VD en cours" value={enAttente} icon="clock" description="Mes déclarations envoyées"/>:showPaie?<SaasMetric label="À transmettre" value={aTransmettre.length} icon="file" description="Dossiers validés, non transmis"/>:<SaasMetric label={roles.some(r=>r.role==='chef')?'En attente de contrôle':'En attente de validation'} value={file.filter(v=>v.statut===(roles.some(r=>r.role==='chef')?'soumis':'controle')).length} icon="clock" description="Dans cette file"/>}
+        <SaasMetric label="Visibles ce mois" value={file.length} icon="file" description="Dans mon périmètre"/>
+        <SaasMetric label="Distance déclarée" value={totalKm.toLocaleString('fr-FR')+' km'} icon="map" description="Dossiers affichés avant filtres"/>
+      </div>
       {!roles.some(r=>['agent','chef','exploitation','paie'].includes(r.role))&&<p>Le rôle actuel ne donne pas accès aux déclarations individuelles.</p>}
     </section>
-    {edition&&<FormVD key={edition==='nouveau'?'new':edition.id} vd={edition==='nouveau'?null:edition} agents={agents} d={d} mois={mois} busy={busy} mutate={mutate} onClose={()=>setEdition(null)}/>}
-    <section className="org-card">
-      <h2>Déclarations du mois</h2>
-      <label>Afficher<select value={filtre} onChange={ev=>setFiltre(ev.target.value as typeof filtre)}><option value="tous">Toutes celles que je peux voir</option><option value="moi">Mes déclarations</option><option value="a_traiter">À traiter par moi</option></select></label>
-      {visibles.length===0&&<p className="muted">Aucune déclaration accessible pour ce filtre.</p>}
-      {visibles.map(v=><VDCard key={v.id} v={v} uid={uid} roles={roles} busy={busy} mutate={mutate} onEdit={()=>setEdition(v)}/>)}
+    {(vue==='vd'||showPaie)&&<div className="org-kpi-row">
+      {vue==='vd'&&<section className="org-card org-state-card"><h2>Répartition des statuts</h2><p className="saas-subtitle">Déclarations du mois dans cette vue.</p><SaasStatusBar label="Répartition des statuts" rows={counts}/></section>}
+      {showPaie&&<section className="org-card org-paie-card"><div className="org-paie-info"><span className="saas-kicker">À transmettre à la paie</span><h2>{EUR(aTransmettre.reduce((n,v)=>n+(v.montant??0),0))}</h2><p>{aTransmettre.length} dossier(s) validé(s) à transmettre. Les dossiers déjà transmis ou payés sont exclus.</p><p className="saas-subtitle">Total historique validé, transmis ou payé : {EUR(paie.reduce((n,v)=>n+(v.montant??0),0))}</p></div><div className="org-paie-actions"><button className="btn primary wide" disabled={!aTransmettre.length} onClick={()=>exportCSV(aTransmettre,'a-transmettre')}>Exporter les VD à transmettre</button><button className="btn wide" disabled={!paie.length} onClick={()=>exportCSV(paie,'historique')}>Exporter le relevé mensuel (historique)</button></div></section>}
+    </div>}
+    {edition&&<div className="org-editor"><FormVD key={edition==='nouveau'?'new':edition.id} vd={edition==='nouveau'?null:edition} agents={agents} d={d} mois={mois} busy={busy} mutate={mutate} onClose={()=>setEdition(null)}/></div>}
+    <section className="org-card org-list-card">
+      <div className="saas-panel-title"><h2>Déclarations du mois</h2><span className="org-count">{visibles.length} résultat(s)</span></div>
+      <div className="org-filters"><label>Rechercher<input type="search" placeholder="Agent, chantier, trajet" value={cherche} onChange={ev=>setCherche(ev.target.value)}/></label><label>Afficher<select value={filtre} onChange={ev=>setFiltre(ev.target.value as typeof filtre)}><option value="tous">Toutes celles que je peux voir</option><option value="moi">Mes déclarations</option><option value="a_traiter">À traiter par moi</option></select></label>
+      <label>Statut<select value={statut} onChange={ev=>setStatut(ev.target.value)}><option value="tous">Tous les statuts</option>{Object.entries(STATUTS).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label></div>
+      {visibles.length===0&&<p className="muted org-empty">Aucune déclaration accessible pour ce filtre.</p>}
+      {desktop&&selection?<div className="org-table-detail">
+        <div className="saas-table-wrap"><table className="saas-table" aria-label="Déclarations de voyages de détente"><thead><tr><th>Agent / date</th><th>Trajet</th><th>Km</th><th>Montant</th><th>Statut</th><th>Action</th></tr></thead><tbody>
+          {visibles.map(v=><tr key={v.id} data-selected={v.id===selection.id}><td><strong>{v.agent_nom}</strong><small>{date(v.jour)}</small></td><td>{v.depart} → {v.destination}<small>{v.chantier}</small></td><td>{v.km.toLocaleString('fr-FR')}</td><td>{v.montant===null?'—':EUR(v.montant)}</td><td><span className={'org-statut '+v.statut}>{STATUTS[v.statut]}</span></td><td><button className="btn" aria-label={`Ouvrir la déclaration de ${v.agent_nom} du ${date(v.jour)}`} onClick={()=>setChoisi(v.id)}>Ouvrir</button></td></tr>)}
+        </tbody></table></div>
+        <aside className="org-detail" aria-label="Détail de la déclaration sélectionnée"><h3>Détail du dossier</h3><VDCard key={selection.id} v={selection} uid={uid} roles={roles} busy={busy} mutate={mutate} onEdit={()=>setEdition(selection)}/></aside>
+      </div>:<div className="org-vd-cards">{visibles.map(v=><VDCard key={v.id} v={v} uid={uid} roles={roles} busy={busy} mutate={mutate} onEdit={()=>setEdition(v)}/>)}</div>}
     </section>
-  </>;
+  </div>;
 }
 
 function FormVD({vd,agents,d,mois,busy,mutate,onClose}:{vd:VD|null;agents:Attribution[];d:Espace;mois:string;busy:boolean;mutate:Mutation;onClose:()=>void}){
@@ -170,7 +249,7 @@ function VDCard({v,uid,roles,busy,mutate,onEdit}:{v:VD;uid:string;roles:Attribut
   const [correction,setCorrection]=useState(false),[motif,setMotif]=useState(''),[confirme,setConfirme]=useState(false);
   const a=actions(v,uid,roles);
   const exec=async(action:ActionVD)=>{if(action==='modifier')return onEdit();if(action==='corriger')return setCorrection(true);if(action==='payer'&&!window.confirm('Confirmer que le remboursement a déjà été payé ? Aucun paiement n’est effectué ici.'))return;await mutate('asp_org_deplacement',action,{id:v.id,revision:v.revision,confirme});};
-  return <article className="org-vd"><div className="org-ligne"><strong>{v.agent_nom} · {date(v.jour)}</strong><span className="org-statut">{STATUTS[v.statut]}</span></div>
+  return <article className="org-vd"><div className="org-ligne"><strong>{v.agent_nom} · {date(v.jour)}</strong><span className={'org-statut '+v.statut}>{STATUTS[v.statut]}</span></div>
     <p>{v.chantier} · {v.depart} → {v.destination}{v.retour?' · retour '+date(v.retour):''}</p><p><strong>{v.km.toLocaleString('fr-FR')} km</strong>{v.montant!==null?' · '+EUR(v.montant):''} · {v.vehicule}</p>
     {v.note&&<p className="small">{v.note}</p>}
     {a.includes('soumettre')&&<label className="org-check"><input type="checkbox" checked={confirme} onChange={e=>setConfirme(e.target.checked)}/> Je confirme l’exactitude des informations et des kilomètres déclarés.</label>}
@@ -188,7 +267,7 @@ function Gestion({e,d,busy,mutate}:{e:Entreprise;d:Espace;busy:boolean;mutate:Mu
   const a=agences.find(x=>x.id===agence)??agences[0];
   const q=equipes.filter(x=>x.agence_id===a?.id);
   const qId=q.find(x=>x.id===equipe)?.id??q[0]?.id??'';
-  return <>
+  return <div className="org-management">
     <section className="org-card"><h2>Structure de l’entreprise</h2><p>Les rôles ne sont pas les habilitations ferroviaires. Attribue uniquement le périmètre nécessaire.</p>
       <form onSubmit={async ev=>{ev.preventDefault();if(await agir('agence',{nom:nouvelleAgence}))setNouvelleAgence('');}}><label>Nom de la nouvelle agence<input required maxLength={80} value={nouvelleAgence} onChange={ev=>setNouvelleAgence(ev.target.value)}/></label><button className="btn primary" disabled={busy}>Ajouter une agence</button></form>
       {agences.length>0&&<><label>Agence sélectionnée<select value={a?.id??''} onChange={ev=>{setAgence(ev.target.value);setEquipe('');}}>{agences.map(x=><option key={x.id} value={x.id}>{x.nom}</option>)}</select></label>
@@ -202,6 +281,8 @@ function Gestion({e,d,busy,mutate}:{e:Entreprise;d:Espace;busy:boolean;mutate:Mu
         {['agent','chef'].includes(role)&&<label>Équipe<select required value={qId} onChange={ev=>setEquipe(ev.target.value)}>{!q.length&&<option value="">Créer une équipe d’abord</option>}{q.map(x=><option key={x.id} value={x.id}>{x.nom}</option>)}</select></label>}
         <button className="btn primary" disabled={busy||(['agent','chef'].includes(role)&&!qId)}>Attribuer le rôle</button>
       </form>}
+    </section>
+    <section className="org-card org-management-members"><h2>Membres et attributions</h2><p>{membres.filter(m=>m.actif).length} attribution(s) active(s)</p>
       {membres.map(m=><article className="org-vd" key={m.id}><strong>{m.nom} · {LIBELLES_ROLES[m.role]}</strong><p>{m.email} · {agences.find(a=>a.id===m.agence_id)?.nom} {m.equipe_id?' / '+equipes.find(q=>q.id===m.equipe_id)?.nom:''}</p>{m.actif?<button className="btn" disabled={busy} onClick={()=>{if(window.confirm('Retirer cet accès ? Les déclarations sont conservées.'))void agir('revoquer',{id:m.id});}}>Retirer ce rôle</button>:<span className="org-statut">Révoqué</span>}</article>)}
     </section>
     <section className="org-card"><h2>Barème VD de l’entreprise</h2><p>À renseigner selon les règles de remboursement de l’entreprise. Aucun taux officiel n’est présumé. Les déclarations déjà confirmées gardent leur taux.</p>
@@ -210,5 +291,5 @@ function Gestion({e,d,busy,mutate}:{e:Entreprise;d:Espace;busy:boolean;mutate:Mu
     <section className="org-card"><h2>Historique des droits et paramètres</h2><p className="muted small">Les 200 derniers événements d’administration visibles pour tes entreprises.</p>
       {(d.journal_org??[]).filter(j=>j.entreprise_id===e.id).map((j,i)=><p key={i}>{new Date(j.instant).toLocaleString('fr-FR')} · {j.acteur} · {j.action}</p>)}
     </section>
-  </>;
+  </div>;
 }
