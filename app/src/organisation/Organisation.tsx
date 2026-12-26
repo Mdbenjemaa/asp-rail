@@ -1,20 +1,20 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js';
-import { SB_KEY, SB_URL } from '../lib/server';
+import type { Session } from '@supabase/supabase-js';
+import { sb, fermerSessionSaas } from '../admin/client';
 import { actions, csvVD, exportables, LIBELLES_ROLES, STATUTS, type ActionVD, type Attribution, type Entreprise, type Espace, type RoleOrg, type VD } from './modele';
 import { Icon } from '../components/parts';
 import { SaasBrand, SaasMetric, SaasStatusBar } from '../saas/ui';
 import { useDesktop } from '../saas/useDesktop';
+import { MetiersOverview,MetierPage,ModulesConfig,type MutationMetier } from './Metiers';
+import { MODULES,type ModuleMetier,type MetiersData,type Dossier } from './metiers-modele';
 import './organisation.css';
 import './saas-organisation.css';
 
-let client: SupabaseClient | null = null;
-const sb = () => client ??= createClient(SB_URL, SB_KEY, { auth: { storageKey: 'asp-organisation-auth', persistSession: false, detectSessionInUrl: true, flowType: 'implicit' } });
 const EUR = (v: number) => v.toLocaleString('fr-FR',{style:'currency',currency:'EUR'});
 const JOUR = () => new Date().toLocaleDateString('sv', {timeZone:'Europe/Paris'});
 const MOIS = () => JOUR().slice(0,7);
 const texte = (e: unknown) => e && typeof e==='object' && 'message' in e ? String(e.message) : 'Le serveur ne répond pas. Réessaie avec du réseau.';
-type VueOrg = 'vd' | 'mes' | 'validations' | 'paie' | 'org';
+type VueOrg = 'vd' | 'mes' | 'validations' | 'paie' | 'org' | 'modules' | ModuleMetier;
 type Mutation = (rpc: 'asp_org_gerer'|'asp_org_deplacement', action: string,p: Record<string,unknown>)=>Promise<boolean>;
 const TITRES: Record<string,string> = { creer:'Brouillon créé', modifier:'Déclaration corrigée', soumettre:'Déclaration confirmée et envoyée', controler:'Contrôle du chef', valider:'Validation exploitation', corriger:'Correction demandée', transmettre:'Transmis à la paie', payer:'Marqué payé' };
 const BOUTONS: Record<ActionVD,string> = { modifier:'Modifier',soumettre:'Confirmer et envoyer',controler:'Contrôler et transmettre',valider:'Valider pour la paie',corriger:'Demander une correction',transmettre:'Marquer transmis',payer:'Marquer payé' };
@@ -36,10 +36,10 @@ export default function Organisation({ onExit }: {onExit:()=>void}) {
     s.auth.getSession().then(({data,error})=>{ if(actif){setSession(data.session);setInitial(false);if(error)setErreur(error.message);} }).catch(()=>{if(actif){setInitial(false);setErreur('Connexion indisponible.');}});
     return ()=>{actif=false;sub.data.subscription.unsubscribe();};
   },[]);
-  const quitter=async()=>{setSession(null);try{await sb().auth.signOut({scope:'local'});}finally{client=null;onExit();}};
+  const quitter=async()=>{setSession(null);try{await fermerSessionSaas();}finally{onExit();}};
   if(initial) return <main className="gate"><p role="status">Connexion…</p></main>;
   if(!session || recovery) return <Connexion recovery={recovery} onRecoveryDone={()=>setRecovery(false)} onExit={()=>void quitter()} message={erreur}/>;
-  return <EspaceConnecte key={session.user.id} uid={session.user.id} email={session.user.email??''} onExit={()=>void quitter()} onLogout={()=>{setSession(null);void sb().auth.signOut({scope:'local'});}}/>;
+  return <EspaceConnecte key={session.user.id} uid={session.user.id} email={session.user.email??''} onExit={()=>void quitter()} onLogout={()=>{void fermerSessionSaas().finally(()=>setSession(null));}}/>;
 }
 
 function Connexion({ recovery,onRecoveryDone,onExit,message }: {recovery:boolean;onRecoveryDone:()=>void;onExit:()=>void;message:string}){
@@ -79,6 +79,8 @@ function Connexion({ recovery,onRecoveryDone,onExit,message }: {recovery:boolean
 function EspaceConnecte({uid,email,onExit,onLogout}:{uid:string;email:string;onExit:()=>void;onLogout:()=>void}){
   const [snapshot,setSnapshot]=useState<{cle:string;data:Espace|null}|null>(null),[mois,setMois]=useState(MOIS),[entreprise,setEntreprise]=useState(''),[version,setVersion]=useState(0);
   const [msg,setMsg]=useState(''),[busy,setBusy]=useState(false),[tab,setTab]=useState<VueOrg>('vd');
+  const [metierSnapshot,setMetierSnapshot]=useState<{cle:string;data:MetiersData|null}|null>(null);
+  const [prefill,setPrefill]=useState<Dossier|null>(null);
   const cle=uid+':'+mois+':'+version;
   const chargement=snapshot?.cle!==cle;
   const d=chargement?null:snapshot.data;
@@ -101,6 +103,26 @@ function EspaceConnecte({uid,email,onExit,onLogout}:{uid:string;email:string;onE
   const e=d?.entreprises.find(x=>x.id===entreprise)??d?.entreprises[0];
   const roles=d?.roles.filter(r=>r.entreprise_id===e?.id)??[];
   const vds=d?.vd.filter(v=>v.entreprise_id===e?.id)??[];
+  const metierCle=e?uid+':'+e.id+':'+mois+':'+version:'';
+  const metiers=metierSnapshot?.cle===metierCle?metierSnapshot.data:null;
+  const entId=e?.id;
+  useEffect(()=>{
+    if(!entId)return;
+    let actif=true;
+    sb().rpc('asp_org_metiers',{entreprise:entId,mois:mois+'-01'}).then(({data,error})=>{
+      if(!actif)return;
+      setMetierSnapshot({cle:metierCle,data:!error&&data?.entreprise_id===entId?data as MetiersData:null});
+    },()=>{if(actif)setMetierSnapshot({cle:metierCle,data:null});});
+    return()=>{actif=false;};
+  },[entId,mois,metierCle]);
+  const mutateMetier:MutationMetier=async(rpc,action,p)=>{
+    if(busy)return false;
+    setBusy(true);setMsg('');
+    try{const {error}=await sb().rpc(rpc,{action,p});if(error)throw error;setMsg('Action enregistrée.');if(action==='creer')setPrefill(null);setVersion(v=>v+1);return true;}
+    catch(e){setMsg(texte(e));if(e&&typeof e==='object'&&'code' in e&&['42501','40001'].includes(String(e.code)))setVersion(v=>v+1);return false;}
+    finally{setBusy(false);}
+  };
+  const changerVue=(v:VueOrg)=>{setPrefill(null);setTab(v);};
   const mutate:Mutation=async(rpc,action,p)=>{
     if(busy)return false;
     setBusy(true);setMsg('');
@@ -116,20 +138,28 @@ function EspaceConnecte({uid,email,onExit,onLogout}:{uid:string;email:string;onE
   if(role('agent')) nav.push({id:'mes',label:'Mes déplacements',icon:'map'});
   if(role('chef')||role('exploitation')) nav.push({id:'validations',label:'Validations',icon:'check',badge:aTraiter});
   if(role('paie')) nav.push({id:'paie',label:'Paie et exports',icon:'file',badge:enPaie});
+  if(metiers){
+    for(const t of Object.keys(MODULES) as ModuleMetier[]){
+      if(MODULES[t].roles.some(r=>role(r)))nav.push({id:t,label:MODULES[t].nom,icon:MODULES[t].icon});
+    }
+    if(e?.admin||e?.plateforme)nav.push({id:'modules',label:'Accès aux modules',icon:'sliders'});
+  }
   if(e?.admin)nav.push({id:'org',label:'Organisation',icon:'people'});
   const vue=nav.some(n=>n.id===tab)?tab:'vd';
   const vdActif=role('agent')||role('chef')||role('exploitation')||role('paie');
+  const vueMetier=(Object.keys(MODULES) as ModuleMetier[]).find(t=>t===vue);
+  const titreVue=vueMetier?MODULES[vueMetier].nom:vue==='modules'?'Gestion des modules':vue==='org'?'Organisation et accès':vue==='mes'?'Mes déplacements':vue==='validations'?'File de validation':vue==='paie'?'Paie et exports':'Tableau de bord';
   return <div className="org saas-org">
     <aside className="org-sidebar saas-side">
       <div className="org-sidebar-brand"><SaasBrand sub="Espace professionnel"/></div>
       <div className="org-sidebar-tenant"><span className="saas-kicker">Entreprise active</span><strong>{e?.nom??'ASP Rail'}</strong><small>{e?.admin?'Administration':roles.map(r=>LIBELLES_ROLES[r.role]).filter((r,i,a)=>a.indexOf(r)===i).join(' · ')||'Compte nominatif'}</small></div>
-      {d&&e&&<nav className="org-tabs saas-side-nav" aria-label="Espace professionnel">{nav.map(n=><button key={n.id} className={'saas-side-btn '+(vue===n.id?'on':'')} aria-current={vue===n.id?'page':undefined} onClick={()=>setTab(n.id)}><Icon name={n.icon} size={20}/><span>{n.label}</span>{!!n.badge&&<span className="saas-badge">{n.badge}</span>}</button>)}</nav>}
+      {d&&e&&<nav className="org-tabs saas-side-nav" aria-label="Espace professionnel">{nav.map(n=><button key={n.id} className={'saas-side-btn '+(vue===n.id?'on':'')} aria-current={vue===n.id?'page':undefined} onClick={()=>changerVue(n.id)}><Icon name={n.icon} size={20}/><span>{n.label}</span>{!!n.badge&&<span className="saas-badge">{n.badge}</span>}</button>)}</nav>}
       <div className="org-side-footer saas-side-footer"><button className="saas-side-btn" onClick={onExit}><Icon name="map" size={20}/> Espace terrain</button>{e?.admin&&<a className="saas-side-btn" href="#admin"><Icon name="sliders" size={20}/> Administration terrain</a>}<small>Accès vérifié par compte nominatif</small></div>
     </aside>
     <header className="org-head">
       <img src={`${import.meta.env.BASE_URL}icon-192.png`} width={42} height={42} alt=""/>
       <div><span className="org-head-kicker saas-kicker">Gestion professionnelle</span><h1>Mon espace professionnel</h1><small>{email}</small></div>
-      {d&&e&&<label className="org-tenant-switch">Entreprise<select value={e.id} onChange={ev=>{setEntreprise(ev.target.value);setTab('vd');}}>{d.entreprises.map(x=><option key={x.id} value={x.id}>{x.nom}</option>)}</select></label>}
+      {d&&e&&<label className="org-tenant-switch">Entreprise<select value={e.id} onChange={ev=>{setEntreprise(ev.target.value);changerVue('vd');}}>{d.entreprises.map(x=><option key={x.id} value={x.id}>{x.nom}</option>)}</select></label>}
       <button className="org-reload btn" disabled={chargement||busy} onClick={()=>setVersion(v=>v+1)}><Icon name="clock" size={18}/><span>Actualiser</span></button>
       <button className="link-btn" onClick={onLogout}>Déconnexion</button>
     </header>
@@ -140,8 +170,15 @@ function EspaceConnecte({uid,email,onExit,onLogout}:{uid:string;email:string;onE
       {!chargement&&!d&&<p>Impossible de charger l’espace. Vérifie la connexion et réessaie.</p>}
       {d&&!e&&<section className="org-card"><h2>En attente d’affectation</h2><p>Ton compte est connecté. L’administrateur de ton entreprise doit l’associer à une agence, une équipe et un rôle.</p></section>}
       {d&&e&&<>
-        <div className="org-page-context"><div><p className="saas-kicker">Espace {e.nom}</p><h2>{vue==='org'?'Organisation et accès':vue==='mes'?'Mes déplacements':vue==='validations'?'File de validation':vue==='paie'?'Paie et exports':'Tableau de bord'}</h2><p>Les données affichées sont limitées à tes affectations et droits.</p></div><div className="org-roles" aria-label="Mes rôles">{e.admin&&<span>Administration entreprise</span>}{roles.map(r=><span key={r.id}>{LIBELLES_ROLES[r.role]} · {d.agences.find(a=>a.id===r.agence_id)?.nom}{r.equipe_id?' / '+(d.equipes.find(q=>q.id===r.equipe_id)?.nom??''):''}</span>)}</div></div>
-        {vue==='org'&&e.admin?<Gestion key={e.id} e={e} d={d} busy={busy} mutate={mutate}/>:vue==='vd'&&!vdActif?(e.admin?<OrgAdminOverview e={e} d={d} onOrganisation={()=>setTab('org')}/>:<section className="org-card"><h2>Espace QSE</h2><p>Ton périmètre QSE est configuré. Le suivi des habilitations et incidents reste à intégrer ; aucun dossier financier n’est accessible avec ce seul rôle.</p></section>):<VDPage key={e.id+':'+vue} vue={vue} e={e} d={d} uid={uid} roles={roles} vds={vds} mois={mois} setMois={setMois} mutate={mutate} busy={busy}/>}
+        <div className="org-page-context"><div><p className="saas-kicker">Espace {e.nom}</p><h2>{titreVue}</h2><p>Les données affichées sont limitées à tes affectations et droits.</p></div><div className="org-roles" aria-label="Mes rôles">{e.admin&&<span>Administration entreprise</span>}{roles.map(r=><span key={r.id}>{LIBELLES_ROLES[r.role]} · {d.agences.find(a=>a.id===r.agence_id)?.nom}{r.equipe_id?' / '+(d.equipes.find(q=>q.id===r.equipe_id)?.nom??''):''}</span>)}</div></div>
+        {vue==='vd'&&metiers&&<MetiersOverview data={metiers} roles={roles} uid={uid} onOpen={changerVue}/>}
+        {vue==='modules'&&metiers&&(e.admin||e.plateforme)?<ModulesConfig key={e.id} e={e} data={metiers} busy={busy} mutate={mutateMetier}/>
+          :vueMetier&&metiers?<MetierPage key={e.id+':'+vueMetier} type={vueMetier} data={metiers} roles={roles} uid={uid} mois={mois} setMois={setMois} busy={busy} mutate={mutateMetier} client={sb()} reload={()=>setVersion(v=>v+1)} onPrefill={x=>{setPrefill(x);setTab('heures');}} initial={prefill} onInitialClose={()=>setPrefill(null)}/>
+          :vue==='org'&&e.admin?<Gestion key={e.id} e={e} d={d} busy={busy} mutate={mutate}/>
+          :vue==='vd'&&!vdActif?(e.admin?<OrgAdminOverview e={e} d={d} onOrganisation={()=>changerVue('org')}/>
+            :e.plateforme?<section className="org-card"><h2>Administration de la plateforme</h2><p>Gérer les modules par entreprise sans ouvrir les dossiers nominatifs.</p>{metiers&&<button className="btn primary" onClick={()=>changerVue('modules')}>Configurer les modules</button>}</section>
+            :!metiers?<section className="org-card"><h2>Espace professionnel</h2><p>Les modules métiers sont indisponibles pour le moment.</p></section>:null)
+          :<VDPage key={e.id+':'+vue} vue={vue} moduleActif={metiers?.modules.vd!==false} e={e} d={d} uid={uid} roles={roles} vds={vds} mois={mois} setMois={setMois} mutate={mutate} busy={busy}/>}
       </>}
       <p className="muted small org-disclaimer">Les validations sont administratives. Elles ne remplacent ni les règles de sécurité ferroviaire ni les documents de référence.</p>
     </main>
@@ -165,7 +202,7 @@ function OrgAdminOverview({e,d,onOrganisation}:{e:Entreprise;d:Espace;onOrganisa
   </div>;
 }
 
-function VDPage({vue,e,d,uid,roles,vds,mois,setMois,mutate,busy}:{vue:VueOrg;e:Entreprise;d:Espace;uid:string;roles:Attribution[];vds:VD[];mois:string;setMois:(m:string)=>void;mutate:Mutation;busy:boolean}){
+function VDPage({vue,moduleActif,e,d,uid,roles,vds,mois,setMois,mutate,busy}:{vue:VueOrg;moduleActif:boolean;e:Entreprise;d:Espace;uid:string;roles:Attribution[];vds:VD[];mois:string;setMois:(m:string)=>void;mutate:Mutation;busy:boolean}){
   const [edition,setEdition]=useState<VD|'nouveau'|null>(null),[filtre,setFiltre]=useState<'tous'|'moi'|'a_traiter'>('tous');
   const [cherche,setCherche]=useState(''),[statut,setStatut]=useState('tous'),[choisi,setChoisi]=useState('');
   const desktop=useDesktop();
@@ -197,8 +234,9 @@ function VDPage({vue,e,d,uid,roles,vds,mois,setMois,mutate,busy}:{vue:VueOrg;e:E
   return <div className="org-vd-module" data-vue={vue}>
     <section className="org-card org-overview">
       <div className="org-overview-head"><div className="saas-panel-title"><div><h2>Voyages de détente</h2><p className="saas-subtitle">Déclaration → contrôle du chef → validation exploitation → paie.</p></div></div>
-        <div className="org-overview-controls"><label className="org-month">Mois<input type="month" value={mois} onChange={ev=>{if(ev.target.value){setEdition(null);setMois(ev.target.value);}}}/></label>{showAgent&&<button className="btn primary org-declare" onClick={()=>setEdition('nouveau')}>+ Déclarer un VD</button>}</div>
+        <div className="org-overview-controls"><label className="org-month">Mois<input type="month" value={mois} onChange={ev=>{if(ev.target.value){setEdition(null);setMois(ev.target.value);}}}/></label>{showAgent&&moduleActif&&<button className="btn primary org-declare" onClick={()=>setEdition('nouveau')}>+ Déclarer un VD</button>}</div>
       </div>
+      {!moduleActif&&<p className="org-msg">Module VD suspendu : pas de nouvelle déclaration, traitement des dossiers existants conservé.</p>}
       {showAgent&&<p className="org-rate-note">{e.taux===null?'Aucun barème configuré : brouillons possibles, envoi bloqué.':`Barème actuel : ${e.taux.toLocaleString('fr-FR')} €/km. Montant figé à la confirmation.`}</p>}
       <div className="saas-metrics org-metrics" aria-label="Indicateurs des déclarations">
         <SaasMetric label="À traiter" value={actionsN} icon="list" accent={actionsN?'accent':''} description="Actions qui me sont autorisées"/>

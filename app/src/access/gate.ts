@@ -74,6 +74,7 @@ export const estDemo = () => !!loadAccess()?.demo;
 export function clearAccess(): void {
   try {
     localStorage.removeItem(ACCESS_KEY);
+    sessionStorage.removeItem('asp-saas-auth');
   } catch {
     /* stockage indisponible */
   }
