@@ -1,0 +1,72 @@
+/* A single set of admin tabs, displayed as bottom navigation on phones and sidebar on larger screens. */
+.adm-sidebar.saas-side {display:contents;}
+.adm-sidebar-brand,.adm-sidebar-tenant,.adm-sidebar-label,.adm-sidebar-links,.adm-side-footer,.adm-wide-context {display:none;}
+.adm-dashboard-title {display:none;}
+.adm-dashboard-grid,.adm-dashboard-main,.adm-dashboard-secondary {min-width:0;}
+.adm-dash-panel {margin:14px 0;}
+.adm-dash-panel[aria-label="Répartition des présences"] {display:none;}
+.adm-mobile-org {margin:0 auto 12px;max-width:720px;display:flex;}
+@media(min-width:768px) {
+ .saas-admin {display:grid;grid-template-columns:var(--saas-rail) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);grid-template-areas:"side header" "side content";}
+ .saas-admin .adm-tete {grid-area:header;min-height:74px;padding:12px 24px;gap:12px;}
+ .saas-admin .adm-tete>img {display:none;}
+ .saas-admin .adm-tete h1 {font-size:23px;letter-spacing:-.03em;}
+ .saas-admin .adm-tete small {font-size:13px;}
+ .adm-sidebar.saas-side {display:flex;grid-area:side;}
+ .adm-sidebar-brand,.adm-sidebar-label,.adm-sidebar-links,.adm-side-footer {display:block;}
+ .adm-sidebar-tenant {display:grid;gap:5px;padding:12px 10px;background:#1a3357;border-radius:12px;border:1px solid #3c5375;font-size:13px;overflow-wrap:anywhere;}
+ .adm-sidebar-tenant .saas-kicker {margin:0;font-size:10px;}
+ .adm-sidebar-tenant small {color:#b9c9df;}
+ .adm-side-footer {display:grid;}
+ .adm-side-footer small {overflow-wrap:anywhere;color:#b9c9df;font-size:11px;padding:8px;}
+ .saas-admin .adm-nav {position:static;display:grid;grid-template-columns:1fr;gap:4px;padding:0;background:transparent;border:0;}
+ .saas-admin .adm-nav .ds-nav-btn {height:auto;min-height:48px;color:var(--saas-text);background:transparent;flex-direction:row;justify-content:flex-start;gap:8px;padding:8px 10px;text-align:left;border-radius:10px;font-size:13px;white-space:normal;overflow:visible;}
+ .saas-admin .adm-nav .ds-nav-btn .ds-nav-ico {width:30px;flex:none;color:#b9c9df;border-radius:8px;}
+ .saas-admin .adm-nav .ds-nav-btn[aria-current='page'] {background:var(--saas-navy-soft);color:#fff;box-shadow:inset 3px 0 var(--brand);}
+ .saas-admin .adm-nav .ds-nav-btn[aria-current='page'] .ds-nav-ico {color:var(--brand);background:transparent;}
+ .saas-admin .adm-corps {grid-area:content;min-width:0;padding:24px clamp(16px,2.5vw,36px) 32px;}
+ .saas-admin .adm-page,.saas-admin .adm-vue {max-width:1440px;}
+ .saas-admin .adm-vue {width:min(100%,560px);margin:0 0 16px;}
+ .adm-mobile-org {display:none;}
+ .adm-wide-context {display:flex;gap:12px;align-items:flex-end;min-width:0;}
+ .adm-wide-context label {display:grid;gap:2px;font-size:11px;color:var(--muted);font-weight:700;min-width:0;}
+ .adm-wide-context select {max-width:220px;min-height:42px;border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--surface-2);color:var(--ink);font:inherit;font-size:13px;}
+ .adm-refresh {min-height:42px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);display:flex;align-items:center;gap:8px;font-size:13px;font-weight:650;}
+ .adm-dashboard-title {display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px;}
+ .adm-dashboard-title h2 {margin:3px 0;font-size:clamp(23px,3vw,32px);letter-spacing:-.035em;}
+ .adm-dashboard-title p {margin:4px 0;color:var(--muted);}
+ .adm-dashboard-title .saas-kicker {font-size:11px;}
+ .adm-live {color:var(--muted);font-size:12px;font-weight:650;display:flex;align-items:center;gap:7px;}
+ .adm-live i {height:8px;width:8px;background:#16a34a;border-radius:50%;}
+ .saas-admin .adm-chiffres {gap:12px;}
+ .saas-admin .adm-chiffre {box-shadow:none;border:1px solid var(--line);border-radius:14px;min-height:107px;align-content:center;gap:8px;}
+ .saas-admin .adm-chiffre b {font-size:34px;letter-spacing:-.035em;}
+ .adm-dashboard-grid {display:grid;gap:18px;margin-top:18px;}
+ .adm-dash-panel,.adm-dashboard-main {background:var(--bg);border:1px solid var(--line);border-radius:15px;padding:17px;margin:0;}
+ .adm-dashboard-secondary {display:grid;gap:16px;align-content:start;}
+ .adm-dash-panel[aria-label="Répartition des présences"] {display:block;}
+ .adm-dashboard-main>.ds-section-title:first-child,.adm-dash-panel>.ds-section-title:first-child {margin:0 0 12px;}
+ .adm-dashboard-main .ds-list {box-shadow:none;border:1px solid var(--line);border-radius:12px;}
+ .saas-admin .adm-filtres {grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;}
+ .saas-admin .adm-ajouter {max-width:260px;}
+ .saas-admin .adm-raccourcis {max-width:600px;}
+ .saas-admin .adm-msg {left:calc(var(--saas-rail) + 18px);right:24px;}
+ .saas-admin .adm-ancien {box-shadow:none;border:1px solid var(--line);border-radius:15px;}
+}
+@media(min-width:1000px){
+ .saas-admin .adm-chiffres {grid-template-columns:repeat(4,minmax(0,1fr));}
+}
+@media(min-width:1180px){
+ .adm-dashboard-grid {grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);}
+ .saas-admin .adm-agents {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;background:none;box-shadow:none;overflow:visible;}
+ .saas-admin .adm-agents .ds-row {background:var(--bg);border:1px solid var(--line);border-radius:12px;min-width:0;box-shadow:none;}
+ .saas-admin .adm-agents .ds-row::after {display:none;}
+}
+@media(min-width:1180px) {
+ .adm-dashboard {display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);grid-template-areas:"title actions" "metrics metrics" "panels panels";gap:16px;align-items:start;}
+ .adm-dashboard-title {grid-area:title;margin:0;}
+ .adm-dashboard .adm-raccourcis {grid-area:actions;align-self:center;justify-self:end;margin:0;width:min(100%,420px);}
+ .adm-dashboard .adm-chiffres {grid-area:metrics;}
+ .adm-dashboard-grid {grid-area:panels;margin-top:0;}
+ .adm-dashboard-main {align-self:start;}
+}

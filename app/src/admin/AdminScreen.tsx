@@ -9,6 +9,7 @@ import { savePref } from '../lib/me';
 import { AdminApp, CHOIX } from './AdminApp';
 import { invitationDuHash, jetonDuLien, lireRole, sb, type Role } from './client';
 import { Invitation } from './Invitation';
+import { SaasLoginHero } from '../saas/ui';
 
 type Etat =
   | { k: 'chargement' }
@@ -94,7 +95,8 @@ export default function AdminScreen({ onExit }: { onExit: () => void }) {
     );
 
   return (
-    <main className="gate admin">
+    <main className="gate admin saas-login">
+      <SaasLoginHero mode="admin"/>
       <div className="gate-card admin-card">
         <div className="admin-head">
           <img src={`${import.meta.env.BASE_URL}icon-192.png`} alt="" width={44} height={44} />

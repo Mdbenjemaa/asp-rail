@@ -9,6 +9,7 @@ import { PREVIEW } from '../lib/env';
 import { definirChef } from '../partage/session';
 import { installerDemo } from '../demo/demo';
 import { Confidentialite } from '../legal/Confidentialite';
+import { SaasLoginHero } from '../saas/ui';
 import { oublierEntreprise, retenirEntreprise } from './entreprise';
 import { checkCode, clearAccess, cleanCode, codeFromHash, decide, dureeTexte, formatCode, isAdminRoute, loadAccess, saveAccess, type StoredAccess, type Verification } from './gate';
 
@@ -214,8 +215,9 @@ function CodeScreen(p: { raison: Raison; initialCode: string; autoSubmit: boolea
   }, []);
 
   return (
-    <main className="gate">
-      <div className="gate-card">
+    <main className="gate saas-entry">
+      <SaasLoginHero mode="terrain"/>
+      <div className="saas-entry-main"><div className="gate-card">
         <img className="gate-logo" src={`${import.meta.env.BASE_URL}icon-192.png`} alt="" width={72} height={72} />
         <h1>ASP Rail</h1>
         <p className={`gate-sub ${p.raison !== 'premier' ? 'warn-text' : ''}`}>{message(p.raison)}</p>
@@ -267,6 +269,7 @@ function CodeScreen(p: { raison: Raison; initialCode: string; autoSubmit: boolea
         <a className="gate-admin" href="#admin">
           Espace administrateur
         </a>
+      </div>
       </div>
       {confidentialite && <Confidentialite onClose={() => setConfidentialite(false)} />}
     </main>
