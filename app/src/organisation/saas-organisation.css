@@ -130,3 +130,9 @@
  .org-vd-module[data-vue='vd'] .org-kpi-row:has(.org-paie-card) .org-state-card .saas-legend {grid-template-columns:repeat(2,minmax(0,1fr));}
 }
 .org-link {display:flex;align-items:center;justify-content:center;text-decoration:none;margin-top:8px;}
+@media(min-width:768px){
+ .saas-org main {margin:0;min-height:0;height:100%;}
+}
+@media(min-width:1180px){
+ .org-management {grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;}
+}

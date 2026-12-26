@@ -62,3 +62,11 @@
  .saas-admin .adm-agents .ds-row {background:var(--bg);border:1px solid var(--line);border-radius:12px;min-width:0;box-shadow:none;}
  .saas-admin .adm-agents .ds-row::after {display:none;}
 }
+@media(min-width:1180px) {
+ .adm-dashboard {display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);grid-template-areas:"title actions" "metrics metrics" "panels panels";gap:16px;align-items:start;}
+ .adm-dashboard-title {grid-area:title;margin:0;}
+ .adm-dashboard .adm-raccourcis {grid-area:actions;align-self:center;justify-self:end;margin:0;width:min(100%,420px);}
+ .adm-dashboard .adm-chiffres {grid-area:metrics;}
+ .adm-dashboard-grid {grid-area:panels;margin-top:0;}
+ .adm-dashboard-main {align-self:start;}
+}
