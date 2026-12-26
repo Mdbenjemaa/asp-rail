@@ -14,6 +14,8 @@ import { checkCode, clearAccess, cleanCode, codeFromHash, decide, dureeTexte, fo
 
 // L'espace administrateur (et la bibliothèque Supabase) ne se charge que quand on l'ouvre.
 const AdminScreen = lazy(() => import('../admin/AdminScreen'));
+const Organisation = lazy(() => import('../organisation/Organisation'));
+const isOrganisation = () => location.hash === '#gestion' || new URLSearchParams(location.search).get('gestion') === '1';
 
 type Raison = 'premier' | 'coupe' | 'expire' | 'fin';
 
@@ -33,13 +35,14 @@ const apresVerif = (stored: StoredAccess, r: Verification): StoredAccess => ({
 });
 
 export function Root() {
+  const [gestion, setGestion] = useState(() => !PREVIEW && isOrganisation());
   const [admin, setAdmin] = useState(() => !PREVIEW && isAdminRoute(location.hash, location.search));
   const [open, setOpen] = useState(() => PREVIEW || (!codeFromHash(location.hash) && decide(loadAccess(), Date.now()).open));
   const [raison, setRaison] = useState<Raison>(() => decide(loadAccess(), Date.now()).raison ?? 'premier');
   const [linkCode, setLinkCode] = useState(() => codeFromHash(location.hash));
 
   useEffect(() => {
-    const onHash = () => setAdmin(!PREVIEW && isAdminRoute(location.hash, location.search));
+    const onHash = () => { setGestion(!PREVIEW && isOrganisation()); setAdmin(!PREVIEW && isAdminRoute(location.hash, location.search)); };
     const autreOnglet = (e: StorageEvent) => {
       if (e.key !== 'asp-acces' && e.key !== null) return;
       try {
@@ -61,7 +64,7 @@ export function Root() {
   // Appli ouverte : le code est revérifié tout de suite, puis chaque minute et à chaque retour sur l'appli.
   // Coupé, supprimé ou arrivé à sa fin : l'appli se ferme. Sans réseau : elle reste ouverte le temps permis au code.
   useEffect(() => {
-    if (PREVIEW || !open || admin) return;
+    if (PREVIEW || !open || admin || gestion) return;
     let cancel = false;
     let enCours = false;
     const fermer = (r: Raison) => {
@@ -114,8 +117,11 @@ export function Root() {
       document.removeEventListener('visibilitychange', auRetour);
       window.removeEventListener('online', verifier);
     };
-  }, [open, admin]);
+  }, [open, admin, gestion]);
 
+  if (gestion) {
+    return <Suspense fallback={<main className="gate">Chargement…</main>}><Organisation onExit={() => { history.replaceState(null, '', location.pathname); setGestion(false); setAdmin(false); }}/></Suspense>;
+  }
   if (admin) {
     return (
       <Suspense fallback={<main className="gate">Chargement…</main>}>
@@ -257,6 +263,7 @@ function CodeScreen(p: { raison: Raison; initialCode: string; autoSubmit: boolea
         <button type="button" className="gate-admin link-btn" onClick={() => setConfidentialite(true)}>
           Confidentialité
         </button>
+        <a className="gate-admin" href="#gestion">Espace professionnel / VD</a>
         <a className="gate-admin" href="#admin">
           Espace administrateur
         </a>
