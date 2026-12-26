@@ -134,6 +134,7 @@ export function AdminApp(p: { role: Role; msg: string | null; setMsg: (m: string
       </header>
 
       <main className="adm-corps">
+        <a className="btn wide" href="#gestion">Organisation et frais VD</a>
         {!ent ? (
           <p className="adm-vide">Aucune entreprise pour le moment.</p>
         ) : !lu && onglet !== 'archives' && onglet !== 'entreprise' ? (
