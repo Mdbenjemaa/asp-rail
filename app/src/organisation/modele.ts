@@ -2,7 +2,7 @@ export const LIBELLES_ROLES = { agent: 'Agent', chef: 'Chef d’équipe', exploi
 export type RoleOrg = keyof typeof LIBELLES_ROLES;
 export type Statut = 'brouillon' | 'soumis' | 'a_corriger' | 'controle' | 'valide' | 'transmis' | 'paye';
 export const STATUTS: Record<Statut, string> = { brouillon: 'Brouillon', soumis: 'À contrôler', a_corriger: 'À corriger', controle: 'À valider', valide: 'Validé', transmis: 'Transmis à la paie', paye: 'Payé' };
-export interface Entreprise { id: string; nom: string; admin: boolean; taux: number | null }
+export interface Entreprise { id: string; nom: string; admin: boolean; taux: number | null; plateforme?: boolean }
 export interface Agence { id: string; entreprise_id: string; nom: string }
 export interface Equipe extends Agence { agence_id: string }
 export interface Attribution { id: string; entreprise_id: string; agence_id: string; equipe_id: string | null; nom: string; role: RoleOrg; actif: boolean; email?: string }

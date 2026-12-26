@@ -16,7 +16,7 @@ import { checkCode, clearAccess, cleanCode, codeFromHash, decide, dureeTexte, fo
 // L'espace administrateur (et la bibliothèque Supabase) ne se charge que quand on l'ouvre.
 const AdminScreen = lazy(() => import('../admin/AdminScreen'));
 const Organisation = lazy(() => import('../organisation/Organisation'));
-const isOrganisation = () => location.hash === '#gestion' || new URLSearchParams(location.search).get('gestion') === '1';
+const isOrganisation = () => location.hash === '#gestion' || (!/^#admin(?:$|[&?/])/.test(location.hash) && new URLSearchParams(location.search).get('gestion') === '1');
 
 type Raison = 'premier' | 'coupe' | 'expire' | 'fin';
 
@@ -43,13 +43,18 @@ export function Root() {
   const [linkCode, setLinkCode] = useState(() => codeFromHash(location.hash));
 
   useEffect(() => {
-    const onHash = () => { setGestion(!PREVIEW && isOrganisation()); setAdmin(!PREVIEW && isAdminRoute(location.hash, location.search)); };
+    let pro=!PREVIEW&&(isOrganisation()||isAdminRoute(location.hash,location.search));
+    const onHash=()=>{
+      const g=!PREVIEW&&isOrganisation(),a=!PREVIEW&&isAdminRoute(location.hash,location.search);
+      if(pro&&!g&&!a)void import('../admin/client').then(m=>m.fermerSessionSaas()).catch(()=>undefined);
+      pro=g||a;setGestion(g);setAdmin(a);
+    };
     const autreOnglet = (e: StorageEvent) => {
       if (e.key !== 'asp-acces' && e.key !== null) return;
       try {
         const avant = JSON.parse(e.oldValue ?? 'null');
         const apres = loadAccess();
-        if (avant?.code !== apres?.code || proprietaireDe(avant) !== proprietaireDe(apres)) location.reload();
+        if (avant?.code !== apres?.code || proprietaireDe(avant) !== proprietaireDe(apres)) {try{sessionStorage.removeItem('asp-saas-auth');}catch{/* stockage indisponible */}location.reload();}
       } catch {
         location.reload();
       }
