@@ -109,7 +109,7 @@ export function Lecteur(p: {
   texteRetirer?: string;
   /** Espace administrateur : le fichier vient de l'espace de stockage, et pas de « J'ai lu ». */
   charger?: (d: DocAgent) => Promise<File>;
-  /** Le document d'un autre agent (vu par le responsable) : ni « J'ai lu » ni signature. */
+  /** Le document d'un autre agent (vu par le responsable) : ni « J'ai lu » ni signature. Comme `doc.consultation`. */
   consultation?: boolean;
   /** En bas, avant les boutons : le suivi et les actions du responsable. */
   pied?: ReactNode;
@@ -128,7 +128,7 @@ export function Lecteur(p: {
   const [signature, setSignature] = useState<'ferme' | 'ouvert'>('ferme');
   const [compris, setCompris] = useState(false);
   const [png, setPng] = useState<string | null>(null);
-  const moi = !charger && !p.consultation;
+  const moi = !charger && !p.consultation && !doc.consultation;
   const v = validite(doc.valide_au, aujourdhui());
 
   useEffect(() => {

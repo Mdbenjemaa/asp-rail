@@ -264,7 +264,7 @@
 .ph-titre { font-size: 15px; }
 .ph-carte .ds-btn.text { align-self: flex-start; padding: 0 4px; }
 
-/* ---------- Documents : sacs des chantiers, mon dossier, lecteur ---------- */
+/* ---------- Documents : fiches des chantiers, mon dossier, lecteur ---------- */
 .doc-pastille { flex: none; padding: 3px 9px; border-radius: 999px; background: var(--warn-bg, #fef3c7); color: var(--warn-ink, #92400e); font-size: 13px; white-space: nowrap; }
 .doc-pastille.rouge { background: var(--err-bg, #fee2e2); color: var(--err-ink, #b91c1c); }
 .doc-alerte { display: flex; gap: 10px; align-items: flex-start; margin: 12px 0 0; padding: 12px 14px; border-radius: 16px; background: var(--warn-bg, #fef3c7); color: var(--warn-ink, #92400e); font-size: 15px; font-weight: 600; line-height: 1.4; }
@@ -273,6 +273,35 @@
 .doc-etat .ds-btn.text, .doc-intro .ds-btn.text { min-height: 32px; padding: 0 4px; }
 .doc-intro { margin-top: 0; }
 .doc-vide { padding: 4px var(--pad-card) 12px; }
+/* Fiche d'un chantier : photos, titre, infos, encadré d'état. */
+.fc-photos { position: relative; margin: 0 0 16px; border-radius: 16px; overflow: hidden; background: var(--surface-3); }
+.fc-defile { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.fc-defile::-webkit-scrollbar { display: none; }
+.fc-photo { flex: 0 0 100%; aspect-ratio: 4 / 3; scroll-snap-align: start; display: grid; place-items: center; color: var(--muted); }
+.fc-photo img { width: 100%; height: 100%; min-height: 0; object-fit: cover; display: block; }
+.fc-bulle { position: absolute; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border: 0; border-radius: 22px; background: rgba(16, 19, 26, 0.72); color: #fff; font: inherit; font-size: 15px; font-weight: 600; }
+.fc-bulle.gauche { left: 10px; bottom: 10px; }
+.fc-bulle.droite { right: 10px; bottom: 10px; }
+.fc-bulle.haut { right: 10px; top: 10px; }
+.fc-vide { width: 100%; min-height: 130px; display: grid; place-items: center; align-content: center; gap: 8px; border: 2px dashed var(--muted); border-radius: 16px; background: none; color: var(--ink); font: inherit; font-weight: 600; }
+.fc-titre { margin: 0 0 10px; font-size: calc(24px * var(--fs)); line-height: 1.2; font-weight: 700; }
+.fc-infos { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; color: var(--muted); font-size: 15.5px; line-height: 1.35; }
+.fc-infos li { display: flex; gap: 10px; align-items: flex-start; }
+.fc-infos svg { flex: none; }
+.fc-nav { display: flex; justify-content: space-between; margin: 8px 0 0; }
+.fc-nav .ds-btn { padding: 0 4px; }
+.fc-nav .ds-btn:disabled { visibility: hidden; }
+.fc-carte { margin: 8px 0 12px; border-radius: 16px; overflow: hidden; background: var(--bg); box-shadow: var(--elev); }
+.fc-carte-tete { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; padding: 14px var(--pad-card); background: var(--brand-soft); font-size: 14.5px; }
+.fc-carte-tete.fin { background: var(--warn-bg, #fef3c7); color: var(--warn-ink, #92400e); }
+.fc-carte-tete span { display: grid; gap: 2px; }
+.fc-carte-tete span:last-child { text-align: right; }
+.fc-carte-tete span:first-child b { font-size: calc(24px * var(--fs)); line-height: 1.15; }
+.fc-carte-corps { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 18px; padding: 14px var(--pad-card); font-size: 15px; }
+.fc-carte-corps b { font-size: calc(24px * var(--fs)); }
+.fc-carte-corps i { margin-left: auto; padding: 4px 11px; border-radius: 999px; background: var(--surface-2); font-style: normal; font-size: 13.5px; font-weight: 700; }
+.fc-carte p { margin: 0; padding: 0 var(--pad-card) 14px; color: var(--muted); font-size: 14.5px; }
+.doc-formation-plus { margin-top: 12px; }
 .doc-suivre { margin: 12px 0 4px; }
 .doc-suivre .asp-toggle { padding: 12px var(--pad-card); }
 .doc-accueil { margin-top: 14px; }

@@ -6,7 +6,7 @@
  *   chantier en cours de son entreprise, ou de son propre dossier) ;
  * - « deposer » : l'agent met un document dans son dossier personnel (photo de sa carte d'habilitation, PDF de son
  *   autorisation d'accès aux emprises…), rangé dans l'espace privé de son entreprise ;
- * - « partager » : le responsable d'un chantier y dépose un document (ISF, accueil sécurité…), ou l'envoie dans le
+ * - « partager » : le responsable d'un chantier y dépose un document (ISF, accueil sécurité…) ou une photo, ou l'envoie dans le
  *   dossier d'un agent de son chantier (habilitation, accès aux emprises) ; « à signer » si l'agent doit le signer ;
  *   nouvelle version d'un document (l'ancien est retiré) ;
  * - « retirer » : le responsable retire un document de son chantier, ou qu'il a envoyé à un agent ; le fichier est effacé.
@@ -24,7 +24,7 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 
 const MAX = 10 * 1024 * 1024;
 const CATEGORIES = new Set(['habilitation', 'emprise', 'autre']);
-const CATEGORIES_CHANTIER = new Set(['isf', 'csf', 'ppsps', 'pdp', 'acces', 'plan', 'autre']);
+const CATEGORIES_CHANTIER = new Set(['isf', 'csf', 'ppsps', 'pdp', 'acces', 'plan', 'photo', 'autre']);
 const TYPES: Record<string, { ext: string; debut: number[] }> = {
   'application/pdf': { ext: 'pdf', debut: [0x25, 0x50, 0x44, 0x46, 0x2d] },
   'image/jpeg': { ext: 'jpg', debut: [0xff, 0xd8, 0xff] },
@@ -84,7 +84,7 @@ Deno.serve(async (req: Request) => {
     const type = texte(b.type, 40);
     const t = TYPES[type];
     const nom = texte(b.nom_fichier, 120).replace(/[^A-Za-z0-9._-]/g, '-') || `document.${t?.ext ?? 'pdf'}`;
-    if (!categories.has(categorie) || !titre || !t || (valideAu && !JOUR.test(valideAu))) return { erreur: json({ ok: false, raison: 'donnees' }, 400) };
+    if (!categories.has(categorie) || (categorie === 'photo' && type === 'application/pdf') || !titre || !t || (valideAu && !JOUR.test(valideAu))) return { erreur: json({ ok: false, raison: 'donnees' }, 400) };
     if (typeof b.fichier !== 'string' || b.fichier.length > Math.ceil((MAX * 4) / 3) + 8) return { erreur: json({ ok: false, raison: 'taille' }, 413) };
     const octets = decoder(b.fichier);
     if (!octets || octets.length < 100 || octets.length > MAX) return { erreur: json({ ok: false, raison: 'taille' }, 413) };
@@ -147,7 +147,7 @@ Deno.serve(async (req: Request) => {
       reference: f.reference,
       valide_au: f.valide_au,
       remplace_id: remplace,
-      a_signer: b.a_signer === true,
+      a_signer: b.a_signer === true && (v.categorie ?? f.categorie) !== 'photo',
       ajoute_par: (v.nom ?? 'Responsable').slice(0, 120),
       par_agent: false,
       par_code: v.code_id,

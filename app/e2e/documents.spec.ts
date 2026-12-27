@@ -1,4 +1,4 @@
-import { expect, openApp, shot, test } from './helpers';
+import { expect, ongletDocuments, openApp, shot, test } from './helpers';
 
 const DEMO = { 'asp-acces': { code: 'DEMODOCS', nom: 'Agent démo', verifie: Date.now(), demo: true } };
 
@@ -81,6 +81,71 @@ test('documents (démo) : sac d’un chantier, lecture et « J’ai lu », sans 
   await page.getByRole('dialog', { name: 'Document : Carte SECUFER' }).getByRole('button', { name: 'Retirer de mon dossier' }).click();
   await expect(page.locator('.ds-snack')).toContainText('Document retiré de ton dossier.');
   await expect(ajoute).toHaveCount(0);
+});
+
+test('fiche chantier (démo) : formations tenues par le responsable, fiche d’un autre chantier en consultation', async ({ page }) => {
+  page.on('dialog', (d) => void d.accept());
+  await openApp(page, { home: true, general: true, storage: DEMO });
+  const docs = await ongletDocuments(page);
+  await docs.getByRole('button', { name: /^RVB Démo · Lieusaint – Melun/ }).click();
+  const fiche = page.getByRole('dialog', { name: 'Documents · RVB Démo · Lieusaint – Melun' });
+  // En haut : photos, infos, où en est le chantier.
+  await expect(fiche.getByRole('heading', { name: 'RVB Démo · Lieusaint – Melun' })).toBeVisible();
+  await expect(fiche.getByRole('img', { name: 'Voie 1, côté Melun' })).toBeVisible();
+  await expect(fiche.getByLabel('Photo 1 sur 2')).toBeVisible();
+  const etat = fiche.getByRole('region', { name: 'État du chantier' });
+  await expect(etat).toContainText('Se termine dans90 jours');
+  await expect(etat).toContainText('En cours');
+  await shot(page, '92a-fiche-haut');
+  await fiche.getByLabel('Photo du chantier', { exact: true }).setInputFiles('e2e/fixtures/photo-vegetation.jpg');
+  await expect(page.locator('.ds-snack')).toContainText('Photo ajoutée à la fiche.');
+  await expect(fiche.getByLabel('Photo 1 sur 3')).toBeVisible();
+  await fiche.getByRole('button', { name: 'Agrandir' }).click();
+  const photo = page.getByRole('dialog', { name: 'Document : Photo du chantier' });
+  await expect(photo.getByRole('button', { name: 'J’ai lu ce document' })).toHaveCount(0);
+  await photo.getByRole('button', { name: 'Retirer du chantier' }).click();
+  await expect(fiche.getByLabel('Photo 1 sur 2')).toBeVisible();
+  await expect(fiche).toContainText('Tu es responsable : tu mets cette fiche à jour.');
+  await expect(fiche.getByRole('heading', { name: 'Formations nécessaires (3)' })).toBeVisible();
+
+  // Ajouter, corriger, retirer une formation.
+  await fiche.getByRole('button', { name: 'Ajouter une formation' }).click();
+  const ajout = page.getByRole('dialog', { name: 'Ajouter une formation' });
+  await expect(ajout.getByRole('button', { name: 'Ajouter à la fiche' })).toBeDisabled();
+  await ajout.getByLabel('Formation', { exact: true }).fill('CACES');
+  await ajout.getByLabel('Précision (facultatif)').fill('Conducteurs d’engins');
+  await ajout.getByRole('button', { name: 'Ajouter à la fiche' }).click();
+  await expect(page.locator('.ds-snack')).toContainText('« CACES » ajoutée à la fiche.');
+  await expect(fiche.getByRole('heading', { name: 'Formations nécessaires (4)' })).toBeVisible();
+  await shot(page, '92-fiche-responsable');
+  await fiche.getByRole('button', { name: /^CACES/ }).click();
+  const modif = page.getByRole('dialog', { name: 'Modifier la formation' });
+  await modif.getByLabel('Formation', { exact: true }).fill('CACES R490');
+  await modif.getByRole('button', { name: 'Enregistrer' }).click();
+  await fiche.getByRole('button', { name: /^CACES R490/ }).click();
+  await modif.getByRole('button', { name: 'Retirer de la fiche' }).click();
+  await expect(fiche.getByRole('heading', { name: 'Formations nécessaires (3)' })).toBeVisible();
+  // Fiche suivante, puis précédente.
+  await fiche.getByRole('button', { name: 'Suivant' }).click();
+  const nuit = page.getByRole('dialog', { name: 'Documents · Suite rapide Démo · nuit' });
+  await expect(nuit.getByRole('button', { name: 'Lire les documents (2)' })).toBeVisible();
+  await nuit.getByRole('button', { name: 'Précédent' }).click();
+  await fiche.getByRole('button', { name: 'Retour' }).click();
+
+  // Un chantier où je ne suis pas inscrit : je lis tout, je ne change rien, je n'ai rien à signer.
+  await expect(docs).toContainText('Autres chantiers de l’entreprise (1)');
+  await docs.getByRole('button', { name: /^Quais Démo · gare de Melun/ }).click();
+  const autre = page.getByRole('dialog', { name: 'Documents · Quais Démo · gare de Melun' });
+  await expect(autre).toContainText('Tu consultes cette fiche sans être inscrit au chantier. Mise à jour par Sacha Exemple.');
+  await expect(autre).toContainText('SECUFER');
+  await expect(autre.getByRole('button', { name: 'Ajouter une formation' })).toHaveCount(0);
+  await expect(autre.getByRole('button', { name: 'Partager un document' })).toHaveCount(0);
+  await expect(autre.getByRole('checkbox', { name: /Garder sur ce téléphone/ })).not.toBeChecked();
+  await shot(page, '93-fiche-consultation');
+  await autre.getByRole('button', { name: /^PPSPS · Quais/ }).click();
+  const lecteur = page.getByRole('dialog', { name: 'Document : PPSPS · Quais' });
+  await expect(lecteur.locator('.lect-page.dessinee').first()).toBeVisible({ timeout: 20_000 });
+  await expect(lecteur.getByRole('button', { name: 'J’ai lu ce document' })).toHaveCount(0);
 });
 
 test('documents (démo) : signer l’accueil sécurité, partager comme responsable, envoyer une habilitation à un agent, la signer', async ({ page }) => {

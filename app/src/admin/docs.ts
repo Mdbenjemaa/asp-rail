@@ -1,11 +1,11 @@
 /**
- * Documents côté administrateur : les sacs à documents des chantiers, leurs agents et leurs responsables, et les
+ * Documents côté administrateur : les fiches des chantiers (formations, documents), leurs agents et leurs responsables, et les
  * dossiers personnels des agents. Lecture, dépôt dans l'espace de stockage privé (droits de l'admin), nouvelle
  * version, retrait ; qui a lu ou signé, qui pas encore ; la feuille d'émargement ; les échéances qui remontent dans
  * « À surveiller ». Les règles sont des fonctions pures (testées).
  */
 import { reduirePhoto } from '../lib/photos';
-import { dateCourte, jourLocal, validite, type Categorie, type CategorieChantier, type CategoriePerso, type TypeFichier } from '../documents/documents';
+import { dateCourte, jourLocal, validite, type Categorie, type CategorieChantier, type CategoriePerso, type Formation, type TypeFichier } from '../documents/documents';
 import { sb } from './client';
 import type { Alerte, Code } from './donnees';
 
@@ -24,6 +24,15 @@ export interface DocChantierAdmin {
   cree_le: string;
   cree_par: string | null;
   range_le: string | null;
+  /** Qui consulte la fiche : tous les agents de l'entreprise, ou les inscrits seulement. */
+  consultation?: 'tous' | 'inscrits';
+}
+
+/** Une formation nécessaire sur un chantier. */
+export interface FormationAdmin extends Formation {
+  entreprise_id: string;
+  chantier_id: string;
+  modifie_par: string;
 }
 
 export interface DocumentAdmin {
@@ -76,7 +85,7 @@ export interface LectureAdmin {
   lu_le: string;
 }
 
-/** Un chantier dont le sac est encore montré aux agents (pas rangé, pas fini depuis plus de 7 jours). */
+/** Un chantier dont la fiche est encore montrée aux agents (pas rangé, pas fini depuis plus de 7 jours). */
 export function chantierVisible(c: DocChantierAdmin, aujourdhui: string): boolean {
   if (c.range_le) return false;
   if (!c.au) return true;
@@ -174,7 +183,7 @@ export function typeFichier(f: { type: string; name: string }): TypeFichier | nu
 
 export interface DepotAdmin {
   entreprise: string;
-  /** Sac d'un chantier, ou dossier d'un agent. */
+  /** Fiche d'un chantier, ou dossier d'un agent. */
   chantier_id?: string;
   code_id?: string;
   categorie: CategorieChantier | CategoriePerso;
@@ -300,6 +309,23 @@ export async function changerResponsable(m: MembreAdmin, responsable: boolean): 
 /** Retire un agent du chantier : il ne voit plus ses documents (ses lectures et signatures restent). */
 export async function desinscrire(m: MembreAdmin): Promise<void> {
   const { error } = await sb().from('asp_doc_membres').delete().eq('chantier_id', m.chantier_id).eq('code_id', m.code_id);
+  if (error) throw new Error('Retrait impossible.');
+}
+
+/** Ajoute une formation nécessaire à la fiche d'un chantier, ou la corrige (avec son id). */
+export async function poserFormationAdmin(x: { id?: string; entreprise: string; chantier: string; nom: string; detail: string; par: string }): Promise<FormationAdmin> {
+  const champs = { nom: x.nom.trim().slice(0, 120), detail: x.detail.trim().slice(0, 300) || null, modifie_par: x.par.slice(0, 120) || 'Administrateur' };
+  const t = sb().from('asp_doc_formations');
+  const { data, error } = x.id
+    ? await t.update({ ...champs, modifie_le: new Date().toISOString() }).eq('id', x.id).select('*').single()
+    : await t.insert({ ...champs, entreprise_id: x.entreprise, chantier_id: x.chantier }).select('*').single();
+  if (error || !data) throw new Error('Formation non enregistrée. Vérifie le réseau.');
+  return data as FormationAdmin;
+}
+
+/** Retire une formation de la fiche. */
+export async function retirerFormationAdmin(id: string): Promise<void> {
+  const { error } = await sb().from('asp_doc_formations').delete().eq('id', id);
   if (error) throw new Error('Retrait impossible.');
 }
 

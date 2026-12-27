@@ -53,7 +53,8 @@ export function Confidentialite({ onClose }: { onClose: () => void }) {
           </li>
           <li>
             <b>Les documents</b> : quand tu indiques avoir lu un document de chantier (« J’ai lu ») ou que tu le signes au doigt, ton nom, l’heure
-            et ta signature sont notés pour ton entreprise ; le responsable du chantier voit qui a lu et signé (pas l’image de la signature). Les
+            et ta signature sont notés pour ton entreprise ; le responsable du chantier voit qui a lu et signé (pas l’image de la signature). Le
+            nom des responsables d’un chantier s’affiche sur sa fiche, que les agents de l’entreprise peuvent consulter. Les
             documents de ton dossier (habilitations, accès aux emprises) sont gardés pour toi et l’administrateur de ton entreprise ; le
             responsable d’un de tes chantiers voit seulement ceux qu’un responsable t’a envoyés.
           </li>

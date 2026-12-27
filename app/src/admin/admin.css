@@ -164,7 +164,9 @@ p.adm-gros-code { text-align: center; padding: 14px; border-radius: 16px; backgr
   .eq-membres li .eq-code { grid-column: 1 / -1; }
 }
 
-/* ---------- Documents : sacs des chantiers, dossiers des agents ---------- */
+/* ---------- Documents : fiches des chantiers, dossiers des agents ---------- */
+.adm-lignes .adm-formation-detail { white-space: normal; }
+.adm-formation-plus { margin-top: 8px; }
 .adm-docs { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 8px; }
 .adm-doc { border-radius: 14px; background: var(--surface-2); overflow: hidden; }
 .adm-doc.ouvert { outline: 2px solid var(--line-strong, rgba(0, 0, 0, 0.12)); }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aGarder, aLire, alertes, aSigner, lireChantier, lireDoc, parCategorie, texteAlertes, textePeriode, texteSuivi, texteTaille, trierChantiers, validite, type ChantierDocs, type DocAgent } from './documents';
+import { aGarder, aLire, alertes, aSigner, etatChantier, lireChantier, lireDoc, parCategorie, texteAlertes, textePeriode, texteSuivi, texteTaille, trierChantiers, validite, type ChantierDocs, type DocAgent } from './documents';
 
 const doc = (o: Partial<DocAgent>): DocAgent => ({
   id: 'd',
@@ -22,7 +22,7 @@ const doc = (o: Partial<DocAgent>): DocAgent => ({
   signe_le: null,
   ...o,
 });
-const chantier = (id: string, documents: DocAgent[]): ChantierDocs => ({ id, nom: id, ligne: null, lieu: null, du: null, au: null, responsable: false, documents, membres: [] });
+const chantier = (id: string, documents: DocAgent[]): ChantierDocs => ({ id, nom: id, ligne: null, lieu: null, du: null, au: null, responsable: false, inscrit: true, responsables: [], formations: [], photos: [], documents, membres: [] });
 
 describe('documents', () => {
   it('validité : périmé, dernier jour, bientôt (30 jours), valable, sans date', () => {
@@ -108,5 +108,40 @@ describe('documents', () => {
     const c = lireChantier({ id: 'c', nom: 'Ch', responsable: true, documents: [{ id: 'a' }], membres: [{ id: 'm', nom: 'Léa', documents: [] }, { nom: 'sans id' }] });
     expect(c).toMatchObject({ responsable: true, documents: [], membres: [{ id: 'm', nom: 'Léa', responsable: false, documents: [] }] });
     expect(lireChantier({ id: 'c' })).toBeNull();
+  });
+
+  it('photos du chantier : à part des documents, gardées avec eux, jamais à lire', () => {
+    const d = { chantier_id: 'c', titre: 'T', nom_fichier: 'f', type: 'image/jpeg' };
+    const c = lireChantier({ id: 'c', nom: 'Ch', documents: [{ ...d, id: 'p1', categorie: 'photo', cree_le: '1' }, { ...d, id: 'p2', categorie: 'photo', cree_le: '2' }, { ...d, id: 'x', categorie: 'plan', cree_le: '3' }] })!;
+    expect(c.photos.map((x) => x.id)).toEqual(['p2', 'p1']);
+    expect(c.documents.map((x) => x.id)).toEqual(['x']);
+    expect(alertes([c], [], ['c'], '2026-12-25').aLire).toBe(1);
+    expect(aGarder([c], [], ['c']).map((x) => x.id)).toEqual(['p2', 'p1', 'x']);
+    // La copie du téléphone se relit pareil.
+    expect(lireChantier(JSON.parse(JSON.stringify(c)))).toEqual(c);
+  });
+
+  it('état d’un chantier : à venir, en cours, dernière semaine, terminé, sans dates', () => {
+    const j = '2026-12-25';
+    expect(etatChantier({ du: '2026-12-26', au: null }, j)).toMatchObject({ avant: 'Commence dans', valeur: '1 jour', pastille: 'À venir' });
+    expect(etatChantier({ du: '2026-11-25', au: '2027-03-25' }, j)).toMatchObject({ avant: 'Se termine dans', valeur: '90 jours', jour: '25/03/2027', pastille: 'En cours' });
+    expect(etatChantier({ du: null, au: '2027-01-01' }, j)).toMatchObject({ valeur: '7 jours', pastille: 'Dernière semaine' });
+    expect(etatChantier({ du: null, au: j }, j)).toMatchObject({ avant: 'Se termine', valeur: 'aujourd’hui' });
+    expect(etatChantier({ du: null, au: '2026-12-23' }, j)).toMatchObject({ valeur: '2 jours', pastille: 'Terminé' });
+    expect(etatChantier({ du: j, au: null }, j)).toMatchObject({ avant: 'En cours depuis', valeur: '1 jour' });
+    expect(etatChantier({ du: null, au: null }, j)).toBeNull();
+  });
+
+  it('fiche d’un chantier : formations, responsables ; consultée sans être inscrit, rien à lire ni à signer', () => {
+    const d = { id: 'a', chantier_id: 'c', titre: 'T', categorie: 'isf', nom_fichier: 'f.pdf', cree_le: 'x' };
+    const brut = { id: 'c', nom: 'Ch', responsables: ['Paul', 3], formations: [{ id: 'f', nom: 'SECUFER', detail: null }, { id: 'g' }, null], documents: [d, { ...d, id: 'b', a_signer: true }] };
+    const mien = lireChantier(brut)!;
+    expect(mien).toMatchObject({ inscrit: true, responsables: ['Paul'], formations: [{ id: 'f', nom: 'SECUFER', detail: null }] });
+    expect(alertes([mien], [], ['c'], '2026-12-25')).toMatchObject({ aLire: 1, aSigner: 1 });
+    const autre = lireChantier({ ...brut, inscrit: false })!;
+    expect(autre.inscrit).toBe(false);
+    expect(alertes([autre], [], ['c'], '2026-12-25')).toMatchObject({ aLire: 0, aSigner: 0 });
+    // Une copie d'avant les fiches se relit sans erreur.
+    expect(lireChantier({ id: 'c', nom: 'Ch', documents: [] })).toMatchObject({ inscrit: true, responsables: [], formations: [] });
   });
 });

@@ -39,8 +39,8 @@ const doc = (x: Partial<DocumentAdmin> = {}): DocumentAdmin => ({
   ...x,
 });
 
-describe('sacs à documents (admin)', () => {
-  it('un sac est montré aux agents jusqu’à 7 jours après la fin du chantier, et plus du tout une fois rangé', () => {
+describe('fiches chantier (admin)', () => {
+  it('une fiche est montrée aux agents jusqu’à 7 jours après la fin du chantier, et plus du tout une fois rangée', () => {
     expect(chantierVisible(chantier(), '2026-12-07')).toBe(true);
     expect(chantierVisible(chantier({ au: null }), '2026-12-07')).toBe(true);
     expect(chantierVisible(chantier({ au: '2026-11-30' }), '2026-12-07')).toBe(true);
