@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { lazy,Suspense,useEffect, useState, type FormEvent } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { sb, fermerSessionSaas } from '../admin/client';
 import { actions, csvVD, exportables, LIBELLES_ROLES, STATUTS, type ActionVD, type Attribution, type Entreprise, type Espace, type RoleOrg, type VD } from './modele';
@@ -14,7 +14,8 @@ const EUR = (v: number) => v.toLocaleString('fr-FR',{style:'currency',currency:'
 const JOUR = () => new Date().toLocaleDateString('sv', {timeZone:'Europe/Paris'});
 const MOIS = () => JOUR().slice(0,7);
 const texte = (e: unknown) => e && typeof e==='object' && 'message' in e ? String(e.message) : 'Le serveur ne répond pas. Réessaie avec du réseau.';
-type VueOrg = 'vd' | 'mes' | 'validations' | 'paie' | 'org' | 'modules' | ModuleMetier;
+const DaprExtension=lazy(()=>import('../dapr/DaprExtension'));
+type VueOrg = 'dapr' | 'vd' | 'mes' | 'validations' | 'paie' | 'org' | 'modules' | ModuleMetier;
 type Mutation = (rpc: 'asp_org_gerer'|'asp_org_deplacement', action: string,p: Record<string,unknown>)=>Promise<boolean>;
 const TITRES: Record<string,string> = { creer:'Brouillon créé', modifier:'Déclaration corrigée', soumettre:'Déclaration confirmée et envoyée', controler:'Contrôle du chef', valider:'Validation exploitation', corriger:'Correction demandée', transmettre:'Transmis à la paie', payer:'Marqué payé' };
 const BOUTONS: Record<ActionVD,string> = { modifier:'Modifier',soumettre:'Confirmer et envoyer',controler:'Contrôler et transmettre',valider:'Valider pour la paie',corriger:'Demander une correction',transmettre:'Marquer transmis',payer:'Marquer payé' };
@@ -144,11 +145,12 @@ function EspaceConnecte({uid,email,onExit,onLogout}:{uid:string;email:string;onE
     }
     if(e?.admin||e?.plateforme)nav.push({id:'modules',label:'Accès aux modules',icon:'sliders'});
   }
+  if(role('agent')||role('chef')||role('exploitation')||e?.admin||e?.plateforme) nav.push({id:'dapr',label:'DAPR Dispatch',icon:'tool'});
   if(e?.admin)nav.push({id:'org',label:'Organisation',icon:'people'});
   const vue=nav.some(n=>n.id===tab)?tab:'vd';
   const vdActif=role('agent')||role('chef')||role('exploitation')||role('paie');
   const vueMetier=(Object.keys(MODULES) as ModuleMetier[]).find(t=>t===vue);
-  const titreVue=vueMetier?MODULES[vueMetier].nom:vue==='modules'?'Gestion des modules':vue==='org'?'Organisation et accès':vue==='mes'?'Mes déplacements':vue==='validations'?'File de validation':vue==='paie'?'Paie et exports':'Tableau de bord';
+  const titreVue=vue==='dapr'?'DAPR Dispatch':vueMetier?MODULES[vueMetier].nom:vue==='modules'?'Gestion des modules':vue==='org'?'Organisation et accès':vue==='mes'?'Mes déplacements':vue==='validations'?'File de validation':vue==='paie'?'Paie et exports':'Tableau de bord';
   return <div className="org saas-org">
     <aside className="org-sidebar saas-side">
       <div className="org-sidebar-brand"><SaasBrand sub="Espace professionnel"/></div>
@@ -171,8 +173,10 @@ function EspaceConnecte({uid,email,onExit,onLogout}:{uid:string;email:string;onE
       {d&&!e&&<section className="org-card"><h2>En attente d’affectation</h2><p>Ton compte est connecté. L’administrateur de ton entreprise doit l’associer à une agence, une équipe et un rôle.</p></section>}
       {d&&e&&<>
         <div className="org-page-context"><div><p className="saas-kicker">Espace {e.nom}</p><h2>{titreVue}</h2><p>Les données affichées sont limitées à tes affectations et droits.</p></div><div className="org-roles" aria-label="Mes rôles">{e.admin&&<span>Administration entreprise</span>}{roles.map(r=><span key={r.id}>{LIBELLES_ROLES[r.role]} · {d.agences.find(a=>a.id===r.agence_id)?.nom}{r.equipe_id?' / '+(d.equipes.find(q=>q.id===r.equipe_id)?.nom??''):''}</span>)}</div></div>
+        {vue==='vd'&&nav.some(n=>n.id==='dapr')&&<section className="org-card"><div className="saas-panel-title"><h2>Extension DAPR Dispatch</h2><button className="btn primary" onClick={()=>changerVue('dapr')}>Ouvrir DAPR</button></div><p>Planning, équipes, mouvements de boîtiers et preuves de mission depuis le même compte ASP Rail.</p></section>}
         {vue==='vd'&&metiers&&<MetiersOverview data={metiers} roles={roles} uid={uid} onOpen={changerVue}/>}
-        {vue==='modules'&&metiers&&(e.admin||e.plateforme)?<ModulesConfig key={e.id} e={e} data={metiers} busy={busy} mutate={mutateMetier}/>
+        {vue==='dapr'?<Suspense fallback={<p role="status">Chargement DAPR…</p>}><DaprExtension key={e.id} e={e} agences={d.agences} equipes={d.equipes} roles={roles} uid={uid}/></Suspense>
+          :vue==='modules'&&metiers&&(e.admin||e.plateforme)?<ModulesConfig key={e.id} e={e} data={metiers} busy={busy} mutate={mutateMetier}/>
           :vueMetier&&metiers?<MetierPage key={e.id+':'+vueMetier} type={vueMetier} data={metiers} roles={roles} uid={uid} mois={mois} setMois={setMois} busy={busy} mutate={mutateMetier} client={sb()} reload={()=>setVersion(v=>v+1)} onPrefill={x=>{setPrefill(x);setTab('heures');}} initial={prefill} onInitialClose={()=>setPrefill(null)}/>
           :vue==='org'&&e.admin?<Gestion key={e.id} e={e} d={d} busy={busy} mutate={mutate}/>
           :vue==='vd'&&!vdActif?(e.admin?<OrgAdminOverview e={e} d={d} onOrganisation={()=>changerVue('org')}/>

@@ -169,3 +169,39 @@ test('SaaS plateforme : autoriser les modules sans afficher les dossiers financi
  const vd=page.locator('article.metier-setting').filter({hasText:'Voyages de détente'});await vd.getByRole('checkbox',{name:'Autorisation plateforme'}).click();await expect(vd).toContainText('Créations suspendues');
  await expect(page.getByRole('heading',{name:'Rattachement terrain nominatif'})).toHaveCount(0);
 });
+
+test('DAPR extension : exploitation affecte des boîtiers dans son espace ASP, puis voit la carte',async({page})=>{
+ const {nav}=await fixture(page,'exploitation',[],{width:1280,height:900});
+ const missions: Record<string,unknown>[]=[];
+ const state={entreprise_id:entreprise,actif:true,autorise:true,local_actif:true,admin:false,plateforme:false,telephone_verifie:false,
+ agents:[{id:'m-agent',nom:'Agent fictif',user_id:agent,agence_id:agence,equipe_id:equipe,planning:'Chantier test'}],
+ boitiers:[{id:'b1',agence_id:agence,numero:'FICT-001',type:'Boîtier fictif',etat:'reserve'}],missions};
+ await page.route('**/rest/v1/rpc/asp_org_dapr',r=>r.fulfill({json:state}));
+ await page.route('**/rest/v1/rpc/asp_org_dapr_action',r=>{
+  const {action,p}=r.request().postDataJSON();expect(action).toBe('affecter');expect(p.items.length).toBe(1);expect(p.items[0].membre_id).toBe('m-agent');
+  missions.push({id:'m1',entreprise_id:entreprise,agence_id:agence,equipe_id:equipe,agent_id:agent,agent_nom:'Agent fictif',boitier_id:'b1',numero:'FICT-001',type_boitier:'Boîtier fictif',jour:today,chantier:p.chantier,ligne:p.ligne,voie:p.voie,groupe_dispatch:p.groupe_dispatch,pk_depart:p.items[0].pk_depart,pk_cible:p.items[0].pk_cible,mouvement:p.items[0].mouvement,consigne:'',statut:'a_faire',revision:1,controle_par:null,cloture_par:null,rapports:[],journal:[]});
+  return r.fulfill({json:{nombre:1}});
+ });
+ await nav.getByRole('button',{name:'DAPR Dispatch'}).click();await page.getByRole('button',{name:'Affecter les mouvements'}).click();
+ await page.getByLabel('Chantier du planning').selectOption('Chantier test');
+ await page.getByLabel('Chantier / mission').fill('Chantier test');
+ await page.getByLabel('Groupe dispatch').fill('Groupe fictif');
+ await page.getByLabel('Ligne ferroviaire').fill('830000');
+ await page.getByLabel('Agent nominatif').selectOption('m-agent');
+ await page.getByLabel('Boîtier',{exact:true}).selectOption('b1');
+ await page.getByLabel('PK départ / dépôt').fill('28+500');
+ await page.getByLabel('PK cible prescrit').fill('28+718');
+ await page.getByRole('button',{name:'Affecter 1 mouvement(s)'}).click();
+ await expect(page.getByText('FICT-001 · Boîtier fictif')).toBeVisible();
+ await expect(page.getByRole('img',{name:'Tracé ferroviaire et repères déclarés'})).toBeVisible();
+ await shot(page,'dapr-extension-exploitation');
+});
+test('DAPR extension : un agent sans mobile confirmé voit uniquement la demande de vérification',async({page})=>{
+ const {nav}=await fixture(page,'agent',[],{width:390,height:844});
+ await page.route('**/rest/v1/rpc/asp_org_dapr',r=>r.fulfill({json:{entreprise_id:entreprise,actif:true,autorise:true,local_actif:true,admin:false,plateforme:false,telephone_verifie:false,agents:[],boitiers:[],missions:[]}}));
+ await nav.getByRole('button',{name:'DAPR Dispatch'}).click();
+ await expect(page.getByRole('heading',{name:'Vérifier mon téléphone'})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Affecter les mouvements'})).toHaveCount(0);
+ await expect(page.getByRole('button',{name:'Demander le SMS'})).toBeVisible();
+ await shot(page,'dapr-extension-mobile');
+});
