@@ -90,3 +90,6 @@
 @media(min-width:601px){.dapr-form{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}}
 @media(min-width:1050px){.dapr-form{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:600px){.dapr-eyebrow .dapr-icon{width:26px;height:26px;border-radius:7px}.dapr-eyebrow .dapr-icon svg{width:16px;height:16px}.dapr-intro h2{margin:7px 0 4px}.dapr-intro{gap:9px}.dapr-safety{padding:7px;border-radius:8px}.dapr-extension .dapr-nav-btn{min-height:54px}.dapr-metric-grid{gap:6px}.dapr-extension .dapr-metric{min-height:67px;padding:8px 11px}.dapr-metric[aria-pressed=true]{padding:7px 10px}.dapr-metric strong{font-size:1.55rem}.dapr-form-heading{margin-top:16px}}
+@media(max-width:850px){.dapr-nav:has([data-situation]){grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-columns:auto}.dapr-nav:has([data-situation]) .dapr-nav-btn{min-height:46px}}
+.dapr-batch fieldset{margin:0;padding:0;border:0;min-width:0;display:grid;gap:8px}
+.dapr-work-grid.map-view{grid-template-columns:minmax(0,1fr)}

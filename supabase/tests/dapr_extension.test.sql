@@ -77,5 +77,32 @@ select pg_temp.connecter('da100000-0000-0000-0000-000000000004');
 select is(pg_temp.m('cloturer',4)->>'statut','cloture','exploitation clôture administrativement');
 select pg_temp.deconnecter();
 select is((select etat from asp_org.dapr_boitier where id='da500000-0000-0000-0000-000000000001'),'anomalie','clôture ne remet pas en service un boîtier signalé');
+
+-- Situations multi-voies : seul exploitation peut créer les fiches ; l'agent voit ensuite son mouvement.
+create function pg_temp.situation(rev int, conf boolean) returns jsonb language sql as $$
+ select jsonb_build_object('entreprise_id','da000000-0000-0000-0000-000000000001','agence_id','da200000-0000-0000-0000-000000000001',
+ 'situation',jsonb_build_object('id','da700000-0000-0000-0000-000000000001','agence_id','da200000-0000-0000-0000-000000000001','jour','2026-12-30','chantier','Exercice fictif','reference','TEST sans usage terrain','revision',rev,'etat','brouillon',
+ 'voies',jsonb_build_array(jsonb_build_object('id','da800000-0000-0000-0000-000000000001','nom','Voie test','ligne','123456','sens','croissant','role','annoncee','debut','1+000','fin','1+100','longueur','100','poa','0+990','rearmement','')),
+ 'placements',jsonb_build_array(jsonb_build_object('id','da900000-0000-0000-0000-000000000001','voie_id','da800000-0000-0000-0000-000000000001','type','Test','numero','FICT-002','boitier_id','da500000-0000-0000-0000-000000000002','pk','1+050','pk_depart','Dépôt','mouvement','installer','membre_id','da400000-0000-0000-0000-000000000001','groupe','Fictif','consigne','Exercice','confirme',conf))));
+$$;
+select ok(not has_table_privilege('authenticated','asp_org.dapr_situation','select'),'situations privées');
+select ok(not has_function_privilege('anon','public.asp_org_dapr_situation(text,jsonb)','execute'),'situation anonyme interdite');
+select pg_temp.connecter('da100000-0000-0000-0000-000000000003');
+select throws_ok($$ select public.asp_org_dapr_situation('sauver',pg_temp.situation(0,false)) $$,'42501',null,'chef ne prépare pas la situation');
+select throws_ok($$select public.asp_org_dapr_action('affecter','{"entreprise_id":"da000000-0000-0000-0000-000000000001","jour":"2026-12-30","chantier":"Exercice","ligne":"123456","voie":"Zone","items":[{"membre_id":"da400000-0000-0000-0000-000000000001","boitier_id":"da500000-0000-0000-0000-000000000002","pk_depart":"Dépôt","pk_cible":"1+050","mouvement":"installer"}]}')$$,'42501',null,'chef ne crée plus de mouvements');
+select pg_temp.deconnecter();
+select pg_temp.connecter('da100000-0000-0000-0000-000000000004');
+select is(public.asp_org_dapr_situation('sauver',pg_temp.situation(0,false))->>'revision','1','brouillon enregistré');
+select throws_ok($$select public.asp_org_dapr_situation('affecter',pg_temp.situation(1,false))$$,'22023',null,'aucune affectation sans PK confirmé');
+select throws_ok($$select public.asp_org_dapr_situation('sauver',pg_temp.situation(0,true))$$,'40001',null,'révision dépassée bloquée');
+select is(public.asp_org_dapr_situation('affecter',pg_temp.situation(1,true))->>'etat','affecte','matériel confirmé génère une mission');
+select throws_ok($$select public.asp_org_dapr_situation('affecter',pg_temp.situation(2,true))$$,'40001',null,'impossible de recréer les fiches');
+select is(jsonb_array_length(public.asp_org_dapr('da000000-0000-0000-0000-000000000001','2026-12-30')->'missions'),1,'un seul mouvement créé');
+select is(jsonb_array_length(public.asp_org_dapr_situation('lire','{"entreprise_id":"da000000-0000-0000-0000-000000000001","agence_id":"da200000-0000-0000-0000-000000000001","jour":"2026-12-30"}')),1,'exploitation relit la situation du jour');
+select pg_temp.deconnecter();
+select pg_temp.connecter('da100000-0000-0000-0000-000000000002');
+select is(jsonb_array_length(public.asp_org_dapr('da000000-0000-0000-0000-000000000001','2026-12-30')->'missions'),1,'agent vérifié voit la nouvelle fiche');
+select throws_ok($$select public.asp_org_dapr_situation('lire','{"entreprise_id":"da000000-0000-0000-0000-000000000001","agence_id":"da200000-0000-0000-0000-000000000001","jour":"2026-12-30"}')$$,'42501',null,'agent ne lit pas la planification interne exploitation');
+select pg_temp.deconnecter();
 select * from finish();
 rollback;

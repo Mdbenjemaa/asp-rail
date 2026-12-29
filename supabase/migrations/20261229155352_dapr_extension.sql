@@ -133,7 +133,7 @@ begin
    if not asp_org.dapr_actif(e) or jsonb_typeof(p->'items') is distinct from 'array' or jsonb_array_length(p->'items') not between 1 and 50 then raise exception 'Lot DAPR invalide ou accès refusé' using errcode='42501';end if;
    for item in select value from jsonb_array_elements(p->'items') loop
      select * into m from asp_org.membres where id=(item->>'membre_id')::uuid and entreprise_id=e and actif and role='agent';
-     if not found or not (asp_org.droit(e,m.agence_id,m.equipe_id,'exploitation') or asp_org.droit(e,m.agence_id,m.equipe_id,'chef')) then raise exception 'Agent hors périmètre' using errcode='42501';end if;
+     if not found or not asp_org.droit(e,m.agence_id,m.equipe_id,'exploitation') then raise exception 'Agent hors périmètre' using errcode='42501';end if;
      select * into b from asp_org.dapr_boitier where id=(item->>'boitier_id')::uuid and entreprise_id=e and agence_id=m.agence_id for update;
      if not found then raise exception 'Boîtier hors périmètre' using errcode='42501';end if;
      if b.etat='anomalie' and item->>'mouvement' not in ('recuperer','retirer') then raise exception 'Boîtier signalé : retrait ou récupération seulement' using errcode='22023';end if;
