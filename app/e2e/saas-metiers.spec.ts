@@ -205,3 +205,43 @@ test('DAPR extension : un agent sans mobile confirmé voit uniquement la demande
  await expect(page.getByRole('button',{name:'Demander le SMS'})).toBeVisible();
  await shot(page,'dapr-extension-mobile');
 });
+
+test('DAPR : navigation et libellés lisibles sur téléphone, tablette et ordinateur',async({page})=>{
+ const {nav}=await fixture(page,'exploitation',[],{width:320,height:680});
+ await page.route('**/rest/v1/rpc/asp_org_dapr',r=>r.fulfill({json:{entreprise_id:entreprise,actif:true,autorise:true,local_actif:true,admin:false,plateforme:false,telephone_verifie:false,
+ agents:[{id:'m-agent',nom:'Agent fictif',user_id:agent,agence_id:agence,equipe_id:equipe,planning:'Chantier test'}],boitiers:[{id:'b1',agence_id:agence,numero:'FICT-001',type:'Boîtier fictif',etat:'reserve'}],missions:[]}}));
+ await nav.getByRole('button',{name:'DAPR Dispatch'}).click();
+ const dapr=page.locator('.dapr-extension');
+ await expect(dapr.getByRole('heading',{name:'DAPR Dispatch'})).toBeVisible();
+ const check=async()=>{
+  const broken=await dapr.evaluate(el=>{
+   const errors:string[]=[];
+   if(el.scrollWidth>el.clientWidth+2) errors.push('débordement du module');
+   for(const b of el.querySelectorAll<HTMLButtonElement>('button')){
+    if(!b.getClientRects().length)continue;
+    const rect=b.getBoundingClientRect();
+    if(rect.height<43||b.scrollWidth>b.clientWidth+2||rect.right>innerWidth+2)errors.push(b.textContent||'bouton');
+    const walker=document.createTreeWalker(b,NodeFilter.SHOW_TEXT);
+    while(walker.nextNode()){
+     const n=walker.currentNode;
+     for(const word of n.textContent?.matchAll(/\S+/g)??[]){
+      const range=document.createRange();range.setStart(n,word.index??0);range.setEnd(n,(word.index??0)+word[0].length);
+      if(range.getClientRects().length>1)errors.push('mot coupé : '+word[0]);
+     }
+    }
+   }
+   return errors;
+  });
+  expect(broken).toEqual([]);
+ };
+ for(const width of [320,390,768,1280]){
+  await page.setViewportSize({width,height:844});
+  await dapr.getByRole('button',{name:'Missions',exact:true}).click();await check();
+  await dapr.getByRole('button',{name:'Filtres'}).click();await expect(dapr.getByLabel('Chantier',{exact:false})).toBeVisible();await check();
+  await dapr.getByRole('button',{name:'Filtres'}).click();
+  await dapr.getByRole('button',{name:'Carte',exact:true}).click();await check();
+  await dapr.getByRole('button',{name:'Affecter les mouvements'}).click();await check();
+  await dapr.getByRole('button',{name:'Ajouter un mouvement'}).click();await check();
+  await dapr.getByRole('button',{name:'Parc des boîtiers'}).click();await check();
+ }
+});

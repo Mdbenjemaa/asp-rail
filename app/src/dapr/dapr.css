@@ -1,1 +1,92 @@
-.dapr-extension{display:grid;gap:14px;min-width:0}.dapr-intro{background:linear-gradient(125deg,#142c40,#204f59);color:#fff}.dapr-intro h2{color:#fff;font-size:clamp(1.6rem,3vw,2.4rem);margin:.4rem 0}.dapr-intro p{max-width:80ch;color:#e5f0f3}.dapr-intro .saas-kicker{color:#bce4d9}.dapr-toolbar,.dapr-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px;align-items:end}.dapr-missions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px}.dapr-mission{min-width:0}.dapr-mission h3{margin:.5rem 0;overflow-wrap:anywhere}.dapr-inventory-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #dfe5e9}.dapr-batch,.dapr-rapport{margin:12px 0;border:1px solid #d9e3e7;padding:12px;border-radius:12px;display:grid;gap:10px}.dapr-map{width:100%;height:auto;background:#edf3f5;border:1px solid #d7e4ea;border-radius:12px}.dapr-extension label{min-width:0}.dapr-extension input,.dapr-extension textarea,.dapr-extension select{max-width:100%}.dapr-extension button{min-height:44px}.dapr-extension .org-actions{flex-wrap:wrap}
+/* DAPR: mobile-first logistics workspace. Keep text on word boundaries. */
+.dapr-extension{--dapr-blue:#1754b4;--dapr-navy:#122c50;--dapr-border:#dce4ef;display:grid;gap:16px;min-width:0;max-width:1460px;margin:0 auto;overflow-wrap:normal;color:var(--ink);font-size:1rem}
+.dapr-extension *{box-sizing:border-box;min-width:0}
+.dapr-extension h2,.dapr-extension h3,.dapr-extension strong,.dapr-extension p,.dapr-extension label{overflow-wrap:break-word;word-break:normal}
+.dapr-extension .org-card{margin:0;padding:20px;background:var(--bg);border-radius:16px;border:1px solid var(--line);box-shadow:0 2px 6px #142c4010}
+.dapr-extension .org-card h3{margin:0 0 8px;line-height:1.28;font-size:1.09rem;letter-spacing:-.02em}
+.dapr-extension .org-card p{line-height:1.5;margin:6px 0}
+.dapr-extension .btn,.dapr-extension .link-btn,.dapr-extension button{min-height:44px;height:auto;max-width:100%;font-size:1rem;line-height:1.25;font-weight:650;word-break:normal;overflow-wrap:normal;hyphens:none;white-space:normal;text-align:center;flex-shrink:0}
+.dapr-extension .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:12px 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.dapr-extension .btn.primary{background:var(--dapr-blue);border-color:var(--dapr-blue);color:#fff}
+.dapr-extension .btn:disabled{opacity:.55}
+.dapr-extension button:focus-visible,.dapr-extension summary:focus-visible,.dapr-extension input:focus-visible,.dapr-extension select:focus-visible,.dapr-extension textarea:focus-visible{outline:3px solid #f59e0b;outline-offset:3px}
+.dapr-extension .ico{flex:none}
+.dapr-intro{display:grid;grid-template-columns:minmax(0,1fr) minmax(180px,270px);align-items:end;gap:24px;padding:26px 28px;background:linear-gradient(115deg,#112746 20%,#163d66 100%);color:#fff;border-radius:18px;box-shadow:0 8px 18px #122c5018}
+.dapr-eyebrow{display:flex;align-items:center;gap:9px;color:#c1d9f5;font-weight:750;font-size:.81rem;letter-spacing:.065em}
+.dapr-icon{width:36px;height:36px;display:grid;place-items:center;flex:none;background:#ffffff1a;border:1px solid #ffffff24;border-radius:10px;color:#fbd047}
+.dapr-intro h2{color:#fff;font-size:clamp(1.7rem,3vw,2.4rem);line-height:1.12;letter-spacing:-.045em;margin:10px 0 5px}
+.dapr-intro p{max-width:64ch;color:#e3edf8;margin:0;line-height:1.45}
+.dapr-identity{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.dapr-identity span{border:1px solid #ffffff35;background:#ffffff12;padding:6px 10px;border-radius:8px;color:#e5f1ff;font-size:.875rem;line-height:1.2}
+.dapr-identity .dapr-active.is-active{background:#d6f5e9;color:#16543d;border-color:#a6e2c9;font-weight:700}
+.dapr-safety{display:flex;gap:9px;align-items:flex-start;color:#dfebf7;background:#ffffff0b;border:1px solid #ffffff24;border-radius:11px;padding:12px;font-size:.86rem;line-height:1.45}
+.dapr-safety .ico{color:#ffdc6b}
+.dapr-command{display:flex;align-items:end;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:16px;background:var(--bg);border:1px solid var(--line);border-radius:16px}
+.dapr-day{display:flex;align-items:end;gap:8px;flex-wrap:wrap;flex:0 1 310px}
+.dapr-extension .dapr-day label{flex:1 1 155px;min-width:0;margin:0}
+.dapr-extension .dapr-refresh{flex:0 0 auto;min-height:46px;font-size:.875rem}
+.dapr-nav{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(76px,1fr);gap:5px;background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:5px}
+.dapr-extension .dapr-nav-btn{display:flex;gap:8px;align-items:center;justify-content:center;padding:11px 13px;border:1px solid transparent;border-radius:9px;background:transparent;color:var(--muted);font-size:.875rem;white-space:nowrap;min-width:0}
+.dapr-extension .dapr-nav-btn.selected{color:var(--dapr-blue);background:var(--bg);border-color:var(--line);box-shadow:0 2px 5px #122c5012}
+.dapr-metric-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.dapr-extension .dapr-metric{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:5px;min-height:96px;padding:14px 16px;background:var(--bg);border:1px solid var(--line);border-radius:14px;text-align:left;white-space:normal;color:var(--ink);box-shadow:0 2px 5px #122c5009}
+.dapr-metric span{font-size:.9rem;font-weight:650;color:var(--muted);white-space:normal;overflow-wrap:normal}
+.dapr-metric strong{font-size:2rem;font-variant-numeric:tabular-nums;line-height:1.1;letter-spacing:-.035em;color:var(--ink)}
+.dapr-metric.todo strong{color:#a96007}.dapr-metric.review strong{color:#1754b4}.dapr-metric.alert strong{color:#bd3434}
+.dapr-metric[aria-pressed=true]{border:2px solid var(--dapr-blue);padding:13px 15px;box-shadow:0 0 0 2px #1754b415}
+.dapr-workspace{display:grid;gap:12px}
+.dapr-section-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.dapr-section-head h3{font-size:1.3rem;letter-spacing:-.03em;margin:0;color:var(--ink)}
+.dapr-section-head p{margin:3px 0 0;color:var(--muted);font-size:.92rem}
+.dapr-filter-panel{border:1px solid var(--line);background:var(--bg);padding:14px;border-radius:14px}
+.dapr-filter-panel .btn{margin-top:8px}
+.dapr-work-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}
+.dapr-missions{display:grid;gap:12px;min-width:0;align-items:start}
+.dapr-work-grid.list-view .dapr-map-pane{display:none}
+.dapr-map-pane{min-width:0}
+.dapr-mission{display:grid;gap:10px;min-width:0}
+.dapr-mission .org-ligne{align-items:flex-start;gap:8px}
+.dapr-mission .org-ligne>strong{font-size:1rem;flex:1 1 150px;color:var(--ink)}
+.dapr-extension .dapr-state{flex:0 1 auto;padding:6px 9px;border-radius:7px;line-height:1.25;font-size:.875rem;white-space:normal;overflow-wrap:normal;background:#edf2f7;color:#31445d;border:1px solid #dce5ef}
+.dapr-state.a_faire,.dapr-state.a_corriger{background:#fff4d8;color:#82500c;border-color:#f1d49b}.dapr-state.en_cours{background:#e2edff;color:#174e94;border-color:#c8ddfa}.dapr-state.anomalie{background:#fde9e8;color:#972221;border-color:#f5c5c3}.dapr-state.transmis,.dapr-state.controle,.dapr-state.cloture{background:#dff4e9;color:#196443;border-color:#c2e6d4}
+.dapr-mission .dapr-mission-meta{margin:0!important;color:var(--muted);display:grid;gap:4px;font-size:.875rem}
+.dapr-route{display:grid;grid-template-columns:minmax(0,1fr) 22px minmax(0,1fr);align-items:center;gap:5px;padding:13px;background:var(--surface-2);border:1px solid var(--line);border-radius:10px}
+.dapr-route>div{display:grid;gap:4px}
+.dapr-route small{font-size:.875rem;line-height:1.3;color:var(--muted);font-weight:550}
+.dapr-route strong{font-size:clamp(1rem,1.8vw,1.25rem);font-variant-numeric:tabular-nums;line-height:1.2;overflow-wrap:break-word}
+.dapr-route>span{text-align:center;color:var(--muted);font-size:1.25rem}
+.dapr-mission details{padding-top:10px;border-top:1px solid var(--line);color:var(--muted);font-size:.875rem}
+.dapr-mission summary{display:flex;align-items:center;min-height:44px;cursor:pointer;font-weight:650}
+.dapr-mission summary::before{content:'＋';margin-right:7px;color:var(--dapr-blue)}.dapr-mission details[open] summary::before{content:'−'}
+.dapr-empty{display:grid;gap:6px;place-items:center;text-align:center;padding:30px 16px;border:1px dashed var(--line);border-radius:14px;background:var(--bg);color:var(--muted)}
+.dapr-empty strong{color:var(--ink);font-size:1.07rem}.dapr-empty p{margin:0 0 6px;line-height:1.4}.dapr-empty .ico{color:var(--dapr-blue)}
+.dapr-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px;align-items:end}
+.dapr-extension label{min-width:0;display:grid;gap:6px;margin:5px 0;font-size:.9rem;line-height:1.35;font-weight:650}
+.dapr-extension input:not([type=checkbox]),.dapr-extension textarea,.dapr-extension select{width:100%;min-width:0;max-width:100%;min-height:48px;height:auto;font-size:1rem;line-height:1.4;border:1px solid var(--line);border-radius:9px;padding:10px;background:var(--surface-2);color:var(--ink)}
+.dapr-extension input[type=date]{-webkit-appearance:none;appearance:none;min-inline-size:0}
+.dapr-extension input[type=date]::-webkit-date-and-time-value{text-align:left}
+.dapr-extension select{appearance:none;padding-right:34px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='15' height='15' viewBox='0 0 16 16'%3E%3Cpath d='m3 6 5 5 5-5' fill='none' stroke='%23748499' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center}
+.dapr-extension label.org-check{display:flex;align-items:flex-start;gap:10px;font-size:.95rem;font-weight:500;line-height:1.45;padding:5px 0;min-height:44px}
+.dapr-extension .org-check input{flex:none;width:22px;height:22px;margin-top:2px;accent-color:var(--dapr-blue)}
+.dapr-batch,.dapr-rapport{margin:12px 0 0;border:1px solid var(--line);padding:14px;border-radius:12px;display:grid;gap:10px;background:var(--surface-2)}
+.dapr-extension .dapr-batch .org-ligne strong{font-size:1rem}
+.dapr-extension .org-actions{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0;align-items:stretch}
+.dapr-extension .org-actions .btn{flex:1 0 auto;min-width:min(100%,140px)}
+.dapr-extension .dapr-form-actions{padding-top:14px;margin-top:14px;border-top:1px solid var(--line)}
+.dapr-extension .dapr-form-actions .btn{flex:1 0 auto}
+.dapr-inventory-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.dapr-inventory-row strong{font-variant-numeric:tabular-nums}
+.dapr-extension .org-msg{margin:0;background:#e8f1ff;color:#194178;border:1px solid #bdd4f7;padding:12px;border-radius:10px}
+.dapr-map{display:block;width:100%;height:auto;background:#edf3f5;border:1px solid #d7e4ea;border-radius:12px;margin:10px 0;min-height:180px}
+.dapr-map-legend{display:flex;gap:14px;flex-wrap:wrap;font-size:.875rem;font-weight:650;color:var(--muted)}
+.dapr-map-legend span{display:flex;gap:6px;align-items:center}.dapr-map-legend i{width:10px;height:10px;border-radius:50%;background:#2564d9}.dapr-map-legend span+span i{background:#15905d}
+@media(min-width:1050px){.dapr-work-grid{grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr)}.dapr-work-grid.list-view .dapr-map-pane{display:block}.dapr-work-grid .dapr-map-pane{order:2}.dapr-work-grid.map-view .dapr-map-pane{order:0}.dapr-work-grid.map-view .dapr-missions{order:1}}
+@media(max-width:1049px){.dapr-work-grid.map-view .dapr-missions{display:none}}
+@media(max-width:850px){.dapr-intro{grid-template-columns:1fr;gap:12px;padding:20px}.dapr-safety{padding:9px;font-size:.82rem}.dapr-command{display:grid;grid-template-columns:minmax(0,1fr)}.dapr-nav{grid-auto-columns:minmax(0,1fr);width:100%}.dapr-extension .dapr-nav-btn{padding:10px 5px;flex-direction:column;gap:4px;min-height:62px}.dapr-day{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end}}
+@media(max-width:600px){.dapr-extension{gap:12px}.dapr-intro{padding:16px;border-radius:14px}.dapr-intro h2{font-size:1.75rem}.dapr-eyebrow{font-size:.75rem}.dapr-intro p{font-size:.96rem}.dapr-identity{margin-top:10px}.dapr-command{padding:10px;gap:10px;border-radius:12px}.dapr-extension .dapr-refresh{padding:10px;font-size:.875rem}.dapr-metric-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.dapr-extension .dapr-metric{min-height:78px;padding:10px 12px}.dapr-metric[aria-pressed=true]{padding:9px 11px}.dapr-metric strong{font-size:1.65rem}.dapr-extension .org-card{padding:14px;border-radius:12px}.dapr-extension .org-actions{display:grid;grid-template-columns:1fr}.dapr-extension .org-actions .btn{width:100%;min-height:48px}.dapr-form{grid-template-columns:minmax(0,1fr);gap:7px}.dapr-section-head h3{font-size:1.17rem}.dapr-section-head{gap:7px}.dapr-extension .dapr-filter-btn{font-size:.875rem;padding:10px}.dapr-route{padding:10px}.dapr-batch,.dapr-rapport{padding:10px}.dapr-extension .dapr-nav-btn{font-size:.875rem}.dapr-intro .dapr-safety span{font-size:.81rem}}
+@media(max-width:350px){.dapr-extension .dapr-nav-btn{font-size:.79rem;padding-inline:2px}.dapr-extension .dapr-refresh span{display:none}.dapr-extension .dapr-metric span{font-size:.83rem}.dapr-extension .dapr-filter-btn{min-height:44px}.dapr-section-head h3{font-size:1.08rem}}
+.night .dapr-extension{--dapr-blue:#7db2ff}.night .dapr-extension .btn.primary{color:#102345}.night .dapr-metric.todo strong{color:#f4bd6f}.night .dapr-metric.alert strong{color:#ff9d98}.night .dapr-metric.review strong{color:#8bbdff}
+.dapr-form-heading{font-size:1rem;margin:20px 0 7px;color:var(--ink);font-weight:750}
+@media(min-width:601px){.dapr-form{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}}
+@media(min-width:1050px){.dapr-form{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:600px){.dapr-eyebrow .dapr-icon{width:26px;height:26px;border-radius:7px}.dapr-eyebrow .dapr-icon svg{width:16px;height:16px}.dapr-intro h2{margin:7px 0 4px}.dapr-intro{gap:9px}.dapr-safety{padding:7px;border-radius:8px}.dapr-extension .dapr-nav-btn{min-height:54px}.dapr-metric-grid{gap:6px}.dapr-extension .dapr-metric{min-height:67px;padding:8px 11px}.dapr-metric[aria-pressed=true]{padding:7px 10px}.dapr-metric strong{font-size:1.55rem}.dapr-form-heading{margin-top:16px}}

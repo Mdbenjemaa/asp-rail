@@ -136,3 +136,10 @@
 @media(min-width:1180px){
  .org-management {grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;}
 }
+
+/* Keep button labels intact across the professional shell. */
+.saas-org button,.saas-org .btn,.saas-org .link-btn,.saas-org .saas-side-btn{word-break:normal;overflow-wrap:normal;hyphens:none;line-height:1.3;min-height:44px;height:auto;max-width:100%;white-space:normal}
+.saas-org .org-head>button{flex-shrink:0}
+.saas-org .org-tabs button span{overflow-wrap:normal;word-break:normal}
+.saas-org .org-actions .btn{flex:0 0 auto;max-width:100%;white-space:normal}
+@media(max-width:600px){.saas-org .org-head{display:grid;grid-template-columns:42px minmax(0,1fr) auto;gap:8px;padding:10px 12px}.saas-org .org-head>div{min-width:0}.saas-org .org-head h1{font-size:1rem;line-height:1.2}.saas-org .org-head small{font-size:.75rem}.saas-org .org-head .org-tenant-switch{grid-column:1/3;min-width:0}.saas-org .org-head .org-reload{grid-column:3;grid-row:2;justify-content:center;padding:8px;min-width:44px}.saas-org .org-head .org-reload span{display:none}.saas-org .org-head .link-btn{grid-column:3;grid-row:1;font-size:.8rem;padding:8px 4px;white-space:nowrap}.saas-org .org-head .org-tenant-switch select{width:100%;font-size:1rem;min-height:44px}.saas-org main{padding:10px 12px 32px}.saas-org .org-tabs{max-width:100%;margin:4px 0}.saas-org .org-tabs button{min-width:max-content;white-space:nowrap;font-size:.875rem}.saas-org .org-actions .btn{flex:1 0 auto}.saas-org.org-layout-dapr main{padding-inline:12px}}

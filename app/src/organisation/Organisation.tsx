@@ -151,7 +151,7 @@ function EspaceConnecte({uid,email,onExit,onLogout}:{uid:string;email:string;onE
   const vdActif=role('agent')||role('chef')||role('exploitation')||role('paie');
   const vueMetier=(Object.keys(MODULES) as ModuleMetier[]).find(t=>t===vue);
   const titreVue=vue==='dapr'?'DAPR Dispatch':vueMetier?MODULES[vueMetier].nom:vue==='modules'?'Gestion des modules':vue==='org'?'Organisation et accès':vue==='mes'?'Mes déplacements':vue==='validations'?'File de validation':vue==='paie'?'Paie et exports':'Tableau de bord';
-  return <div className="org saas-org">
+  return <div className={'org saas-org '+(vue==='dapr'?'org-layout-dapr':'')}>
     <aside className="org-sidebar saas-side">
       <div className="org-sidebar-brand"><SaasBrand sub="Espace professionnel"/></div>
       <div className="org-sidebar-tenant"><span className="saas-kicker">Entreprise active</span><strong>{e?.nom??'ASP Rail'}</strong><small>{e?.admin?'Administration':roles.map(r=>LIBELLES_ROLES[r.role]).filter((r,i,a)=>a.indexOf(r)===i).join(' · ')||'Compte nominatif'}</small></div>
@@ -172,7 +172,7 @@ function EspaceConnecte({uid,email,onExit,onLogout}:{uid:string;email:string;onE
       {!chargement&&!d&&<p>Impossible de charger l’espace. Vérifie la connexion et réessaie.</p>}
       {d&&!e&&<section className="org-card"><h2>En attente d’affectation</h2><p>Ton compte est connecté. L’administrateur de ton entreprise doit l’associer à une agence, une équipe et un rôle.</p></section>}
       {d&&e&&<>
-        <div className="org-page-context"><div><p className="saas-kicker">Espace {e.nom}</p><h2>{titreVue}</h2><p>Les données affichées sont limitées à tes affectations et droits.</p></div><div className="org-roles" aria-label="Mes rôles">{e.admin&&<span>Administration entreprise</span>}{roles.map(r=><span key={r.id}>{LIBELLES_ROLES[r.role]} · {d.agences.find(a=>a.id===r.agence_id)?.nom}{r.equipe_id?' / '+(d.equipes.find(q=>q.id===r.equipe_id)?.nom??''):''}</span>)}</div></div>
+        {vue!=='dapr'&&<div className="org-page-context"><div><p className="saas-kicker">Espace {e.nom}</p><h2>{titreVue}</h2><p>Les données affichées sont limitées à tes affectations et droits.</p></div><div className="org-roles" aria-label="Mes rôles">{e.admin&&<span>Administration entreprise</span>}{roles.map(r=><span key={r.id}>{LIBELLES_ROLES[r.role]} · {d.agences.find(a=>a.id===r.agence_id)?.nom}{r.equipe_id?' / '+(d.equipes.find(q=>q.id===r.equipe_id)?.nom??''):''}</span>)}</div></div>}
         {vue==='vd'&&nav.some(n=>n.id==='dapr')&&<section className="org-card"><div className="saas-panel-title"><h2>Extension DAPR Dispatch</h2><button className="btn primary" onClick={()=>changerVue('dapr')}>Ouvrir DAPR</button></div><p>Planning, équipes, mouvements de boîtiers et preuves de mission depuis le même compte ASP Rail.</p></section>}
         {vue==='vd'&&metiers&&<MetiersOverview data={metiers} roles={roles} uid={uid} onOpen={changerVue}/>}
         {vue==='dapr'?<Suspense fallback={<p role="status">Chargement DAPR…</p>}><DaprExtension key={e.id} e={e} agences={d.agences} equipes={d.equipes} roles={roles} uid={uid}/></Suspense>
