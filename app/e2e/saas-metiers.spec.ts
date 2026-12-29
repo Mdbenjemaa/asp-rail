@@ -169,3 +169,121 @@ test('SaaS plateforme : autoriser les modules sans afficher les dossiers financi
  const vd=page.locator('article.metier-setting').filter({hasText:'Voyages de détente'});await vd.getByRole('checkbox',{name:'Autorisation plateforme'}).click();await expect(vd).toContainText('Créations suspendues');
  await expect(page.getByRole('heading',{name:'Rattachement terrain nominatif'})).toHaveCount(0);
 });
+
+test('DAPR extension : exploitation affecte des boîtiers dans son espace ASP, puis voit la carte',async({page})=>{
+ const {nav}=await fixture(page,'exploitation',[],{width:1280,height:900});
+ const missions: Record<string,unknown>[]=[];
+ const state={entreprise_id:entreprise,actif:true,autorise:true,local_actif:true,admin:false,plateforme:false,telephone_verifie:false,
+ agents:[{id:'m-agent',nom:'Agent fictif',user_id:agent,agence_id:agence,equipe_id:equipe,planning:'Chantier test'}],
+ boitiers:[{id:'b1',agence_id:agence,numero:'FICT-001',type:'Boîtier fictif',etat:'reserve'}],missions};
+ await page.route('**/rest/v1/rpc/asp_org_dapr',r=>r.fulfill({json:state}));
+ await page.route('**/rest/v1/rpc/asp_org_dapr_action',r=>{
+  const {action,p}=r.request().postDataJSON();expect(action).toBe('affecter');expect(p.items.length).toBe(1);expect(p.items[0].membre_id).toBe('m-agent');
+  missions.push({id:'m1',entreprise_id:entreprise,agence_id:agence,equipe_id:equipe,agent_id:agent,agent_nom:'Agent fictif',boitier_id:'b1',numero:'FICT-001',type_boitier:'Boîtier fictif',jour:today,chantier:p.chantier,ligne:p.ligne,voie:p.voie,groupe_dispatch:p.groupe_dispatch,pk_depart:p.items[0].pk_depart,pk_cible:p.items[0].pk_cible,mouvement:p.items[0].mouvement,consigne:'',statut:'a_faire',revision:1,controle_par:null,cloture_par:null,rapports:[],journal:[]});
+  return r.fulfill({json:{nombre:1}});
+ });
+ await nav.getByRole('button',{name:'DAPR Dispatch'}).click();await page.getByRole('button',{name:'Affecter les mouvements'}).click();
+ await page.getByLabel('Chantier du planning').selectOption('Chantier test');
+ await page.getByLabel('Chantier / mission').fill('Chantier test');
+ await page.getByLabel('Groupe dispatch').fill('Groupe fictif');
+ await page.getByLabel('Ligne ferroviaire').fill('830000');
+ await page.getByLabel('Agent nominatif').selectOption('m-agent');
+ await page.getByLabel('Boîtier',{exact:true}).selectOption('b1');
+ await page.getByLabel('PK départ / dépôt').fill('28+500');
+ await page.getByLabel('PK cible prescrit').fill('28+718');
+ await page.getByRole('button',{name:'Affecter 1 mouvement(s)'}).click();
+ await expect(page.getByText('FICT-001 · Boîtier fictif')).toBeVisible();
+ await expect(page.getByRole('img',{name:'Tracé ferroviaire et repères déclarés'})).toBeVisible();
+ await shot(page,'dapr-extension-exploitation');
+});
+test('DAPR extension : un agent sans mobile confirmé voit uniquement la demande de vérification',async({page})=>{
+ const {nav}=await fixture(page,'agent',[],{width:390,height:844});
+ await page.route('**/rest/v1/rpc/asp_org_dapr',r=>r.fulfill({json:{entreprise_id:entreprise,actif:true,autorise:true,local_actif:true,admin:false,plateforme:false,telephone_verifie:false,agents:[],boitiers:[],missions:[]}}));
+ await nav.getByRole('button',{name:'DAPR Dispatch'}).click();
+ await expect(page.getByRole('heading',{name:'Vérifier mon téléphone'})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Affecter les mouvements'})).toHaveCount(0);
+ await expect(page.getByRole('button',{name:'Demander le SMS'})).toBeVisible();
+ await shot(page,'dapr-extension-mobile');
+});
+
+test('DAPR : navigation et libellés lisibles sur téléphone, tablette et ordinateur',async({page})=>{
+ const {nav}=await fixture(page,'exploitation',[],{width:320,height:680});
+ await page.route('**/rest/v1/rpc/asp_org_dapr',r=>r.fulfill({json:{entreprise_id:entreprise,actif:true,autorise:true,local_actif:true,admin:false,plateforme:false,telephone_verifie:false,
+ agents:[{id:'m-agent',nom:'Agent fictif',user_id:agent,agence_id:agence,equipe_id:equipe,planning:'Chantier test'}],boitiers:[{id:'b1',agence_id:agence,numero:'FICT-001',type:'Boîtier fictif',etat:'reserve'}],missions:[]}}));
+ await nav.getByRole('button',{name:'DAPR Dispatch'}).click();
+ const dapr=page.locator('.dapr-extension');
+ await expect(dapr.getByRole('heading',{name:'DAPR Dispatch'})).toBeVisible();
+ const check=async()=>{
+  const broken=await dapr.evaluate(el=>{
+   const errors:string[]=[];
+   if(el.scrollWidth>el.clientWidth+2) errors.push('débordement du module');
+   for(const b of el.querySelectorAll<HTMLButtonElement>('button')){
+    if(!b.getClientRects().length)continue;
+    const rect=b.getBoundingClientRect();
+    if(rect.height<43||b.scrollWidth>b.clientWidth+2||rect.right>innerWidth+2)errors.push(b.textContent||'bouton');
+    const walker=document.createTreeWalker(b,NodeFilter.SHOW_TEXT);
+    while(walker.nextNode()){
+     const n=walker.currentNode;
+     for(const word of n.textContent?.matchAll(/\S+/g)??[]){
+      const range=document.createRange();range.setStart(n,word.index??0);range.setEnd(n,(word.index??0)+word[0].length);
+      if(range.getClientRects().length>1)errors.push('mot coupé : '+word[0]);
+     }
+    }
+   }
+   return errors;
+  });
+  expect(broken).toEqual([]);
+ };
+ for(const width of [320,390,768,1280]){
+  await page.setViewportSize({width,height:844});
+  await dapr.getByRole('button',{name:'Missions',exact:true}).click();await check();
+  await dapr.getByRole('button',{name:'Filtres',exact:true}).click();await expect(dapr.getByLabel('Chantier',{exact:false})).toBeVisible();await check();
+  await dapr.getByRole('button',{name:'Filtres',exact:true}).click();
+  await dapr.getByRole('button',{name:'Carte',exact:true}).click();await check();
+  await dapr.getByRole('button',{name:'Affecter les mouvements'}).click();await check();
+  await dapr.getByRole('button',{name:'Ajouter un mouvement'}).click();await check();
+  await dapr.getByRole('button',{name:'Parc des boîtiers'}).click();await check();
+ }
+});
+
+test('DAPR situation : série de brouillon, édition de PK, schéma et enregistrement',async({page})=>{
+ const {nav}=await fixture(page,'exploitation',[],{width:1280,height:900});
+ const agenceId='a',track='v1';
+ const situation={id:'s1',agence_id:agenceId,jour:today,chantier:'Exercice Situation',reference:'Document fictif sans usage terrain',revision:1,etat:'brouillon',
+  voies:[{id:track,nom:'V1 bis',ligne:'830000',role:'annoncee',sens:'croissant',debut:'28+700',fin:'28+900',longueur:'200',poa:'28+690',rearmement:''},{id:'v2',nom:'V2',ligne:'830000',role:'travail',sens:'decroissant',debut:'28+700',fin:'28+900',longueur:'',poa:'',rearmement:''}],
+  placements:[{id:'p1',voie_id:track,type:'ASL',numero:'REP-TEST',boitier_id:'',pk:'28+718',pk_depart:'',mouvement:'deplacer',membre_id:'',groupe:'',consigne:'',confirme:false}]};
+ await page.route('**/rest/v1/rpc/asp_org_dapr',r=>r.fulfill({json:{entreprise_id:entreprise,actif:true,autorise:true,local_actif:true,admin:false,plateforme:false,telephone_verifie:false,agents:[],boitiers:[],missions:[]}}));
+ let saved=0;
+ await page.route('**/rest/v1/rpc/asp_org_dapr_situation',r=>{
+  const {action,p}=r.request().postDataJSON();if(action==='lire')return r.fulfill({json:[situation]});
+  expect(action).toBe('sauver');expect(p.situation.placements).toHaveLength(4);expect(p.situation.placements.every((x:{confirme:boolean})=>!x.confirme)).toBe(true);
+  saved++;return r.fulfill({json:{...p.situation,revision:2}});
+ });
+ await nav.getByRole('button',{name:'DAPR Dispatch'}).click();
+ const dapr=page.locator('.dapr-extension');
+ await dapr.getByRole('button',{name:'Situation',exact:true}).click();
+ await dapr.getByRole('button',{name:/Exercice Situation/}).click();
+ await dapr.getByRole('button',{name:'Schéma',exact:true}).click();
+ await expect(dapr.getByRole('img',{name:'Schéma linéaire multi-voies'})).toBeVisible();
+ await dapr.getByRole('button',{name:'Série prescrite'}).click();
+ await dapr.getByLabel('Premier PK',{exact:true}).fill('28+740');
+ await dapr.getByLabel('PK limite',{exact:true}).fill('28+760');
+ await dapr.getByLabel('Intervalle prescrit (m)').fill('10');
+ await dapr.getByRole('button',{name:'Dessiner la série'}).click();
+ await expect(dapr.getByText('4 repère(s) · 0 PK confirmés')).toBeVisible();
+ await expect(dapr.locator('.sit-draggable')).toHaveCount(4);
+ const marker=dapr.locator('.sit-draggable rect').first();await marker.scrollIntoViewIfNeeded();
+ const r=await marker.boundingBox();expect(r).not.toBeNull();
+ if(r){await page.mouse.move(r.x+r.width/2,r.y+r.height/2);await page.mouse.down();await page.mouse.move(r.x+r.width/2+45,r.y+r.height/2,{steps:5});await page.mouse.up()}
+ await expect(dapr.getByLabel('PK prescrit (exact)').first()).not.toHaveValue('28+718');
+ await dapr.getByRole('button',{name:'Enregistrer',exact:true}).click();
+ await expect(dapr.getByText('Brouillon enregistré.',{exact:true})).toBeVisible();
+ expect(saved).toBe(1);
+ await dapr.getByRole('button',{name:'Carte MapLibre',exact:true}).click();
+ await expect(dapr.locator('.sit-map canvas').or(dapr.getByRole('img',{name:'Carte géographique 2D de secours'})).first()).toBeVisible({timeout:20000});
+ await dapr.getByRole('button',{name:'Couches PK Rail'}).click();await expect(dapr.getByRole('checkbox',{name:'Carrés, sémaphores, carrés violets'})).toBeChecked();
+ await dapr.getByRole('button',{name:'Schéma',exact:true}).click();
+ await page.setViewportSize({width:390,height:844});
+ await expect(dapr.getByRole('img',{name:'Schéma linéaire multi-voies'})).toBeVisible();
+ expect(await dapr.evaluate(el=>el.scrollWidth<=el.clientWidth+2)).toBe(true);
+});
