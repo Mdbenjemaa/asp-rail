@@ -237,8 +237,8 @@ test('DAPR : navigation et libellés lisibles sur téléphone, tablette et ordin
  for(const width of [320,390,768,1280]){
   await page.setViewportSize({width,height:844});
   await dapr.getByRole('button',{name:'Missions',exact:true}).click();await check();
-  await dapr.getByRole('button',{name:'Filtres'}).click();await expect(dapr.getByLabel('Chantier',{exact:false})).toBeVisible();await check();
-  await dapr.getByRole('button',{name:'Filtres'}).click();
+  await dapr.getByRole('button',{name:'Filtres',exact:true}).click();await expect(dapr.getByLabel('Chantier',{exact:false})).toBeVisible();await check();
+  await dapr.getByRole('button',{name:'Filtres',exact:true}).click();
   await dapr.getByRole('button',{name:'Carte',exact:true}).click();await check();
   await dapr.getByRole('button',{name:'Affecter les mouvements'}).click();await check();
   await dapr.getByRole('button',{name:'Ajouter un mouvement'}).click();await check();
