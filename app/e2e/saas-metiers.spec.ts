@@ -25,6 +25,7 @@ async function fixture(page:Page,role:R,ds:Dossier[],viewport={width:1440,height
  await page.route('**/auth/v1/logout**',r=>r.fulfill({status:204,body:''}));
  await page.route('**/rest/v1/rpc/asp_org_espace',r0=>r0.fulfill({json:{user_id:uid,entreprises:[{id:entreprise,nom:'Entreprise fictive',admin:isAdmin,plateforme:isSuper,taux:.45}],agences:[{id:agence,entreprise_id:entreprise,nom:'Agence'}],equipes:[{id:equipe,entreprise_id:entreprise,agence_id:agence,nom:'Equipe 1'}],roles:isAdmin||isSuper?[]:[r],membres:[],vd:[],journal_org:[]}}));
  await page.route('**/rest/v1/rpc/asp_org_metiers',r0=>r0.fulfill({json:{entreprise_id:entreprise,plateforme:isSuper,modules:modes,module_config:configs,plateforme_entreprises:[],agents:[{id:'m-agent',nom:'Agent fictif',agence_id:agence,equipe_id:equipe,user_id:agent}],codes:[{id:'code-fictif',nom:'Code agent',actif:true,user_id:null,lie:false}],archives_a_rattacher:[],materiel:[],dossiers:ds}}));
+ await page.route('**/rest/v1/rpc/asp_org_materiel_terrain',r0=>r0.fulfill({json:{materiels:[],remises:[],anomalies:[],journal:[]}}));
  await page.route('**/rest/v1/rpc/asp_org_metier_action',r0=>{
   const {action,p}=r0.request().postDataJSON();calls.push(action);
   let d=ds.find(x=>x.id===p.id);
@@ -286,4 +287,36 @@ test('DAPR situation : série de brouillon, édition de PK, schéma et enregistr
  await page.setViewportSize({width:390,height:844});
  await expect(dapr.getByRole('img',{name:'Schéma linéaire multi-voies'})).toBeVisible();
  expect(await dapr.evaluate(el=>el.scrollWidth<=el.clientWidth+2)).toBe(true);
+});
+
+test('Matériel nominatif : réception hors ligne, rejeu et révocation simulés', async ({page,context})=>{
+ const {nav}=await fixture(page,'agent',[],{width:390,height:844});
+ const x={id:'radio-test',agence_id:agence,code:'RAD-041',nom:'Radio fictive',genre:'Radio',provenance:'propriete',chantier:'Chantier test',lieu:'Dépôt',etat:'stock',detenteur:null as string|null,revision:1,controle:null,echeance:null,retour_agent:null};
+ const r={id:'remise-test',materiel_id:x.id,code:x.code,nom:x.nom,type:'remise',agent_id:agent,statut:'attente',cree_par:'exploitation-id',decision_par:null as string|null,cree_le:new Date().toISOString(),decision_le:null as string|null,chantier:x.chantier,lieu:'Dispatch A',constat:'non_controle',note:'Bon fictif'};
+ let forbidden=false;const commands:Record<string,unknown>[]=[];
+ await page.route('**/rest/v1/rpc/asp_org_materiel_terrain',route=>forbidden?route.fulfill({status:403,json:{code:'42501',message:'Accès matériel refusé'}}):route.fulfill({json:{materiels:[x],remises:[r],anomalies:[],journal:[]}}));
+ await page.route('**/rest/v1/rpc/asp_org_materiel_terrain_action',route=>{
+  const {action,p}=route.request().postDataJSON();expect(action).toBe('confirmer');expect(p.id).toBe(x.id);expect(p.acteur_attendu).toBe(agent);expect(p.remise_id).toBe(r.id);expect(p.revision).toBe(1);commands.push(p);
+  x.etat='attribue';x.detenteur=agent;x.revision=2;x.lieu='Dispatch A';r.statut='confirmee';r.decision_par=agent;r.decision_le=new Date().toISOString();
+  return route.fulfill({json:{id:x.id,revision:x.revision,remise_id:r.id,anomalie_id:null}});
+ });
+ await nav.getByRole('button',{name:'Matériel',exact:true}).click();
+ const panel=page.locator('section.org-card').filter({has:page.getByRole('heading',{name:'Parc matériel nominatif',exact:true})});
+ await expect(panel.getByText('RAD-041 · Radio fictive',{exact:true})).toBeVisible();
+ await context.setOffline(true);
+ await panel.getByRole('button',{name:'Confirmer',exact:true}).click();
+ await panel.getByRole('button',{name:'Enregistrer',exact:true}).click();
+ await expect(panel.getByText('1 commande(s) non confirmée(s)')).toBeVisible();
+ expect(commands).toHaveLength(0);
+ const key=await page.evaluate(()=>JSON.parse(localStorage.getItem('asp-materiel-commandes-v1:agent-id:e')||'[]')[0]?.p?.requete_id);
+ expect(key).toBeTruthy();
+ await context.setOffline(false);
+ await expect.poll(()=>commands.length).toBe(1);
+ expect(commands[0].requete_id).toBe(key);
+ await expect(panel.getByRole('button',{name:'Restituer',exact:true})).toBeVisible();
+ await expect(panel.getByText('1 commande(s) non confirmée(s)')).toHaveCount(0);
+ forbidden=true;
+ await panel.getByRole('button',{name:'Actualiser le parc'}).click();
+ await expect(panel.getByText('RAD-041 · Radio fictive',{exact:true})).toHaveCount(0);
+ await expect(panel.getByText(/Accès matériel refusé/)).toBeVisible();
 });
