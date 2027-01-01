@@ -16,6 +16,7 @@ const TOLERANCE_MS = 5 * 60 * 1000;
 const APPAREIL_KEY = 'asp-appareil';
 
 export interface StoredAccess {
+  proprietaire?: string;
   code: string;
   /** Nom donné au code par l'administrateur (souvent le nom de la personne). */
   nom: string;
@@ -128,6 +129,7 @@ export function agentCourt(ua = navigator.userAgent, installe = matchMedia?.('(d
 }
 
 export interface Verification {
+  proprietaire?: string;
   ok: boolean;
   nom?: string;
   /** Pourquoi le code ne marche pas : inconnu (ou supprimé), coupé, arrivé à sa fin. */
@@ -157,13 +159,14 @@ export async function checkCode(code: string, timeoutMs = 10_000): Promise<Verif
     signal: AbortSignal.timeout(timeoutMs),
   });
   if (!res.ok) throw new Error(`Serveur indisponible (${res.status})`);
-  const data = (await res.json()) as { ok?: boolean; nom?: string; raison?: string; hors_ligne_h?: number; expire_le?: string | null; entreprise?: unknown; chef?: boolean; demo?: boolean };
+  const data = (await res.json()) as { ok?: boolean; proprietaire?: string; nom?: string; raison?: string; hors_ligne_h?: number; expire_le?: string | null; entreprise?: unknown; chef?: boolean; demo?: boolean };
   const raison = data.raison === 'coupe' || data.raison === 'fin' ? data.raison : 'inconnu';
   if (data.ok !== true) return { ok: false, raison };
   const fin = data.expire_le ? Date.parse(data.expire_le) : null;
   return {
     ok: true,
     nom: data.nom,
+    proprietaire: typeof data.proprietaire === 'string' ? data.proprietaire : undefined,
     horsLigneH: typeof data.hors_ligne_h === 'number' ? data.hors_ligne_h : undefined,
     fin: Number.isFinite(fin) ? fin : null,
     entreprise: data.entreprise === undefined ? undefined : lireEntreprise(data.entreprise),

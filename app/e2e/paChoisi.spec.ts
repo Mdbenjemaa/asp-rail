@@ -26,7 +26,8 @@ async function pointsCarte(page: Page) {
     () => {
       type M = import('maplibre-gl').Map;
       const m = (window as unknown as { __aspMap?: M }).__aspMap;
-      if (!m?.getLayer('u-asp-pa')) return null;
+      // Pendant le zoom, plusieurs tuiles peuvent encore afficher le même point.
+      if (!m?.getLayer('u-asp-pa') || m.isMoving() || !m.loaded()) return null;
       const pa = m.queryRenderedFeatures({ layers: ['u-asp-pa'] }).map((f) => f.properties as { label: string; pk: string; trop: number });
       const min = m.queryRenderedFeatures({ layers: ['u-asp-pa-min'] }).map((f) => f.properties as { label: string; pk: string });
       return pa.length ? { pa, min } : null;
@@ -64,6 +65,13 @@ test('point d’annonce choisi par l’ASP : il tape le PK, la carte montre son 
   // Sur la carte : le point choisi, et le minimum calculé.
   await hero.getByRole('button', { name: 'Voir sur la carte' }).click();
   let pts = await pointsCarte(page);
+  const choisis = await page.evaluate(async () => {
+    const m = (window as unknown as { __aspMap: import('maplibre-gl').Map }).__aspMap;
+    const source = m.getSource<import('maplibre-gl').GeoJSONSource>('asp')!;
+    const data = await source.getData();
+    return data.type === 'FeatureCollection' ? data.features.filter((f) => f.properties?.role === 'pa').map((f) => f.properties?.pk) : [];
+  });
+  expect(choisis).toEqual(['28+100']);
   expect(pts.pa).toEqual([expect.objectContaining({ label: 'PA V1 ▲ (choisi)', pk: '28+100', trop: 0 })]);
   await expect.poll(async () => (await pointsCarte(page)).min.map((x) => x.pk)).toEqual(['28+268']);
   await shot(page, '07-pa-carte');

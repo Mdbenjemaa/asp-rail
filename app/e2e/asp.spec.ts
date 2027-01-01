@@ -706,6 +706,26 @@ test('bouton retour du téléphone : étape précédente, puis fermeture, puis a
   await expect(page.locator('.asp-chantiers .ds-row')).toHaveCount(0);
 });
 
+test('Calcul ASP : le tableau et la saisie respectent les limites du moteur', async ({ page }) => {
+  await openApp(page, { home: true });
+  await page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('button', { name: 'Calcul' }).click();
+  const calcul = page.getByRole('region', { name: 'Calcul rapide' });
+  const ligne = calcul.getByRole('row').filter({ has: page.getByRole('rowheader', { name: '200', exact: true }) });
+  await expect(ligne.getByRole('cell').first()).toHaveText('—');
+  await expect(ligne.getByRole('cell').nth(1)).toHaveText('560');
+  await expect(calcul.getByRole('rowheader', { name: '300' })).toHaveCount(0);
+  const saisie = calcul.getByRole('textbox', { name: 'Autre vitesse' });
+  await saisie.fill('201');
+  await expect(calcul.getByRole('alert')).toContainText('TGV et matériels assimilés');
+  await saisie.fill('221');
+  await expect(calcul.getByRole('alert')).toContainText('Calcul non couvert');
+  await expect(calcul.locator('.ds-calc-num b')).toHaveText('—');
+  await saisie.fill('200');
+  await calcul.getByRole('radio', { name: 'Nul' }).click();
+  await expect(calcul.locator('.ds-calc-num b')).toHaveText('560');
+  await expect(ligne.locator('td.hit')).toHaveText('560');
+});
+
 test('onglets Calcul et Réviser : distance, mémo, quiz et cas pratique', async ({ page }) => {
   await openApp(page, { home: true });
   const nav = page.getByRole('navigation', { name: 'Navigation principale' });
@@ -893,7 +913,9 @@ test('accueil en direct : position qui suit l’agent, distance à la vitesse de
   // Un écran ouvert par-dessus : le GPS de l'accueil s'arrête (il reprend au retour).
   await page.getByRole('button', { name: 'Nouveau chantier' }).first().click();
   await page.getByRole('dialog', { name: 'Nouveau chantier' }).getByRole('button', { name: 'Fermer' }).click();
-  await expect(page.getByRole('button', { name: /^Où suis-je : ligne 830 000/ })).toBeVisible({ timeout: 15_000 });
+  // La mesure prise avant le quiz peut déjà avoir expiré. Vérifier la reprise avec un nouveau PK.
+  await page.context().setGeolocation({ ...pointAtPk('830000', 28.718), accuracy: 4 });
+  await expect(page.getByRole('button', { name: /^Où suis-je : ligne 830 000, PK 28\+7\d{2}$/ })).toBeVisible({ timeout: 15_000 });
 });
 
 test('réglage Taille depuis l’accueil : boutons et texte plus grands, gardé après un rechargement', async ({ page }) => {

@@ -2,6 +2,7 @@
  * Les cinq sortes de mission vues par la clôture : chantier de l'ASP, mission PN, mission LAM / S9, mission RSO, poste
  * dans la chaîne. Pour chacune : son titre, si elle est finie, comment créer son dossier PDF, et comment la marquer clôturée.
  */
+import { exigerProprietaire } from '../access/proprietaire';
 import { useMemo } from 'react';
 import { calculChantier, titreChantier, type Chantier } from '../asp/chantier';
 import type { Constructeur } from '../asp/ExportPdf';
@@ -176,11 +177,13 @@ function marquer(u: Une, cloture: Cloture): boolean {
  * Clôture : le dossier est gardé sur le téléphone, la mission est marquée clôturée (verrouillée), puis la copie part à
  * l'entreprise (ou attend le réseau). Renvoie le dossier.
  */
-export async function cloturer(type: TypeMission, id: string, file: File, x: { agent: string; t: number }): Promise<Dossier> {
+export async function cloturer(type: TypeMission, id: string, file: File, x: { agent: string; t: number }, auteur: string | null): Promise<Dossier> {
+  const proprietaire = exigerProprietaire(auteur);
   const u = trouver(type, id);
   if (!u) throw new Error('Mission introuvable sur ce téléphone.');
   if (u.x.cloture) throw new Error('Mission déjà clôturée.');
   const d: Dossier = {
+    proprietaire,
     id: newId(),
     type,
     refId: id,

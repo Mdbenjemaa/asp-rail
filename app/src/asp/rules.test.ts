@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AUCUNE_PARTICULARITE, calculer, distanceAnnonce, type Entree, type Particularites, type Voie } from './rules';
+import { AUCUNE_PARTICULARITE, calculAnnonce, calculer, distanceAnnonce, type Entree, type Particularites, type Voie } from './rules';
 
 const voie = (id: string, nom: string, sens: Voie['sens'], vitesse: number, role: Voie['role'], interdite = false): Voie => ({
   id,
@@ -20,6 +20,29 @@ const entree = (e: Partial<Entree> & { voies: Voie[] }, p: Partial<Particularite
 /** Résultat d'une voie dans un sens : distance et point d'annonce. */
 const sur = (r: ReturnType<typeof calculer>, voieNom: string, sens: 'croissant' | 'decroissant') =>
   r.voies.find((v) => v.voie === voieNom && v.sens === sens);
+
+describe('périmètre du calcul d’annonce', () => {
+  it.each([[160, 5, 230], [161, 10, 450], [200, 10, 560], [220, 10, 620]])(
+    'à %i km/h, applique le même délai au calcul rapide et à la fiche',
+    (vitesse, da, distance) => {
+      const r = calculer(entree({ voies: [voie('1', 'V1', 'croissant', vitesse, 'travail')], dd: 0 }, { clotureLimitative: true }));
+      expect(calculAnnonce(vitesse, 5)).toEqual({ da, distance });
+      expect(r.voies[0]).toMatchObject({ da, distance });
+    },
+  );
+
+  it.each([221, 300, 400])('ne produit pas de point calculé hors périmètre à %i km/h', (vitesse) => {
+    const r = calculer(entree({ voies: [voie('1', 'V1', 'croissant', vitesse, 'travail')], pkDebut: 3, pkFin: 4 }));
+    expect(calculAnnonce(vitesse, 10)).toBeNull();
+    expect(r.alertes.some((a) => a.niveau === 'stop' && a.texte.includes('220'))).toBe(true);
+    expect(r.voies).toEqual([]);
+  });
+
+  it('ne propose pas de point pour une ligne déclarée LGV', () => {
+    const r = calculer(entree({ voies: [voie('1', 'V1', 'croissant', 160, 'travail')] }, { lgv: true }));
+    expect(r.voies).toEqual([]);
+  });
+});
 
 describe('distance d’annonce (tableau du support)', () => {
   it('suit le tableau : V / 3,6 × délai, arrondi à la dizaine supérieure', () => {

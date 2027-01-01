@@ -157,9 +157,9 @@ export function Compteur(p: { libelle: string; n: number; quoi: string; onMoins:
   );
 }
 
-export function Section(p: { title?: ReactNode; action?: ReactNode; children: ReactNode; flat?: boolean }) {
+export function Section(p: { title?: ReactNode; action?: ReactNode; children: ReactNode; flat?: boolean; id?: string }) {
   return (
-    <section>
+    <section id={p.id} tabIndex={p.id ? -1 : undefined}>
       {p.title && (
         <h2 className="ds-section-title">
           <span>{p.title}</span>

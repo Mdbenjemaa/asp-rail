@@ -4,6 +4,7 @@ import { Root } from './access/Root';
 import './styles.css';
 import './asp/asp.css';
 import './design.css';
+import './ux-tabs.css';
 import { registerSW } from 'virtual:pwa-register';
 import { captureInstallPrompt } from './lib/install';
 import { updateReady } from './lib/update';

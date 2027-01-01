@@ -172,7 +172,7 @@ export async function openApp(page: Page, opts: AppOptions = {}) {
     'asp-theme': 'jour',
     ...(opts.firstRun ? {} : { 'asp-ack-v1': true }),
     // Code d'accès déjà vérifié sur ce téléphone (la revérification échoue sans réseau : l'appli reste ouverte).
-    ...(opts.gate ? {} : { 'asp-acces': { code: 'TESTTEST', nom: 'Tests', verifie: Date.now() } }),
+    ...(opts.gate ? {} : { 'asp-acces': { code: 'TESTTEST', nom: 'Tests', verifie: Date.now(), proprietaire: 'aaaaaaaa-0000-0000-0000-000000000001/aaaaaaaa-0000-0000-0000-000000000002' } }),
     ...opts.storage,
   };
   await page.addInitScript((s) => {
