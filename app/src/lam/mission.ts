@@ -267,7 +267,7 @@ export function signalProche(points: LinePoint[] | undefined, pk: number): Signa
   return best;
 }
 
-export type NiveauDsh = 'interdit' | 'verifier' | 'ok';
+export type NiveauDsh = 'indisponible' | 'interdit' | 'verifier' | 'ok';
 export interface ControleDsh {
   niveau: NiveauDsh;
   /** Ce que la position laisse voir, du plus grave au moins grave. */
@@ -281,7 +281,7 @@ const PN_ZONE = 3000;
  * Indications de la position sur la pose d'un DSh : LGV (interdit), signal à moins de 30 m (le sens n'est pas connu :
  * à vérifier), PN à moins de 3 km (zone d'annonce possible). Le schéma de ligne et la situation géographique priment.
  */
-export function controleDsh(c: { lgv: boolean; signal: SignalProche | null; pn: { nom: string; distance: number } | null }): ControleDsh {
+export function controleDsh(c: { ficheDisponible: boolean; lgv: boolean; signal: SignalProche | null; pn: { nom: string; distance: number } | null }): ControleDsh {
   const points: ControleDsh['points'] = [];
   if (c.lgv) points.push({ niveau: 'interdit', titre: 'Ligne à grande vitesse', texte: 'La pose d’un DSh est interdite sur LGV.' });
   if (c.signal && c.signal.distance <= 30)
@@ -292,6 +292,6 @@ export function controleDsh(c: { lgv: boolean; signal: SignalProche | null; pn: 
       titre: `${c.pn.nom} à ${c.pn.distance < 1000 ? `${c.pn.distance} m` : `${(c.pn.distance / 1000).toFixed(1).replace('.', ',')} km`}`,
       texte: 'Zone d’annonce du PN possible : regarde au schéma de ligne si l’annonce est par CdV seuls (DSh interdit) ou pédales + CdV.',
     });
-  const niveau: NiveauDsh = points.some((p) => p.niveau === 'interdit') ? 'interdit' : points.length ? 'verifier' : 'ok';
+  const niveau: NiveauDsh = c.lgv ? 'interdit' : !c.ficheDisponible ? 'indisponible' : points.length ? 'verifier' : 'ok';
   return { niveau, points };
 }
