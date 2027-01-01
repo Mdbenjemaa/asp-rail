@@ -128,6 +128,7 @@ function Cartes({ cartes }: { cartes: [string, string][] }) {
           {vues.length}/{cartes.length} retournées
         </span>
       </h2>
+      <p className="ux-tab-note">Fais défiler les cartes puis touche-les pour afficher ou masquer la réponse.</p>
       <div className="rv-cartes">
         {cartes.map(([q, r], i) => {
           const verso = vues.includes(i);
@@ -143,6 +144,7 @@ function Cartes({ cartes }: { cartes: [string, string][] }) {
           );
         })}
       </div>
+      <p className="ux-revision-fin" role="status">{vues.length === cartes.length ? 'Toutes les réponses sont affichées. Tu peux reprendre les questions à tout moment.' : ''}</p>
     </section>
   );
 }
@@ -178,6 +180,7 @@ export function Reviser({ ctx }: { ctx: Ctx }) {
 
       {m.quiz && (
         <section className="ds-card rv-seance" aria-label="Ma séance">
+          <h2 className="ux-tab-titre">Ma séance</h2>
           <div className="rv-seance-top">
             <Anneau pct={reussi} />
             <span>
@@ -205,6 +208,7 @@ export function Reviser({ ctx }: { ctx: Ctx }) {
         </section>
       )}
 
+      <h2 className="ds-section-title">Mes ressources</h2>
       <div className="rv-cases">
         {m.memo && (
           <Case icon="book" titre="Mémo" detail={`${lues}/${c.memo.ids.length} fiches lues`} pct={pourcent(lues, c.memo.ids.length)} onClick={() => ctx.open(c.memo.vue)} />

@@ -122,3 +122,53 @@ test('administrateur : tableau du jour (en poste, à surveiller), agents, chanti
   await expect(page.locator('.admin-msg')).toContainText('Chantier « Traverses nuit du 29 » arrêté');
   expect(srv.session.coupe_le).toBeTruthy();
 });
+
+for (const viewport of [{width:834,height:1112},{width:1440,height:900}]) {
+  test(`administration SaaS : navigation latérale et tableau de bord à ${viewport.width} px`, async ({page})=>{
+    await page.setViewportSize(viewport);
+    await fakeAdmin(page);
+    await openApp(page,{gate:true,path:'./#admin'});
+    await page.getByRole('textbox',{name:'E-mail'}).fill('admin@exemple.fr');
+    await page.getByLabel('Mot de passe',{exact:true}).fill('mot-de-passe');
+    await page.getByRole('button',{name:'Se connecter'}).click();
+    await expect(page.getByRole('heading',{name:'Vue d’ensemble'})).toBeVisible();
+    await expect(page.getByRole('group',{name:'Répartition des présences'})).toBeVisible();
+    await shot(page,`saas-admin-${viewport.width}`);
+    const nav=page.getByRole('tablist',{name:'Administration'});
+    const n=await nav.boundingBox(), m=await page.locator('.adm-corps').boundingBox();
+    expect(n).not.toBeNull();expect(m).not.toBeNull();expect(n!.x+n!.width).toBeLessThanOrEqual(m!.x+1);
+    expect(await page.locator('.adm-corps').evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+    await expect(page.getByRole('link',{name:'Organisation et frais VD'})).toBeVisible();
+    await page.getByRole('tab',{name:'Agents'}).click();
+    await expect(page.getByRole('list',{name:'Agents'})).toBeVisible();
+    await page.getByRole('tab',{name:'Chantiers'}).click();
+    await expect(page.getByRole('radio',{name:'Chantiers partagés'})).toBeVisible();
+  });
+}
+
+test('administration SaaS : un chargement ancien ne traverse pas le changement d’entreprise',async({page})=>{
+  await page.setViewportSize({width:1440,height:900});
+  await fakeAdmin(page);
+  await page.route('**/rest/v1/rpc/asp_mon_role',r=>r.fulfill({json:{email:'admin@exemple.fr',super:false,entreprises:[{id:'e1',nom:'Entreprise A'},{id:'e2',nom:'Entreprise B'}]}}));
+  let release!:()=>void;
+  const attente=new Promise<void>(r=>{release=r;});
+  let ancien=false;
+  await page.route('**/rest/v1/asp_codes**',async r=>{
+    const a=new URL(r.request().url()).searchParams.get('entreprise_id')==='eq.e1';
+    if(a){ancien=true;await attente;}
+    const now=new Date().toISOString();
+    await r.fulfill({json:[{id:a?'c-a':'c-b',code:a?'AAAA2222':'BBBB2222',nom:a?'Agent entreprise A':'Agent entreprise B',cree_le:now,coupe_le:null,derniere_utilisation:now,expire_le:null,hors_ligne_h:720}]});
+  });
+  await openApp(page,{gate:true,path:'./#admin'});
+  await page.getByRole('textbox',{name:'E-mail'}).fill('admin@exemple.fr');
+  await page.getByLabel('Mot de passe',{exact:true}).fill('mot-de-passe');
+  await page.getByRole('button',{name:'Se connecter'}).click();
+  await expect.poll(()=>ancien).toBe(true);
+  await page.getByLabel('Entreprise active').selectOption('e2');
+  await page.getByRole('tab',{name:'Agents'}).click();
+  await expect(page.getByRole('list',{name:'Agents'})).toContainText('Agent entreprise B');
+  const ancienRecu=page.waitForResponse(r=>r.url().includes('/asp_codes')&&new URL(r.url()).searchParams.get('entreprise_id')==='eq.e1');
+  release();await ancienRecu;
+  await expect(page.getByRole('list',{name:'Agents'})).not.toContainText('Agent entreprise A');
+  await expect(page.getByRole('list',{name:'Agents'})).toContainText('Agent entreprise B');
+});

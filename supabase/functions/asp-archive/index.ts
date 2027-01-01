@@ -40,6 +40,8 @@ Deno.serve(async (req: Request) => {
   }
 
   const code = texte(b.code, 20);
+  const proprietaire = b.proprietaire;
+  if (typeof proprietaire !== 'string' || proprietaire.length !== 73) return json({ ok: false, raison: 'identite' });
   const ref = texte(b.ref, 60);
   const type = texte(b.type, 10);
   const titre = texte(b.titre, 160);
@@ -60,11 +62,12 @@ Deno.serve(async (req: Request) => {
   if (!url || !cle) return json({ ok: false, raison: 'serveur' }, 500);
   const sb = createClient(url, cle, { auth: { persistSession: false, autoRefreshToken: false } });
 
-  const { data, error } = await sb.rpc('asp_svc_archive', { p_code: code, p_ref: ref });
+  const { data, error } = await sb.rpc('asp_svc_archive_v2', { p_code: code, p_ref: ref, p_proprietaire: proprietaire });
   const v = data as { ok: boolean; raison?: string; deja?: boolean; entreprise_id?: string; code_id?: string; code_nom?: string; entreprise?: string } | null;
   if (error || !v) return json({ ok: false, raison: 'serveur' }, 500);
   if (!v.ok) return json({ ok: false, raison: v.raison ?? 'acces' });
   if (v.deja) return json({ ok: true, deja: true });
+  if (!v.code_id || !v.entreprise_id || proprietaire !== v.entreprise_id + '/' + v.code_id) return json({ ok: false, raison: 'identite' });
 
   const mois = new Date().toISOString().slice(0, 7);
   const chemin = `${v.entreprise_id}/${mois}/${ref}.pdf`;

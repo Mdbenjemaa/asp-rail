@@ -3,12 +3,14 @@
  * Sans réseau, le dossier attend : l'appli réessaie à l'ouverture, au retour du réseau et toutes les 5 minutes.
  */
 import { useEffect } from 'react';
+import { proprietaireDe, proprietaireActuel } from '../access/proprietaire';
 import { estDemo, loadAccess } from '../access/gate';
 import { PREVIEW } from '../lib/env';
 import { SB_KEY, SB_URL } from '../lib/server';
 import { fichierDossier, majDossier, tousLesDossiers, type Dossier } from './dossiers';
 
 export const RAISON_ENVOI: Record<string, string> = {
+  identite: 'Envoi suspendu. Fais vérifier ton identité et ton entreprise.',
   acces: 'Code d’accès coupé ou arrivé à sa fin : demande un nouveau code, puis réessaie.',
   trop: 'Trop de dossiers envoyés aujourd’hui avec ce code : nouvel essai plus tard.',
   taille: 'Dossier trop lourd pour l’envoi (10 Mo au plus).',
@@ -28,6 +30,7 @@ const enVol = new Map<string, Promise<Dossier['envoi']>>();
 
 /** Envoie un dossier ; renvoie son nouvel état. Lève une erreur sans réseau (il reste « en attente »). */
 export function envoyerDossier(d: Dossier): Promise<Dossier['envoi']> {
+  if (!d.proprietaire || d.proprietaire !== proprietaireActuel()) return Promise.resolve(d.envoi);
   const deja = enVol.get(d.id);
   if (deja) return deja;
   const p = envoyer(d).finally(() => enVol.delete(d.id));
@@ -38,19 +41,24 @@ export function envoyerDossier(d: Dossier): Promise<Dossier['envoi']> {
 async function envoyer(d: Dossier): Promise<Dossier['envoi']> {
   // Déjà reçu entre-temps (liste lue avant un autre envoi) : rien à refaire.
   const actuel = (await tousLesDossiers()).find((x) => x.id === d.id);
-  if (actuel?.envoi === 'envoye') return 'envoye';
+  if (!actuel || !actuel.proprietaire || actuel.proprietaire !== d.proprietaire) return d.envoi;
+  d = actuel;
+  if (actuel.envoi === 'envoye') return 'envoye';
   if (estDemo()) {
     await majDossier(d.id, { envoi: 'refuse', erreur: RAISON_ENVOI.demo });
     return 'refuse';
   }
   const acces = loadAccess();
   const f = await fichierDossier(d.id);
-  if (!acces || !f) return d.envoi;
+  if (!acces || !f || proprietaireDe(acces) !== d.proprietaire) return d.envoi;
+  const pdf = await base64(f);
+  if (proprietaireActuel() !== d.proprietaire) return d.envoi;
   const res = await fetch(`${SB_URL}/functions/v1/asp-archive`, {
     method: 'POST',
     headers: { apikey: SB_KEY, 'Content-Type': 'application/json' },
     body: JSON.stringify({
       code: acces.code,
+      proprietaire: d.proprietaire,
       ref: d.id,
       type: d.type,
       titre: d.titre,
@@ -58,7 +66,7 @@ async function envoyer(d: Dossier): Promise<Dossier['envoi']> {
       agent: d.agent,
       cloture_le: d.cloture,
       nom_fichier: d.nomFichier,
-      pdf: await base64(f),
+      pdf,
     }),
     signal: AbortSignal.timeout(60_000),
   });

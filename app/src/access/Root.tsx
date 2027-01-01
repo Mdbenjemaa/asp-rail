@@ -3,15 +3,20 @@
  */
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import App from '../App';
+import { proprietaireDe } from './proprietaire';
+import { changerDossierAgent } from '../documents/stock';
 import { PREVIEW } from '../lib/env';
 import { definirChef } from '../partage/session';
 import { installerDemo } from '../demo/demo';
 import { Confidentialite } from '../legal/Confidentialite';
+import { SaasLoginHero } from '../saas/ui';
 import { oublierEntreprise, retenirEntreprise } from './entreprise';
 import { checkCode, clearAccess, cleanCode, codeFromHash, decide, dureeTexte, formatCode, isAdminRoute, loadAccess, saveAccess, type StoredAccess, type Verification } from './gate';
 
 // L'espace administrateur (et la bibliothèque Supabase) ne se charge que quand on l'ouvre.
 const AdminScreen = lazy(() => import('../admin/AdminScreen'));
+const Organisation = lazy(() => import('../organisation/Organisation'));
+const isOrganisation = () => location.hash === '#gestion' || (!/^#admin(?:$|[&?/])/.test(location.hash) && new URLSearchParams(location.search).get('gestion') === '1');
 
 type Raison = 'premier' | 'coupe' | 'expire' | 'fin';
 
@@ -21,6 +26,7 @@ const VERIF_MS = 60_000;
 /** Le code gardé, mis à jour après une vérification réussie. */
 const apresVerif = (stored: StoredAccess, r: Verification): StoredAccess => ({
   ...stored,
+  proprietaire: r.proprietaire,
   nom: r.nom ?? stored.nom,
   verifie: Date.now(),
   horsLigneH: r.horsLigneH ?? stored.horsLigneH,
@@ -30,21 +36,41 @@ const apresVerif = (stored: StoredAccess, r: Verification): StoredAccess => ({
 });
 
 export function Root() {
+  const [gestion, setGestion] = useState(() => !PREVIEW && isOrganisation());
   const [admin, setAdmin] = useState(() => !PREVIEW && isAdminRoute(location.hash, location.search));
   const [open, setOpen] = useState(() => PREVIEW || (!codeFromHash(location.hash) && decide(loadAccess(), Date.now()).open));
   const [raison, setRaison] = useState<Raison>(() => decide(loadAccess(), Date.now()).raison ?? 'premier');
   const [linkCode, setLinkCode] = useState(() => codeFromHash(location.hash));
 
   useEffect(() => {
-    const onHash = () => setAdmin(!PREVIEW && isAdminRoute(location.hash, location.search));
+    let pro=!PREVIEW&&(isOrganisation()||isAdminRoute(location.hash,location.search));
+    const onHash=()=>{
+      const g=!PREVIEW&&isOrganisation(),a=!PREVIEW&&isAdminRoute(location.hash,location.search);
+      if(pro&&!g&&!a)void import('../admin/client').then(m=>m.fermerSessionSaas()).catch(()=>undefined);
+      pro=g||a;setGestion(g);setAdmin(a);
+    };
+    const autreOnglet = (e: StorageEvent) => {
+      if (e.key !== 'asp-acces' && e.key !== null) return;
+      try {
+        const avant = JSON.parse(e.oldValue ?? 'null');
+        const apres = loadAccess();
+        if (avant?.code !== apres?.code || proprietaireDe(avant) !== proprietaireDe(apres)) {try{sessionStorage.removeItem('asp-saas-auth');}catch{/* stockage indisponible */}location.reload();}
+      } catch {
+        location.reload();
+      }
+    };
     window.addEventListener('hashchange', onHash);
-    return () => window.removeEventListener('hashchange', onHash);
+    window.addEventListener('storage', autreOnglet);
+    return () => {
+      window.removeEventListener('hashchange', onHash);
+      window.removeEventListener('storage', autreOnglet);
+    };
   }, []);
 
   // Appli ouverte : le code est revérifié tout de suite, puis chaque minute et à chaque retour sur l'appli.
   // Coupé, supprimé ou arrivé à sa fin : l'appli se ferme. Sans réseau : elle reste ouverte le temps permis au code.
   useEffect(() => {
-    if (PREVIEW || !open || admin) return;
+    if (PREVIEW || !open || admin || gestion) return;
     let cancel = false;
     let enCours = false;
     const fermer = (r: Raison) => {
@@ -66,9 +92,13 @@ export function Root() {
       checkCode(stored.code)
         .then(
           (r) => {
-            if (cancel) return;
+            const courant = loadAccess();
+            if (cancel || courant?.code !== stored.code || courant.proprietaire !== stored.proprietaire) return;
             if (r.ok) {
-              saveAccess(apresVerif(stored, r));
+              const nouveau = apresVerif(stored, r);
+              if (stored.proprietaire && stored.proprietaire !== nouveau.proprietaire) return fermer('coupe');
+              saveAccess(nouveau);
+              if (proprietaireDe(stored) !== proprietaireDe(nouveau)) changerDossierAgent();
               retenirEntreprise(stored.code, r.entreprise);
               if (typeof r.chef === 'boolean' || r.demo) definirChef(!!(r.chef || r.demo));
             }
@@ -93,8 +123,11 @@ export function Root() {
       document.removeEventListener('visibilitychange', auRetour);
       window.removeEventListener('online', verifier);
     };
-  }, [open, admin]);
+  }, [open, admin, gestion]);
 
+  if (gestion) {
+    return <Suspense fallback={<main className="gate">Chargement…</main>}><Organisation onExit={() => { history.replaceState(null, '', location.pathname); setGestion(false); setAdmin(false); }}/></Suspense>;
+  }
   if (admin) {
     return (
       <Suspense fallback={<main className="gate">Chargement…</main>}>
@@ -115,6 +148,7 @@ export function Root() {
       autoSubmit={!!linkCode || raison === 'expire'}
       onOk={(code, r) => {
         saveAccess(apresVerif({ code, nom: '', verifie: Date.now() }, r));
+        changerDossierAgent();
         retenirEntreprise(code, r.entreprise);
         // Code démo : chantier, missions et équipe fictifs, déjà sur un chantier partagé (faux serveur).
         if (r.demo) {
@@ -145,8 +179,10 @@ function CodeScreen(p: { raison: Raison; initialCode: string; autoSubmit: boolea
   const [error, setError] = useState<string | null>(null);
   const [confidentialite, setConfidentialite] = useState(false);
   const tried = useRef(false);
+  const nbSignes = cleanCode(value).length;
 
   const submit = async (raw: string) => {
+    if (busy) return;
     const code = cleanCode(raw);
     if (code.length !== 8) {
       setError('Le code a 8 signes, par exemple ABCD-EF23.');
@@ -184,13 +220,15 @@ function CodeScreen(p: { raison: Raison; initialCode: string; autoSubmit: boolea
   }, []);
 
   return (
-    <main className="gate">
-      <div className="gate-card">
+    <main className="gate saas-entry">
+      <SaasLoginHero mode="terrain"/>
+      <div className="saas-entry-main"><div className="gate-card">
         <img className="gate-logo" src={`${import.meta.env.BASE_URL}icon-192.png`} alt="" width={72} height={72} />
         <h1>ASP Rail</h1>
         <p className={`gate-sub ${p.raison !== 'premier' ? 'warn-text' : ''}`}>{message(p.raison)}</p>
         <form
           className="gate-form"
+          aria-busy={busy}
           onSubmit={(e) => {
             e.preventDefault();
             void submit(value);
@@ -203,7 +241,8 @@ function CodeScreen(p: { raison: Raison; initialCode: string; autoSubmit: boolea
             id="gate-code"
             className="gate-input"
             value={value}
-            onChange={(e) => setValue(formatCode(e.target.value))}
+            onChange={(e) => { setValue(formatCode(e.target.value)); setError(null); }}
+            disabled={busy}
             placeholder="ABCD-EF23"
             autoCapitalize="characters"
             autoCorrect="off"
@@ -212,12 +251,14 @@ function CodeScreen(p: { raison: Raison; initialCode: string; autoSubmit: boolea
             enterKeyHint="go"
             maxLength={9}
             aria-invalid={!!error}
-            aria-describedby={error ? 'gate-msg' : undefined}
+            aria-describedby={error ? 'gate-indice gate-msg' : 'gate-indice'}
           />
+          <p id="gate-indice" className="gate-indice"><span>8 lettres ou chiffres</span><strong aria-live="polite">{nbSignes}/8</strong></p>
           <button className="btn primary gate-btn" disabled={busy}>
             {busy ? 'Vérification…' : 'Entrer'}
           </button>
         </form>
+        {busy && <p className="gate-progress" role="status">Vérification du code en cours…</p>}
         {error && (
           <p id="gate-msg" className="gate-error" role="alert">
             {error}
@@ -229,9 +270,11 @@ function CodeScreen(p: { raison: Raison; initialCode: string; autoSubmit: boolea
         <button type="button" className="gate-admin link-btn" onClick={() => setConfidentialite(true)}>
           Confidentialité
         </button>
+        <a className="gate-admin" href="#gestion">Espace professionnel / VD</a>
         <a className="gate-admin" href="#admin">
           Espace administrateur
         </a>
+      </div>
       </div>
       {confidentialite && <Confidentialite onClose={() => setConfidentialite(false)} />}
     </main>
