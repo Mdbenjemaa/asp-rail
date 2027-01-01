@@ -1,0 +1,37 @@
+/* L'espace terrain reste tactile sur téléphone. Sur tablette/ordinateur la navigation
+   est latérale, sans masquer le PK, les consignes, la carte ni les contrôles. */
+.terrain-brand,.terrain-gestion {display:none;}
+@media(min-width:900px) and (min-height:520px) {
+ .app.has-nav {--terrain-rail:188px;--nav-h:0px;}
+ .app.has-nav > .ds-nav {
+   inset:0 auto 0 0;width:var(--terrain-rail);z-index:9;display:flex;flex-direction:column;
+   gap:5px;padding:20px 10px 18px;background:var(--saas-navy);color:#e0e9fa;border:0;
+ }
+ .app.has-nav > .ds-nav .terrain-brand {display:flex;margin-bottom:16px;}
+ .app.has-nav > .ds-nav .terrain-gestion {display:flex;margin-top:auto;}
+ .app.has-nav > .ds-nav .ds-nav-btn {height:50px;min-height:50px;justify-content:flex-start;flex-direction:row;gap:10px;padding:0 9px;border-radius:10px;color:#dfe9f8;text-align:left;}
+ .app.has-nav > .ds-nav .ds-nav-btn[aria-current='page'] {background:var(--saas-navy-soft);box-shadow:inset 3px 0 var(--brand);color:#fff;}
+ .app.has-nav > .ds-nav .ds-nav-ico {width:36px;flex:none;border-radius:8px;}
+ .app.has-nav > .ds-nav .ds-nav-txt {font-size:14px;white-space:normal;padding:0;}
+ .app.has-nav > .ds-nav .ds-nav-dot {right:0;}
+ .app.has-nav > .map {left:var(--terrain-rail);}
+ .app.has-nav > .top-zone,.app.has-nav > .bottom-zone {left:calc(var(--terrain-rail) + 10px);width:min(440px,calc(100% - var(--terrain-rail) - 24px));}
+ .app.has-nav > .bottom-zone {bottom:10px;}
+ .app.has-nav > .ds-page {left:var(--terrain-rail);padding:20px 22px 30px;}
+ .app.has-nav > .ds-page > * {max-width:1000px;}
+ .app.has-nav > .ds-page .ds-page-head {padding-bottom:18px;}
+ .app.has-nav .maplibregl-ctrl-bottom-left {left:min(460px,45%);bottom:0;}
+ .app.has-nav .maplibregl-ctrl-bottom-right {bottom:0;}
+ .app.has-nav .install-banner {left:calc(var(--terrain-rail) + 20px);width:min(420px,calc(100% - var(--terrain-rail) - 40px));bottom:120px;}
+}
+@media(min-width:1280px) and (min-height:520px){.app.has-nav{--terrain-rail:218px;} .app.has-nav>.ds-nav{padding-inline:14px;}}
+@media(min-width:768px) and (max-width:899px){
+ .app.has-nav > .ds-page > * {max-width:740px;}
+ .app.has-nav > .ds-page {padding-inline:20px;}
+ .app.has-nav > .ds-nav .ds-nav-txt {font-size:14px;}
+}
+@media(min-width:900px) and (min-height:520px) {
+ .app.has-nav > .top-zone {left:calc(var(--terrain-rail) + 10px);right:10px;width:auto;}
+ .app.has-nav > .top-zone > .banner,.app.has-nav > .top-zone > .toast {width:min(440px,100%);align-self:flex-start;}
+ .app.has-nav .maplibregl-ctrl-bottom-left {left:min(460px,calc(100% - 180px));}
+}

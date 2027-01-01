@@ -1,12 +1,20 @@
-/** Client Supabase de l'espace administrateur (session à part, clé propre). */
+/** Session nominative commune aux espaces professionnels et administration, limitée à l'onglet. */
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { SB_KEY, SB_URL } from '../lib/server';
 
 let client: SupabaseClient | null = null;
 export function sb(): SupabaseClient {
-  // Session à part (clé propre) : ASP Rail et les autres applis du même site ne se mélangent pas.
-  client ??= createClient(SB_URL, SB_KEY, { auth: { storageKey: 'asp-admin-auth', persistSession: true, detectSessionInUrl: true, flowType: 'implicit' } });
+  // Pas de jeton persistant en localStorage, notamment sur les téléphones partagés.
+  // La même session nominative peut ouvrir #gestion et #admin ; chaque RPC vérifie ses propres droits.
+  if(!client) { try{localStorage.removeItem('asp-admin-auth');}catch{/* stockage indisponible */} }
+  client ??= createClient(SB_URL, SB_KEY, { auth: { storageKey: 'asp-saas-auth', storage: sessionStorage, persistSession: true, detectSessionInUrl: true, flowType: 'implicit' } });
   return client;
+}
+
+export async function fermerSessionSaas(): Promise<void> {
+  try { if(client) await client.auth.signOut({scope:'local'}); } catch { /* la session de cet onglet est tout de même retirée */ } finally {
+    try { sessionStorage.removeItem('asp-saas-auth'); localStorage.removeItem('asp-admin-auth'); } catch { /* stockage indisponible */ }
+  }
 }
 
 /**

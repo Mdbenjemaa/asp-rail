@@ -486,7 +486,7 @@ function EtapeVitesses({ c, set, doc }: StepProps) {
       )}
       {annoncees.length > 1 && (
         <button
-          className="ds-btn text"
+          className="ds-btn text wrap"
           onClick={() => {
             if (separe) setAll(annoncees[0]?.vitesse ?? null);
             setSepare(!separe);

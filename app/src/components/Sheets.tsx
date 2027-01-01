@@ -748,6 +748,7 @@ export function MenuSheet(p: {
         <span>Mon matériel</span>
         <Icon name="right" size={18} />
       </button>
+      {!acces?.demo && <a className="menu-row" href="#gestion"><Icon name="people" size={20}/><span>Mes déplacements et espace professionnel</span><Icon name="right" size={18}/></a>}
       {materiel && <ToutMonMateriel onClose={() => setMateriel(false)} onToast={p.onToast} />}
       <button className="menu-row" onClick={p.onSignalerErreur}>
         <Icon name="alert" size={20} />

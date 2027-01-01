@@ -1,0 +1,13 @@
+.metier-module-settings,.metier-overview-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;margin:12px 0;}
+.metier-module,.metier-setting{min-width:0;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:14px;color:var(--ink);}
+.metier-module{display:flex;align-items:center;gap:12px;text-align:left;min-height:84px;}
+.metier-module>div{display:grid;gap:5px;flex:1;min-width:0;}
+.metier-module small{color:var(--muted);font-size:12px;}
+.metier-module .ico:first-child{color:var(--link);}
+.metier-setting{display:grid;gap:8px;align-content:start;}
+.metier-setting strong{display:flex;align-items:center;gap:8px;}
+.metier-setting .org-statut{justify-self:start;}
+.metier-span{grid-column:1/-1;}
+.metier-dossier .ico{display:inline-block;vertical-align:middle;}
+.saas-org .org-sidebar .org-tabs{min-height:0;}
+@media(min-width:768px){.metier-overview-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr));}.metier-dossier .org-actions{align-items:flex-start;}}

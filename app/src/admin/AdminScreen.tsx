@@ -7,8 +7,9 @@
 import { useEffect, useState } from 'react';
 import { savePref } from '../lib/me';
 import { AdminApp, CHOIX } from './AdminApp';
-import { invitationDuHash, jetonDuLien, lireRole, sb, type Role } from './client';
+import { invitationDuHash, jetonDuLien, lireRole, sb, fermerSessionSaas, type Role } from './client';
 import { Invitation } from './Invitation';
+import { SaasLoginHero } from '../saas/ui';
 
 type Etat =
   | { k: 'chargement' }
@@ -69,7 +70,7 @@ export default function AdminScreen({ onExit }: { onExit: () => void }) {
   }, [recovery, invitation]);
 
   const deconnexion = async () => {
-    await sb().auth.signOut();
+    await fermerSessionSaas();
     setEtat({ k: 'connexion' });
   };
 
@@ -79,7 +80,7 @@ export default function AdminScreen({ onExit }: { onExit: () => void }) {
         role={etat.role}
         msg={msg}
         setMsg={setMsg}
-        onExit={onExit}
+        onExit={()=>{void fermerSessionSaas().finally(onExit);}}
         onLogout={() => void deconnexion()}
         onRole={async (choisir) => {
           if (choisir !== undefined) savePref(CHOIX, choisir);
@@ -94,7 +95,8 @@ export default function AdminScreen({ onExit }: { onExit: () => void }) {
     );
 
   return (
-    <main className="gate admin">
+    <main className="gate admin saas-login">
+      <SaasLoginHero mode="admin"/>
       <div className="gate-card admin-card">
         <div className="admin-head">
           <img src={`${import.meta.env.BASE_URL}icon-192.png`} alt="" width={44} height={44} />

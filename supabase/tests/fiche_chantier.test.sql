@@ -50,6 +50,9 @@ begin
   assert j #>> '{documents,0,a_signer}' = 'false' and not (j -> 'documents' -> 0 ? 'suivi') and j -> 'membres' = '[]'::jsonb, 'ni signature, ni suivi, ni agents';
   assert (public.asp_svc_doc_lien('AUTRAAAA', doc) ->> 'ok')::boolean, 'il ouvre le document';
   assert public.asp_doc_lu('AUTRAAAA', doc) ->> 'raison' = 'document', 'pas de « J''ai lu »';
+  assert public.asp_doc_lu_v2('AUTRAAAA', doc, 'e0000000-0000-0000-0000-000000000001/c0000000-0000-0000-0000-000000000003') ->> 'raison' = 'document', 'pas de lecture v2 pour le non-inscrit';
+  assert public.asp_doc_signer_v2('AUTRAAAA', doc, 'data:image/png;base64,QUJD', 'e0000000-0000-0000-0000-000000000001/c0000000-0000-0000-0000-000000000003') ->> 'raison' = 'document', 'pas de signature v2 pour le non-inscrit';
+  assert public.asp_doc_signer_v2('NSCRAAAA', doc, 'data:image/png;base64,QUJD', 'e0000000-0000-0000-0000-000000000001/c0000000-0000-0000-0000-000000000003') ->> 'raison' = 'identite', 'pas de réattribution à un inscrit';
   assert public.asp_svc_doc_lien('AUTRAAAA', perso) ->> 'raison' = 'document', 'le dossier personnel reste privé';
   assert public.asp_svc_doc_partage('AUTRAAAA', ch, null, null) ->> 'raison' = 'responsable', 'il ne dépose pas';
   assert public.asp_svc_doc_retirer('AUTRAAAA', doc) ->> 'raison' = 'document', 'il ne retire pas';
