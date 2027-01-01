@@ -5,3 +5,8 @@ data-pipeline/raw
 data-pipeline/build
 data-pipeline/tiles-src
 .DS_Store
+
+# Fichiers de travail des scripts de base (scripts/tester_base.sh, scripts/ecart_schema.sh)
+supabase/.empreinte-locale.txt
+supabase/.ecart.diff
+supabase/.migration.log

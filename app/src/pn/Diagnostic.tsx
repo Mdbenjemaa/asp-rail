@@ -88,7 +88,7 @@ export function Diagnostic(p: { ctx: Ctx; missionId?: string; onglet?: boolean; 
           ) : (
             <>
               <Tuiles label="Ce que tu vois" value={vu} onChange={setVu} options={QUESTIONS[quand].options.map((o) => ({ id: o.id, title: o.title, sub: o.sub }))} />
-              <button className="ds-btn text" style={{ marginTop: 8 }} onClick={() => setQuand(null)}>
+              <button className="ds-btn text wrap" style={{ marginTop: 8 }} onClick={() => setQuand(null)}>
                 ← Changer la réponse précédente
               </button>
             </>
