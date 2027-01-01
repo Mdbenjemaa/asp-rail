@@ -114,14 +114,21 @@ const APPUI_AGENT_MS = 400;
 
 /**
  * Marges de la zone de carte vraiment visible : le bandeau du PK en haut, la fiche et la barre d'actions
- * en bas (téléphone), ou la colonne de gauche (ordinateur).
+ * en bas (téléphone), la colonne de gauche (ordinateur), ou le bandeau à gauche et la fiche à droite (téléphone
+ * couché). Mêmes tailles d'écran que responsive.css.
  */
 function viewPadding(m: MapLibreMap) {
   const el = m.getContainer();
   const box = el.getBoundingClientRect();
-  if (el.clientWidth >= 900) return { top: 20, bottom: 20, left: 460, right: 20 };
+  if (window.matchMedia('(min-width: 900px) and (min-height: 520px)').matches) return { top: 20, bottom: 20, left: 460, right: 20 };
   const banner = document.querySelector('.top-zone .banner')?.getBoundingClientRect();
   const bottom = document.querySelector('.bottom-zone')?.getBoundingClientRect();
+  if (window.matchMedia('(min-width: 560px) and (max-height: 519px) and (orientation: landscape)').matches) {
+    // Bandeau affiché : la carte se lit dans la moitié droite, au-dessus de la fiche ; sinon à gauche de la fiche.
+    return banner
+      ? { top: 60, bottom: Math.max(20, Math.round(box.bottom - (bottom ? bottom.top : box.bottom) + 16)), left: Math.round(banner.right - box.left + 16), right: 0 }
+      : { top: 20, bottom: 20, left: 0, right: Math.round(box.right - (bottom ? bottom.left : box.right) + 16) };
+  }
   return {
     top: Math.max(60, Math.round((banner ? banner.bottom : box.top) - box.top + 16)),
     bottom: Math.max(20, Math.round(box.bottom - (bottom ? bottom.top : box.bottom) + 16)),

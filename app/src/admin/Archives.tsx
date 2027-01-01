@@ -108,7 +108,7 @@ export function Archives({ entreprise, onMsg }: { entreprise: { id: string; nom:
       <p className="muted small">
         Dossiers de fin de mission envoyés par les agents de {entreprise.nom} à la clôture : le PDF signé, tel que l’agent l’a téléchargé.
       </p>
-      <div className="seg seg-5 admin-filtre" role="radiogroup" aria-label="Sorte de mission">
+      <div className="seg seg-6 admin-filtre" role="radiogroup" aria-label="Sorte de mission">
         {FILTRES.map(([v, l]) => (
           <button key={v} role="radio" aria-checked={filtre === v} className={`seg-btn ${filtre === v ? 'on' : ''}`} onClick={() => setFiltre(v)}>
             {l}

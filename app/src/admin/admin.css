@@ -189,3 +189,22 @@ small.adm-orange, .adm-lignes small.adm-orange { color: #b45309; font-weight: 70
 .adm-dossier li { flex-direction: column; gap: 3px; }
 .adm-dossier small { white-space: normal; }
 .adm-coche { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; }
+
+/* ---------- Tailles d'écran (menu à gauche : voir responsive.css) ---------- */
+.adm { padding-left: var(--rail); }
+@media (max-width: 380px) { .adm-raccourcis { grid-template-columns: minmax(0, 1fr); } }
+.adm-nav .ds-nav-btn { flex-shrink: 1; }
+@media (min-width: 640px) {
+  .adm-chiffres { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (min-width: 900px) and (min-height: 520px) {
+  .adm-page, .adm-vue { max-width: 1040px; }
+  .adm-corps { padding-left: 24px; padding-right: 24px; }
+  .adm-tete { padding-left: 24px; padding-right: 24px; }
+  .adm-nav .ds-nav-btn { font-size: 15px; }
+  .adm-page > .ds-btn.wide { width: auto; min-width: 260px; margin-right: 10px; }
+  .adm-raccourcis { grid-template-columns: repeat(2, 260px); }
+}
+@media (min-width: 1100px) and (min-height: 520px) {
+  .adm-colonnes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; }
+}

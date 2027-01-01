@@ -21,7 +21,8 @@ Appli autonome : repérage, suivi du PK et carte des voies sont construits ici �
 ## Comment l'appli est rangée
 
 Quatre onglets en bas, comme les applis du téléphone : **Accueil**, **Carte**, **Calcul**, **Réviser**. Une seule
-action principale par écran, en bas sous le pouce ; le bouton retour du téléphone ferme l'écran ouvert. L'affichage
+action principale par écran, en bas sous le pouce ; le bouton retour du téléphone ferme l'écran ouvert. Sur ordinateur,
+tablette couchée et téléphone couché, ces onglets passent à gauche (règles de taille d'écran : `app/src/responsive.css`). L'affichage
 suit le téléphone : clair le jour, sombre la nuit (réglable dans le menu). Le menu règle aussi la **taille du texte et
 des boutons** : Compact (plus de choses à l'écran), Normal, ou Grand (soleil, gants).
 
