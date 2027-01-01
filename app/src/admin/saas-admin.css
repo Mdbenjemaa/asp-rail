@@ -49,7 +49,9 @@
  .adm-dashboard-main .ds-list {box-shadow:none;border:1px solid var(--line);border-radius:12px;}
  .saas-admin .adm-filtres {grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;}
  .saas-admin .adm-ajouter {max-width:260px;}
- .saas-admin .adm-raccourcis {max-width:600px;}
+ /* Le tableau SaaS dispose d’une grille propre : ne pas hériter des deux colonnes fixes du layout historique. */
+ .saas-admin .adm-raccourcis {max-width:600px;min-width:0;grid-template-columns:repeat(2,minmax(0,1fr));}
+ .saas-admin .adm-raccourcis .ds-btn {min-width:0;white-space:normal;}
  .saas-admin .adm-msg {left:calc(var(--saas-rail) + 18px);right:24px;}
  .saas-admin .adm-ancien {box-shadow:none;border:1px solid var(--line);border-radius:15px;}
 }
