@@ -95,7 +95,6 @@ button, a, label { touch-action: manipulation; }
 .ds-page-head h1 { margin: 0; font-size: 28px; line-height: 1.15; font-weight: 800; letter-spacing: -0.02em; }
 .ds-page-head p { margin: 4px 0 0; color: var(--muted); font-size: 15.5px; }
 .ds-page-head .ds-iconbtn { background: var(--bg); box-shadow: var(--elev); }
-.ds-page > *, .ds-scroll > * { max-width: 640px; margin-left: auto; margin-right: auto; }
 
 /* ---------- Écrans plein écran (parcours, fiche, mémo…) ---------- */
 .ds-screen { position: fixed; top: 0; left: 0; right: 0; height: var(--app-h, 100%); z-index: 12; display: flex; flex-direction: column; background: var(--page); color: var(--ink); }
@@ -130,7 +129,7 @@ button, a, label { touch-action: manipulation; }
 /* ---------- Cartes, sections et listes ---------- */
 .ds-card { background: var(--bg); border-radius: 20px; padding: var(--pad-card); box-shadow: var(--elev); }
 .night .ds-card, .night .ds-list, .night .ds-hero { border: 1px solid var(--line); }
-.ds-section-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 22px 4px 8px; font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.ds-section-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 22px 4px 8px; font-size: 13px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 .ds-section-title .ds-btn.text { text-transform: none; letter-spacing: 0; font-size: 15px; min-height: 36px; padding: 0 6px; }
 .ds-list { background: var(--bg); border-radius: 20px; overflow: hidden; box-shadow: var(--elev); }
 .ds-row {
